@@ -15,7 +15,10 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local DataService = {}
 
--- profiles[player] = { money = number, tools = { [toolId] = true }, contracts = number }
+-- profiles[player] = {
+--   money, earned (dinero ganado en total), tools = { [mazoId] = true },
+--   items = { [consumibleId] = unidades }, contracts, level, bestCombo, blocks
+-- }
 local profiles = {}
 -- Jugadores cuyos datos no se pudieron cargar: no guardamos para no borrar sus datos reales
 local loadFailed = {}
@@ -23,6 +26,7 @@ local loadFailed = {}
 local changedCallbacks = {}
 
 local store = nil
+local ranking = nil -- clasificación global (OrderedDataStore)
 do
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(Config.DataStoreName)
@@ -32,6 +36,12 @@ do
 	else
 		warn("[Demoledores] DataStore no disponible, no se guardará el progreso:", result)
 	end
+	local okRanking, resultRanking = pcall(function()
+		return DataStoreService:GetOrderedDataStore(Config.LeaderboardName)
+	end)
+	if okRanking then
+		ranking = resultRanking
+	end
 end
 
 local function keyFor(player: Player): string
@@ -40,12 +50,21 @@ end
 
 local function defaultProfile()
 	local tools = {}
-	for _, tool in ipairs(Config.Tools) do
-		if tool.price == 0 then
-			tools[tool.id] = true
+	for _, hammer in ipairs(Config.Hammers) do
+		if hammer.price == 0 then
+			tools[hammer.id] = true
 		end
 	end
-	return { money = Config.StartingMoney, tools = tools, contracts = 0, bestCombo = 0 }
+	return {
+		money = Config.StartingMoney,
+		earned = 0,
+		tools = tools,
+		items = {},
+		contracts = 0,
+		level = 1,
+		bestCombo = 0,
+		blocks = 0,
+	}
 end
 
 -- Reintenta una llamada al DataStore unas cuantas veces
@@ -74,12 +93,23 @@ local function fromSaved(saved)
 	if type(saved.contracts) == "number" then
 		profile.contracts = saved.contracts
 	end
-	if type(saved.bestCombo) == "number" then
-		profile.bestCombo = saved.bestCombo
+	for _, field in ipairs({ "bestCombo", "earned", "level", "blocks" }) do
+		if type(saved[field]) == "number" then
+			profile[field] = saved[field]
+		end
+	end
+	if type(saved.items) == "table" then
+		for id, count in pairs(saved.items) do
+			local cfg = Config.GetTool(id)
+			if cfg and cfg.kind == "consumable" and type(count) == "number" then
+				profile.items[id] = math.max(0, math.floor(count))
+			end
+		end
 	end
 	if type(saved.tools) == "table" then
 		for _, id in ipairs(saved.tools) do
-			if Config.GetTool(id) then
+			local cfg = Config.GetTool(id)
+			if cfg and cfg.kind == "hammer" then
 				profile.tools[id] = true
 			end
 		end
@@ -92,7 +122,16 @@ local function toSaved(profile)
 	for id in pairs(profile.tools) do
 		table.insert(toolList, id)
 	end
-	return { money = profile.money, tools = toolList, contracts = profile.contracts, bestCombo = profile.bestCombo }
+	return {
+		money = profile.money,
+		earned = profile.earned,
+		tools = toolList,
+		items = profile.items,
+		contracts = profile.contracts,
+		level = profile.level,
+		bestCombo = profile.bestCombo,
+		blocks = profile.blocks,
+	}
 end
 
 local function notifyChanged(player)
@@ -135,6 +174,30 @@ function DataService.Save(player: Player)
 	if not ok then
 		warn("[Demoledores] No se pudieron guardar los datos de", player.Name, err)
 	end
+	-- Clasificación global: dinero ganado en total
+	if ranking and profile.earned > 0 then
+		pcall(function()
+			ranking:SetAsync(tostring(player.UserId), math.floor(profile.earned))
+		end)
+	end
+end
+
+-- Los 10 mejores de la clasificación global: { { userId, score }, ... }
+function DataService.GetTopPlayers(count: number)
+	if not ranking then
+		return nil
+	end
+	local ok, pages = pcall(function()
+		return ranking:GetSortedAsync(false, count)
+	end)
+	if not ok then
+		return nil
+	end
+	local top = {}
+	for _, entry in ipairs(pages:GetCurrentPage()) do
+		table.insert(top, { userId = tonumber(entry.key), score = entry.value })
+	end
+	return top
 end
 
 function DataService.Get(player: Player)
@@ -147,6 +210,9 @@ function DataService.AddMoney(player: Player, amount: number)
 		return
 	end
 	profile.money = math.max(0, profile.money + amount)
+	if amount > 0 then
+		profile.earned += amount
+	end
 	notifyChanged(player)
 end
 
@@ -169,12 +235,47 @@ function DataService.GiveTool(player: Player, toolId: string)
 	end
 end
 
-function DataService.AddContract(player: Player)
+-- Contrato completado. Devuelve true si desbloquea un nivel nuevo.
+function DataService.CompleteContract(player: Player, contractIndex: number): boolean
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	profile.contracts += 1
+	local unlocked = false
+	if contractIndex >= profile.level then
+		profile.level = math.min(contractIndex + 1, #Config.Ranks)
+		unlocked = true
+	end
+	notifyChanged(player)
+	return unlocked
+end
+
+function DataService.AddBlocks(player: Player, count: number)
 	local profile = profiles[player]
 	if profile then
-		profile.contracts += 1
+		profile.blocks += count
+	end
+end
+
+-- Consumibles
+function DataService.AddItems(player: Player, id: string, count: number)
+	local profile = profiles[player]
+	if profile then
+		profile.items[id] = (profile.items[id] or 0) + count
 		notifyChanged(player)
 	end
+end
+
+-- Gasta una unidad. Devuelve true si tenía.
+function DataService.UseItem(player: Player, id: string): boolean
+	local profile = profiles[player]
+	if not profile or (profile.items[id] or 0) <= 0 then
+		return false
+	end
+	profile.items[id] -= 1
+	notifyChanged(player)
+	return true
 end
 
 -- Guarda el combo si es el mejor del jugador. Devuelve true si es un récord nuevo.

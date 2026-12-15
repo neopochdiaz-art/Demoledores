@@ -4,10 +4,15 @@
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local DataService = require(script.Parent.DataService)
 local BuildingService = require(script.Parent.BuildingService)
 local ToolService = require(script.Parent.ToolService)
+local ShopService = require(script.Parent.ShopService)
+local LeaderboardService = require(script.Parent.LeaderboardService)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
 local function setupWorld()
@@ -82,10 +87,10 @@ local function setupLeaderstats(player: Player, profile)
 	money.Name = "Dinero"
 	money.Value = profile.money
 	money.Parent = leaderstats
-	local contracts = Instance.new("IntValue")
-	contracts.Name = "Contratos"
-	contracts.Value = profile.contracts
-	contracts.Parent = leaderstats
+	local rank = Instance.new("StringValue")
+	rank.Name = "Rango"
+	rank.Value = Config.GetRank(profile.level)
+	rank.Parent = leaderstats
 	local best = Instance.new("IntValue")
 	best.Name = "Mejor combo"
 	best.Value = profile.bestCombo
@@ -98,7 +103,7 @@ local function syncPlayer(player: Player, profile)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if leaderstats then
 		leaderstats.Dinero.Value = profile.money
-		leaderstats.Contratos.Value = profile.contracts
+		leaderstats.Rango.Value = Config.GetRank(profile.level)
 		leaderstats["Mejor combo"].Value = profile.bestCombo
 	end
 	player:SetAttribute("Money", profile.money)
@@ -107,6 +112,12 @@ local function syncPlayer(player: Player, profile)
 		table.insert(owned, id)
 	end
 	player:SetAttribute("OwnedTools", table.concat(owned, ","))
+	player:SetAttribute("Level", profile.level)
+	player:SetAttribute("Rank", Config.GetRank(profile.level))
+	player:SetAttribute("Earned", profile.earned)
+	for _, item in ipairs(Config.Consumables) do
+		player:SetAttribute("Item_" .. item.id, profile.items[item.id] or 0)
+	end
 end
 
 local function onPlayerAdded(player: Player)
@@ -118,15 +129,28 @@ local function onPlayerAdded(player: Player)
 	syncPlayer(player, profile)
 	BuildingService.SendProgressTo(player)
 
-	ToolService.GiveOwnedTools(player)
+	ToolService.RefreshTools(player)
 end
 
 setupWorld()
 setupLighting()
 DataService.Start()
 DataService.OnChanged(syncPlayer)
+-- La obra construye el contrato más alto que tenga desbloqueado algún jugador
+BuildingService.SetContractPicker(function()
+	local highest = 1
+	for _, player in ipairs(Players:GetPlayers()) do
+		local profile = DataService.Get(player)
+		if profile then
+			highest = math.max(highest, profile.level)
+		end
+	end
+	return math.min(highest, #Config.Contracts)
+end)
 BuildingService.Start()
 ToolService.Start()
+ShopService.Start()
+LeaderboardService.Start()
 
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in ipairs(Players:GetPlayers()) do

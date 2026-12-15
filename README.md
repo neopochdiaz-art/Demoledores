@@ -6,34 +6,22 @@ más fuertes.
 
 👉 **¿Primera vez? Lee la [guía para probar el juego](docs/GUIA.md).**
 
-## Qué hay en esta versión (hito 1)
+## Qué hay en el juego
 
-- Edificios que se generan solos, hecho de bloques unidos con soldaduras
-  (paredes de ladrillo, ventanas de cristal, suelos de hormigón y una puerta).
-- Los bloques pierden vida al golpearlos; con vida 0 se sueltan y caen.
-  Si un trozo se queda sin apoyo, cae entero. Los trozos que caen rápido
-  rompen lo que golpean.
-- Herramienta **Mazo** (gratis) y **Mazo de acero** (300 $ en la tienda).
-- Barra de progreso: al llegar al 80% destruido, el contrato se paga a todos
-  los que ayudaron y aparece el siguiente edificio (3 contratos que se van
-  alternando).
-- Los escombros desaparecen solos a los 10 segundos (o antes, si hay demasiados)
-  para que vaya bien en móvil.
-- El dinero, las herramientas y los contratos completados se guardan con DataStore.
-- **Efectos**: polvo, chispas, trozos, sonidos y temblor de cámara en cada golpe.
-- **Combos**: cada bloque roto da dinero, y si encadenas golpes sube el multiplicador (hasta x5).
-- **Dinamita** (800 $): haz clic en el edificio, se enciende la mecha y ¡BOOM!
-- **Derrumbe final** con confeti y cartel de "¡DEMOLIDO!" al completar un contrato.
-- **Bola de demolición** (2500 $): lanza una bola de hierro gigante con física real.
-- **Bloque dorado** (+50 $ para quien lo rompa) y **bloques de TNT** que explotan en cadena.
-- **Física mejorada**: los bloques se parten en 4 trozos y giran al salir volando, los
-  cristales estallan, y si un bloque se queda sin apoyo (más de 3 bloques en voladizo)
-  se cae: los edificios se derrumban en cascada.
-- **Interiores**: escaleras entre plantas, tabiques con puerta (habitaciones) y muebles
-  (camas, mesas, sillas, sofás, lámparas, teles, neveras...) que caen con su planta.
-- **5 contratos**: Caseta, Casa, Bloque de pisos, Torre y Rascacielos de acero (cada vez más duros).
-- **Récord de combo** guardado y visible en la tabla de jugadores.
-- **Ambiente**: atardecer con niebla y brillo, obra con vallas, conos y cartel, y una **Torre** de 5 plantas.
+- **10 contratos** cada vez más duros: Caseta, Casa, Bloque de pisos, Torre, Hotel,
+  Rascacielos de acero, Torre de cristal, Fortaleza, Megatorre y Palacio dorado.
+  Cada uno desbloquea el siguiente.
+- **Rangos**: de Aprendiz a **Dios de la demolición** (el objetivo final).
+- **Clasificación global** en un panel gigante junto al punto de aparición.
+- **Tienda física**: un edificio con escaparate donde los mazos giran. Te acercas y compras.
+- **7 mazos**: madera, piedra, hierro, acero, oro, rubí y cósmico (con brillos y estelas).
+- **Dinamita** y **bola de demolición** por unidades.
+- **Bloque dorado** y **TNT** en cada edificio; **combos** con multiplicador.
+- **Física**: bloques que se parten, cristales que estallan, derrumbes en cascada.
+- **Interiores** con escaleras, habitaciones y muebles.
+- **Cinemáticas**: presentación de cada contrato nuevo y cámara alrededor del derrumbe.
+- Efectos, sonidos, temblor de cámara y ambiente de atardecer.
+- Se guarda todo con DataStore (dinero, mazos, explosivos, nivel, récords).
 
 ## Estructura
 
@@ -47,7 +35,9 @@ src/
     DataService.lua      Guardar y cargar datos
     BuildingService.lua  Edificios: construir, romper, apoyos, pagar, limpiar
     Furniture.lua        Muebles del interior
-    ToolService.lua      Mazos, golpes y tienda
+    ToolService.lua      Mazos, explosivos, golpes y compras
+    ShopService.lua      La tienda física
+    LeaderboardService.lua  Panel de clasificación global
   client/              Scripts del jugador (StarterPlayerScripts)
     ToolController.client.lua  Golpear al hacer clic o tocar
     Hud.client.lua             Dinero, barra de progreso, avisos y tienda

@@ -268,6 +268,114 @@ local function celebrate(center: Vector3, name: string, reward: number)
 end
 
 ------------------------------------------------------------------
+-- Cinemáticas: la cámara se mueve sola un momento, con franjas negras de cine
+------------------------------------------------------------------
+
+local cinemaGui = Instance.new("ScreenGui")
+cinemaGui.Name = "DemoledoresCine"
+cinemaGui.IgnoreGuiInset = true
+cinemaGui.DisplayOrder = 10
+cinemaGui.ResetOnSpawn = false
+cinemaGui.Parent = player:WaitForChild("PlayerGui")
+
+local bars = {}
+for i, anchor in ipairs({ 0, 1 }) do
+	local f = Instance.new("Frame")
+	f.BackgroundColor3 = Color3.new(0, 0, 0)
+	f.BorderSizePixel = 0
+	f.AnchorPoint = Vector2.new(0, anchor)
+	f.Position = UDim2.fromScale(0, anchor)
+	f.Size = UDim2.fromScale(1, 0)
+	f.Parent = cinemaGui
+	bars[i] = f
+end
+local cinemaTitle = makeLabel({
+	Size = UDim2.fromOffset(700, 80),
+	Position = UDim2.fromScale(0.5, 0.82),
+	Text = "",
+	Visible = false,
+})
+cinemaTitle.Parent = cinemaGui
+local cinemaSub = makeLabel({
+	Size = UDim2.fromOffset(600, 36),
+	Position = UDim2.new(0.5, 0, 0.82, 55),
+	Text = "",
+	TextColor3 = Color3.new(1, 1, 1),
+	Visible = false,
+})
+cinemaSub.Parent = cinemaGui
+
+local cinemaToken = 0
+
+-- Mueve la cámara siguiendo path(t) (t de 0 a 1) durante duration segundos
+local function playCinematic(duration: number, path: (number) -> CFrame, title: string?, subtitle: string?)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	cinemaToken += 1
+	local myToken = cinemaToken
+	camera.CameraType = Enum.CameraType.Scriptable
+	for _, b in ipairs(bars) do
+		TweenService:Create(b, TweenInfo.new(0.4), { Size = UDim2.fromScale(1, 0.1) }):Play()
+	end
+	if title then
+		cinemaTitle.Text = title
+		cinemaSub.Text = subtitle or ""
+		cinemaTitle.Visible = true
+		cinemaSub.Visible = true
+		cinemaTitle.TextTransparency = 1
+		cinemaSub.TextTransparency = 1
+		TweenService:Create(cinemaTitle, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
+		TweenService:Create(cinemaSub, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
+	end
+	local start = os.clock()
+	local connection
+	connection = RunService.RenderStepped:Connect(function()
+		if cinemaToken ~= myToken then
+			connection:Disconnect()
+			return
+		end
+		local t = math.clamp((os.clock() - start) / duration, 0, 1)
+		-- Suavizado: arranca y frena despacio
+		local eased = t * t * (3 - 2 * t)
+		camera.CFrame = path(eased)
+		if t >= 1 then
+			connection:Disconnect()
+			camera.CameraType = Enum.CameraType.Custom
+			cinemaTitle.Visible = false
+			cinemaSub.Visible = false
+			for _, b in ipairs(bars) do
+				TweenService:Create(b, TweenInfo.new(0.4), { Size = UDim2.fromScale(1, 0) }):Play()
+			end
+		end
+	end)
+end
+
+-- Al derrumbarse: la cámara gira alrededor del edificio que se cae
+local function collapseCinematic(center: Vector3, name: string)
+	local startAngle = math.random() * math.pi * 2
+	playCinematic(4, function(t)
+		local angle = startAngle + t * math.rad(120)
+		local radius = 70 - t * 15
+		local eye = center + Vector3.new(math.cos(angle) * radius, 28 - t * 12, math.sin(angle) * radius)
+		return CFrame.lookAt(eye, center + Vector3.new(0, 8, 0))
+	end, "¡" .. string.upper(name) .. " DEMOLIDO!", nil)
+end
+
+-- Nuevo contrato: la cámara baja desde el cielo hasta el edificio nuevo
+local function newContractCinematic(center: Vector3, name: string, reward: number, height: number)
+	playCinematic(3.5, function(t)
+		-- Empieza lejos y alto, y acaba de frente, cerca y a media altura
+		local angle = math.rad(35) * t
+		local radius = 100 - t * 45
+		local eyeHeight = height + 60 - t * (height * 0.5 + 50)
+		local eye = center + Vector3.new(math.sin(angle) * radius, eyeHeight, math.cos(angle) * radius)
+		return CFrame.lookAt(eye, center + Vector3.new(0, height * 0.45, 0))
+	end, "NUEVO CONTRATO: " .. string.upper(name), "Recompensa: " .. reward .. " $")
+end
+
+------------------------------------------------------------------
 -- Eventos del servidor
 ------------------------------------------------------------------
 
@@ -355,6 +463,32 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	elseif kind == "combo" then
 		showCombo(...)
 	elseif kind == "complete" then
+		local center: Vector3, name: string = ...
 		celebrate(...)
+		collapseCinematic(center, name)
+	elseif kind == "newcontract" then
+		newContractCinematic(...)
+	elseif kind == "buy" then
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local _, attachment = anchorAt(root.Position, 3)
+			burst(attachment, {
+				Texture = SPARK,
+				Color = ColorSequence.new(YELLOW),
+				LightEmission = 1,
+				Size = NumberSequence.new(0.6, 0),
+				Lifetime = NumberRange.new(0.6, 1),
+				Speed = NumberRange.new(8, 16),
+				SpreadAngle = Vector2.new(180, 180),
+			}, 40)
+			playSound(root, Config.Sounds.Glass, 0.8, 1.8)
+		end
+	elseif kind == "nobuy" then
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			playSound(root, Config.Sounds.Hit, 0.6, 0.6)
+		end
 	end
 end)

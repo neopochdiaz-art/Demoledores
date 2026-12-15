@@ -51,6 +51,8 @@ local PHYSICS = {
 	slab = PhysicalProperties.new(2.4, 0.8, 0.02),
 	window = PhysicalProperties.new(1.2, 0.4, 0.1),
 	steel = PhysicalProperties.new(4, 0.6, 0.05),
+	stone = PhysicalProperties.new(2.7, 0.8, 0.02),
+	goldwall = PhysicalProperties.new(5, 0.6, 0.05),
 	stair = PhysicalProperties.new(0.8, 0.6, 0.1),
 	partition = PhysicalProperties.new(0.9, 0.6, 0.05),
 }
@@ -75,6 +77,17 @@ local current = nil
 	}
 ]]
 local contractIndex = 0
+-- Elige qué contrato construir (lo pone Main según el nivel de los jugadores)
+local contractPicker: (() -> number)? = nil
+
+-- Estilos de edificio: tipo de pared, color y ventanas
+local STYLES = {
+	ladrillo = { kind = "wall" },
+	acero = { kind = "steel", color = Color3.fromRGB(120, 140, 160) },
+	cristal = { kind = "steel", color = Color3.fromRGB(200, 215, 230), windowChance = 0.75 },
+	piedra = { kind = "stone", color = Color3.fromRGB(130, 125, 115), windowChance = 0.1 },
+	oro = { kind = "goldwall", color = Color3.fromRGB(255, 200, 60), windowChance = 0.3 },
+}
 -- Función que paga los bloques rotos (la pone ToolService). Se usa para la TNT en cadena.
 local rewardHandler: ((Player, number, number) -> ())? = nil
 local explodeTnt -- se define más abajo
@@ -139,6 +152,13 @@ local function makePart(model, size: Vector3, cframe: CFrame, kind: string, colo
 	elseif kind == "slab" then
 		part.Material = Enum.Material.Concrete
 		part.Color = Color3.fromRGB(150, 150, 150)
+	elseif kind == "stone" then
+		part.Material = Enum.Material.Slate
+		part.Color = color
+	elseif kind == "goldwall" then
+		part.Material = Enum.Material.Foil
+		part.Color = color
+		part.Reflectance = 0.15
 	elseif kind == "steel" then
 		part.Material = Enum.Material.DiamondPlate
 		part.Color = color
@@ -363,9 +383,10 @@ local function build(contract)
 	model.Name = contract.name
 	local origin = B.PlotPosition
 	local cell = B.CellSize
-	local steel = contract.style == "acero"
-	local wallColor = steel and Color3.fromRGB(120, 140, 160) or WALL_COLORS[math.random(1, #WALL_COLORS)]
-	local wallKind = steel and "steel" or "wall"
+	local style = STYLES[contract.style] or STYLES.ladrillo
+	local wallColor = style.color or WALL_COLORS[math.random(1, #WALL_COLORS)]
+	local wallKind = style.kind
+	local windowChance = style.windowChance or B.WindowChance
 	local toughness = contract.toughness or 1
 	local function hpOf(base: number): number
 		return math.ceil(base * toughness)
@@ -461,7 +482,7 @@ local function build(contract)
 					if isEdge and not isDoor then
 						local isWindow = k == B.WallBlocksPerFloor - 1
 							and not isCorner
-							and math.random() < B.WindowChance
+							and math.random() < windowChance
 						-- Paredes finas pegadas al borde: dejan sitio dentro para las habitaciones
 						local size, shift = Vector3.new(cell, B.WallHeight, cell), Vector3.zero
 						local inset = (cell - B.WallThickness) / 2
@@ -678,8 +699,15 @@ local function broadcastProgress(percent: number)
 end
 
 local function spawnNext()
-	contractIndex = contractIndex % #Config.Contracts + 1
+	contractIndex = contractPicker and contractPicker() or (contractIndex % #Config.Contracts + 1)
+	contractIndex = math.clamp(contractIndex, 1, #Config.Contracts)
 	current = build(Config.Contracts[contractIndex])
+	current.index = contractIndex
+	current.goldBonus = math.floor(current.contract.reward * Config.GoldBonusShare)
+	-- Cinemática de presentación del nuevo edificio
+	local contract = current.contract
+	local height = contract.floors * (B.WallHeight * B.WallBlocksPerFloor + B.SlabHeight)
+	Remotes.Effects:FireAllClients("newcontract", B.PlotPosition, contract.name, contract.reward, height)
 	broadcastProgress(0)
 end
 
@@ -689,11 +717,21 @@ local function complete()
 	for player in pairs(current.contributors) do
 		if player.Parent == Players then
 			DataService.AddMoney(player, contract.reward)
-			DataService.AddContract(player)
-			Remotes.Notify:FireClient(
-				player,
-				"¡Contrato completado: " .. contract.name .. "! +" .. contract.reward .. " $"
-			)
+			local index = current.index
+			if DataService.CompleteContract(player, index) then
+				local profile = DataService.Get(player)
+				local nextContract = Config.Contracts[index + 1]
+				local text = "⬆️ ¡Ahora eres " .. Config.GetRank(profile.level) .. "!"
+				if nextContract then
+					text ..= " Nuevo contrato: " .. nextContract.name
+				end
+				Remotes.Notify:FireClient(player, text)
+			else
+				Remotes.Notify:FireClient(
+					player,
+					"¡Contrato completado: " .. contract.name .. "! +" .. contract.reward .. " $"
+				)
+			end
 		end
 	end
 
@@ -893,7 +931,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 					glass = true
 				elseif name == "gold" then
 					gold += 1
-					Remotes.Effects:FireAllClients("gold", partPosition, player.DisplayName, Config.GoldBonus)
+					Remotes.Effects:FireAllClients("gold", partPosition, player.DisplayName, current.goldBonus)
 				end
 			end
 		elseif current.extras[part] then
@@ -1008,6 +1046,18 @@ explodeTnt = function(position: Vector3)
 			rewardHandler(player, broken, gold)
 		end
 	end)
+end
+
+function BuildingService.SetContractPicker(picker)
+	contractPicker = picker
+end
+
+-- Dinero por bloque y premio del bloque dorado del edificio actual
+function BuildingService.GetEconomy(): (number, number)
+	if not current then
+		return 1, 0
+	end
+	return current.contract.blockMoney or 1, current.goldBonus or 0
 end
 
 function BuildingService.SetRewardHandler(handler)
