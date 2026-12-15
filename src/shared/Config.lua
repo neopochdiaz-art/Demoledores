@@ -1,0 +1,90 @@
+--[[
+	Config: todos los números del juego en un solo sitio.
+	Si quieres cambiar precios, daño, tamaños o recompensas, cámbialos aquí.
+]]
+
+local Config = {}
+
+-- Dinero con el que empieza un jugador nuevo
+Config.StartingMoney = 0
+
+-- Herramientas. El orden de la lista es el orden en la tienda.
+--   price    = precio en la tienda (0 = gratis, se da al empezar)
+--   damage   = vida que quita a cada bloque golpeado
+--   radius   = radio (en studs) del golpe: rompe varios bloques cerca del impacto
+--   range    = distancia máxima desde el jugador hasta el punto golpeado
+--   cooldown = segundos entre golpes
+--   force    = empuje que reciben los bloques que se sueltan
+Config.Tools = {
+	{
+		id = "Mazo",
+		name = "Mazo",
+		price = 0,
+		damage = 1,
+		radius = 2.5,
+		range = 14,
+		cooldown = 0.6,
+		force = 40,
+		color = Color3.fromRGB(120, 120, 125),
+	},
+	{
+		id = "MazoAcero",
+		name = "Mazo de acero",
+		price = 300,
+		damage = 2,
+		radius = 4,
+		range = 16,
+		cooldown = 0.55,
+		force = 70,
+		color = Color3.fromRGB(70, 110, 160),
+	},
+}
+
+-- Busca una herramienta por su id
+function Config.GetTool(id: string)
+	for _, tool in ipairs(Config.Tools) do
+		if tool.id == id then
+			return tool
+		end
+	end
+	return nil
+end
+
+-- Contratos de demolición (edificios). Se van alternando en la obra.
+--   floors = plantas, width/depth = bloques de ancho/fondo
+--   reward = dinero para CADA jugador que haya ayudado a demolerlo
+Config.Contracts = {
+	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 60 },
+	{ name = "Casa pequeña", floors = 2, width = 5, depth = 4, reward = 120 },
+	{ name = "Bloque de pisos", floors = 3, width = 5, depth = 5, reward = 220 },
+}
+
+-- Construcción
+Config.Building = {
+	CellSize = 4, -- ancho y fondo de cada bloque (studs)
+	WallHeight = 4, -- alto de cada bloque de pared
+	WallBlocksPerFloor = 2, -- bloques de pared apilados por planta
+	SlabHeight = 1, -- grosor del suelo/techo
+	WindowChance = 0.25, -- probabilidad de que un bloque de pared sea ventana
+	MaxParts = 250, -- límite de piezas por edificio (rendimiento en móvil)
+	WallHealth = 2,
+	SlabHealth = 2,
+	WindowHealth = 1,
+	PlotPosition = Vector3.new(0, 0, -45), -- dónde está la obra
+}
+
+-- Demolición
+Config.Demolition = {
+	CompletePercent = 0.8, -- 80% destruido = contrato completado
+	ImpactSpeed = 30, -- velocidad a la que un trozo que cae rompe lo que toca
+	CheckInterval = 0.5, -- cada cuánto se calcula el progreso (segundos)
+	DebrisLifetime = 10, -- segundos que duran los escombros sueltos
+	MaxLooseDebris = 150, -- si hay más escombros que esto, se borran los más viejos
+	NextBuildingDelay = 5, -- segundos hasta que aparece el siguiente edificio
+}
+
+-- Guardado
+Config.DataStoreName = "Demoledores_v1"
+Config.AutoSaveInterval = 120
+
+return Config
