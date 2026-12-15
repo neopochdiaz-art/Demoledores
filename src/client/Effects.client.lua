@@ -57,7 +57,31 @@ local function burst(parent: Instance, props, count: number)
 	return e
 end
 
+-- ¿En qué parcela está este punto? (nil = fuera de las parcelas)
+local PLOT_MARGIN = Config.Building.PlotHalfSize + 8
+local function plotAt(position: Vector3): number?
+	for i, center in ipairs(Config.Building.PlotPositions) do
+		if math.abs(position.X - center.X) <= PLOT_MARGIN and math.abs(position.Z - center.Z) <= PLOT_MARGIN then
+			return i
+		end
+	end
+	return nil
+end
+
+-- Solo se oye (y tiembla) lo que pasa en la parcela donde estás tú
+local function inMyArea(position: Vector3): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return false
+	end
+	return plotAt(position) == plotAt(root.Position)
+end
+
 local function playSound(parent: Instance, soundId: string, volume: number, speed: number?)
+	if parent:IsA("BasePart") and not inMyArea(parent.Position) then
+		return
+	end
 	local s = Instance.new("Sound")
 	s.SoundId = soundId
 	s.Volume = volume
@@ -110,6 +134,9 @@ end
 local shake = 0
 
 local function addShake(amount: number, position: Vector3?)
+	if position and not inMyArea(position) then
+		return
+	end
 	if position then
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")

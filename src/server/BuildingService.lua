@@ -988,13 +988,19 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 	local broken = 0
 	local gold = 0
 	local glass = false
+	local touchedOwn = false
 	for _, part in ipairs(hits) do
 		local building = partBuilding[part]
 		if not building or building.completed then
 			continue
 		end
+		-- Solo el dueño puede demoler su obra
+		if building.plot.owner ~= player then
+			continue
+		end
 		use(building)
 		lastDamaged = building
+		touchedOwn = true
 		local push
 		if tool.explosive then
 			-- La explosión empuja hacia fuera desde el centro
@@ -1022,7 +1028,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 			breakFurniture(part, push)
 		end
 	end
-	if not tool.explosive then
+	if touchedOwn and not tool.explosive then
 		Remotes.Effects:FireAllClients("hit", position, broken, glass)
 	end
 	return broken, gold
