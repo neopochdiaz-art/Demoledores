@@ -84,7 +84,7 @@ local function playSound(parent: Instance, soundId: string, volume: number, spee
 	end
 	local s = Instance.new("Sound")
 	s.SoundId = soundId
-	s.Volume = volume
+	s.Volume = volume * Config.SoundVolume
 	s.PlaybackSpeed = speed or (0.9 + math.random() * 0.2)
 	s.RollOffMaxDistance = 250
 	s.Parent = parent

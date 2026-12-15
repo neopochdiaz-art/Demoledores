@@ -327,6 +327,9 @@ Config.Combo = {
 	MaxMultiplier = 5,
 }
 
+-- Volumen general de los efectos (1 = normal, 0.5 = la mitad)
+Config.SoundVolume = 0.35
+
 -- Sonidos (ids de la Creator Store de Roblox)
 Config.Sounds = {
 	Hit = "rbxassetid://9119049891",
