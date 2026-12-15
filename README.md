@@ -24,6 +24,15 @@ más fuertes.
 - **Combos**: cada bloque roto da dinero, y si encadenas golpes sube el multiplicador (hasta x5).
 - **Dinamita** (800 $): haz clic en el edificio, se enciende la mecha y ¡BOOM!
 - **Derrumbe final** con confeti y cartel de "¡DEMOLIDO!" al completar un contrato.
+- **Bola de demolición** (2500 $): lanza una bola de hierro gigante con física real.
+- **Bloque dorado** (+50 $ para quien lo rompa) y **bloques de TNT** que explotan en cadena.
+- **Física mejorada**: los bloques se parten en 4 trozos y giran al salir volando, los
+  cristales estallan, y si un bloque se queda sin apoyo (más de 3 bloques en voladizo)
+  se cae: los edificios se derrumban en cascada.
+- **Interiores**: escaleras entre plantas, tabiques con puerta (habitaciones) y muebles
+  (camas, mesas, sillas, sofás, lámparas, teles, neveras...) que caen con su planta.
+- **5 contratos**: Caseta, Casa, Bloque de pisos, Torre y Rascacielos de acero (cada vez más duros).
+- **Récord de combo** guardado y visible en la tabla de jugadores.
 - **Ambiente**: atardecer con niebla y brillo, obra con vallas, conos y cartel, y una **Torre** de 5 plantas.
 
 ## Estructura
@@ -36,7 +45,8 @@ src/
   server/              Scripts del servidor (ServerScriptService)
     Main.server.lua      Arranca todo y prepara a cada jugador
     DataService.lua      Guardar y cargar datos
-    BuildingService.lua  Edificios: construir, romper, pagar, limpiar
+    BuildingService.lua  Edificios: construir, romper, apoyos, pagar, limpiar
+    Furniture.lua        Muebles del interior
     ToolService.lua      Mazos, golpes y tienda
   client/              Scripts del jugador (StarterPlayerScripts)
     ToolController.client.lua  Golpear al hacer clic o tocar

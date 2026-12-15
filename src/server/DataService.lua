@@ -45,7 +45,7 @@ local function defaultProfile()
 			tools[tool.id] = true
 		end
 	end
-	return { money = Config.StartingMoney, tools = tools, contracts = 0 }
+	return { money = Config.StartingMoney, tools = tools, contracts = 0, bestCombo = 0 }
 end
 
 -- Reintenta una llamada al DataStore unas cuantas veces
@@ -74,6 +74,9 @@ local function fromSaved(saved)
 	if type(saved.contracts) == "number" then
 		profile.contracts = saved.contracts
 	end
+	if type(saved.bestCombo) == "number" then
+		profile.bestCombo = saved.bestCombo
+	end
 	if type(saved.tools) == "table" then
 		for _, id in ipairs(saved.tools) do
 			if Config.GetTool(id) then
@@ -89,7 +92,7 @@ local function toSaved(profile)
 	for id in pairs(profile.tools) do
 		table.insert(toolList, id)
 	end
-	return { money = profile.money, tools = toolList, contracts = profile.contracts }
+	return { money = profile.money, tools = toolList, contracts = profile.contracts, bestCombo = profile.bestCombo }
 end
 
 local function notifyChanged(player)
@@ -172,6 +175,17 @@ function DataService.AddContract(player: Player)
 		profile.contracts += 1
 		notifyChanged(player)
 	end
+end
+
+-- Guarda el combo si es el mejor del jugador. Devuelve true si es un récord nuevo.
+function DataService.SetBestCombo(player: Player, count: number): boolean
+	local profile = profiles[player]
+	if not profile or count <= profile.bestCombo then
+		return false
+	end
+	profile.bestCombo = count
+	notifyChanged(player)
+	return true
 end
 
 -- Llama a callback(player, profile) cada vez que cambian los datos de un jugador

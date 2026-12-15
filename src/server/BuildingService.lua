@@ -4,12 +4,15 @@
 
 	Cómo funciona la física:
 	- Cada bloque es una Part NO anclada, unida a sus vecinos con WeldConstraint.
-	- La fila de abajo está unida a unos cimientos anclados. Mientras un bloque
-	  esté conectado (por soldaduras) a los cimientos, se queda en pie.
-	- Al golpear, los bloques pierden vida. Con vida 0 se borran sus
-	  soldaduras y caen. Si un trozo entero se queda sin conexión al suelo,
-	  Roblox lo hace caer solo (física real).
+	- La fila de abajo está unida a unos cimientos anclados.
+	- Al golpear, los bloques pierden vida. Con vida 0 se sueltan, se parten en
+	  trozos y salen volando.
+	- Apoyo estructural: un bloque necesita un camino hasta los cimientos con
+	  pocos pasos en horizontal (voladizo máximo). Si no, se suelta. Así los
+	  edificios se derrumban en cascada en vez de colgar de un solo bloque.
 	- Un trozo que cae rápido rompe lo que golpea (y se rompe él).
+	- Dentro hay escaleras, tabiques (habitaciones) y muebles soldados al suelo:
+	  caen con su planta y salen volando al golpearlos.
 ]]
 
 local Players = game:GetService("Players")
@@ -18,6 +21,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DataService = require(script.Parent.DataService)
+local Furniture = require(script.Parent.Furniture)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -25,12 +29,30 @@ local BuildingService = {}
 
 local B = Config.Building
 local D = Config.Demolition
+local P = Config.Physics
 
 local WALL_COLORS = {
 	Color3.fromRGB(196, 112, 82), -- ladrillo
 	Color3.fromRGB(214, 200, 170), -- beige
 	Color3.fromRGB(160, 170, 180), -- gris
 	Color3.fromRGB(120, 150, 110), -- verde
+}
+
+local INTERIOR_COLORS = {
+	Color3.fromRGB(240, 230, 200),
+	Color3.fromRGB(200, 225, 240),
+	Color3.fromRGB(240, 210, 210),
+	Color3.fromRGB(215, 240, 205),
+}
+
+-- Densidad, fricción y rebote de cada material
+local PHYSICS = {
+	wall = PhysicalProperties.new(1.9, 0.8, 0.05),
+	slab = PhysicalProperties.new(2.4, 0.8, 0.02),
+	window = PhysicalProperties.new(1.2, 0.4, 0.1),
+	steel = PhysicalProperties.new(4, 0.6, 0.05),
+	stair = PhysicalProperties.new(0.8, 0.6, 0.1),
+	partition = PhysicalProperties.new(0.9, 0.6, 0.05),
 }
 
 -- Carpeta de la obra en Workspace
@@ -41,14 +63,67 @@ local current = nil
 	current = {
 		model = Model,
 		contract = {...},
-		parts = { [Part] = { hp, maxHp, welds = {WeldConstraint}, looseSince, lastImpact } },
+		parts = { [Part] = { hp, maxHp, welds, links = {[vecino] = weld}, foundationWeld, looseSince, lastImpact } },
+		extras = { [Part] = { furniture = bool, welds, looseSince } },  -- muebles y trozos
 		total = number,
 		contributors = { [Player] = true },
+		lastHitter = Player,
 		completed = boolean,
 		lastPercent = number,
+		supportDirty = boolean,
+		fragments = number,
 	}
 ]]
 local contractIndex = 0
+-- Función que paga los bloques rotos (la pone ToolService). Se usa para la TNT en cadena.
+local rewardHandler: ((Player, number, number) -> ())? = nil
+local explodeTnt -- se define más abajo
+
+-- Aspecto de la TNT: roja con letras blancas
+local function applyTnt(part: BasePart)
+	part.Name = "tnt"
+	part.Material = Enum.Material.SmoothPlastic
+	part.Color = Color3.fromRGB(200, 30, 30)
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }) do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.Parent = part
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 0.4)
+		label.Position = UDim2.fromScale(0, 0.3)
+		label.BackgroundColor3 = Color3.new(1, 1, 1)
+		label.BorderSizePixel = 0
+		label.Font = Enum.Font.LuckiestGuy
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(0, 0, 0)
+		label.Text = "TNT"
+		label.Parent = gui
+	end
+end
+
+-- Aspecto del bloque dorado: brilla y suelta destellos
+local function applyGold(part: BasePart)
+	part.Name = "gold"
+	part.Material = Enum.Material.Foil
+	part.Color = Color3.fromRGB(255, 200, 40)
+	part.Reflectance = 0.3
+	local shine = Instance.new("ParticleEmitter")
+	shine.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	shine.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120))
+	shine.Size = NumberSequence.new(0.5, 0)
+	shine.Lifetime = NumberRange.new(0.6, 1.2)
+	shine.Rate = 6
+	shine.Speed = NumberRange.new(1, 3)
+	shine.SpreadAngle = Vector2.new(180, 180)
+	shine.Parent = part
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 210, 90)
+	light.Range = 10
+	light.Brightness = 1.5
+	light.Parent = part
+end
 
 local function makePart(model, size: Vector3, cframe: CFrame, kind: string, color: Color3)
 	local part = Instance.new("Part")
@@ -64,10 +139,20 @@ local function makePart(model, size: Vector3, cframe: CFrame, kind: string, colo
 	elseif kind == "slab" then
 		part.Material = Enum.Material.Concrete
 		part.Color = Color3.fromRGB(150, 150, 150)
+	elseif kind == "steel" then
+		part.Material = Enum.Material.DiamondPlate
+		part.Color = color
+	elseif kind == "stair" then
+		part.Material = Enum.Material.WoodPlanks
+		part.Color = Color3.fromRGB(150, 105, 70)
+	elseif kind == "partition" then
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color = color
 	else
 		part.Material = Enum.Material.Brick
 		part.Color = color
 	end
+	part.CustomPhysicalProperties = PHYSICS[kind] or PHYSICS.wall
 	part.Name = kind
 	part.Parent = model
 	return part
@@ -81,23 +166,115 @@ local function weld(a: BasePart, b: BasePart)
 	return w
 end
 
--- Suelta un bloque: borra sus soldaduras y le da un empujón
+local function serverOwns(part: BasePart)
+	pcall(function()
+		part:SetNetworkOwner(nil)
+	end)
+end
+
+-- Suelta un bloque: borra sus soldaduras, lo encoge un poco (para que no se
+-- quede atascado entre sus vecinos) y le da un empujón con giro
 local function detach(part: BasePart, push: Vector3?)
 	local info = current and current.parts[part]
 	if not info then
+		return
+	end
+	if #info.welds == 0 then
 		return
 	end
 	for _, w in ipairs(info.welds) do
 		w:Destroy()
 	end
 	table.clear(info.welds)
-	-- El servidor controla la física de los escombros (así el empujón funciona)
-	pcall(function()
-		part:SetNetworkOwner(nil)
-	end)
+	current.supportDirty = true
+	part.Size *= P.DetachShrink
+	serverOwns(part)
 	if push then
-		part:ApplyImpulse(push * part.AssemblyMass)
+		local mass = part.AssemblyMass
+		part:ApplyImpulse(push * mass)
+		local spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * P.Spin
+		part:ApplyAngularImpulse(spin * mass)
 	end
+end
+
+-- Parte un bloque suelto en 4 trozos (en sus dos lados más largos)
+local function fragment(part: BasePart, push: Vector3?)
+	local building = current
+	if not building or building.fragments >= P.MaxFragments then
+		return
+	end
+	local size = part.Size
+	if math.max(size.X, size.Y, size.Z) < 3 then
+		return
+	end
+	-- Elige los dos ejes más largos
+	local axes = { { "X", size.X }, { "Y", size.Y }, { "Z", size.Z } }
+	table.sort(axes, function(a, b)
+		return a[2] > b[2]
+	end)
+	local a1, a2 = axes[1][1], axes[2][1]
+	local half = Vector3.new(
+		(a1 == "X" or a2 == "X") and size.X / 2 or size.X,
+		(a1 == "Y" or a2 == "Y") and size.Y / 2 or size.Y,
+		(a1 == "Z" or a2 == "Z") and size.Z / 2 or size.Z
+	)
+	local velocity = part.AssemblyLinearVelocity
+	local now = os.clock()
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sy in ipairs({ -1, 1 }) do
+			local offset = Vector3.zero
+			if a1 == "X" then
+				offset += Vector3.new(sx * half.X / 2, 0, 0)
+			elseif a1 == "Y" then
+				offset += Vector3.new(0, sx * half.Y / 2, 0)
+			else
+				offset += Vector3.new(0, 0, sx * half.Z / 2)
+			end
+			if a2 == "X" then
+				offset += Vector3.new(sy * half.X / 2, 0, 0)
+			elseif a2 == "Y" then
+				offset += Vector3.new(0, sy * half.Y / 2, 0)
+			else
+				offset += Vector3.new(0, 0, sy * half.Z / 2)
+			end
+			local piece = Instance.new("Part")
+			piece.Name = "trozo"
+			piece.Size = half * 0.94
+			piece.CFrame = part.CFrame * CFrame.new(offset)
+			piece.Color = part.Color
+			piece.Material = part.Material
+			piece.Transparency = part.Transparency
+			piece.Reflectance = part.Reflectance
+			piece.CustomPhysicalProperties = part.CustomPhysicalProperties
+			piece.TopSurface = Enum.SurfaceType.Smooth
+			piece.BottomSurface = Enum.SurfaceType.Smooth
+			piece.Parent = building.model
+			serverOwns(piece)
+			piece.AssemblyLinearVelocity = velocity
+			local scatter = (part.CFrame:VectorToWorldSpace(offset)).Unit * P.FragmentScatter
+			piece:ApplyImpulse(((push or Vector3.zero) * 0.6 + scatter) * piece.AssemblyMass)
+			piece:ApplyAngularImpulse(
+				Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * P.Spin * piece.AssemblyMass
+			)
+			building.extras[piece] = { furniture = false, looseSince = now }
+			building.fragments += 1
+		end
+	end
+	building.parts[part] = nil
+	part:Destroy()
+end
+
+-- Rompe un mueble: suelta sus piezas y las lanza
+local function breakFurniture(part: BasePart, push: Vector3)
+	local info = current and current.extras[part]
+	if not info or not info.furniture then
+		return
+	end
+	for _, w in ipairs(info.welds) do
+		w:Destroy()
+	end
+	serverOwns(part)
+	part:ApplyImpulse(push * 0.6 * part.AssemblyMass)
 end
 
 -- Quita vida a un bloque. Devuelve true si el bloque se ha soltado.
@@ -108,7 +285,15 @@ local function damagePart(part: BasePart, amount: number, push: Vector3?): boole
 	end
 	info.hp -= amount
 	if info.hp <= 0 then
+		local name, position = part.Name, part.Position
 		detach(part, push)
+		if name == "tnt" then
+			explodeTnt(position)
+		end
+		-- La TNT y el oro se quedan enteros; el resto se parte en trozos
+		if name ~= "gold" then
+			fragment(part, push)
+		end
 		return true
 	end
 	-- Oscurece el bloque para que se vea que está dañado
@@ -140,19 +325,28 @@ local function onImpact(part: BasePart, other: BasePart)
 		return
 	end
 	local velocity = part.AssemblyLinearVelocity
-	if velocity.Magnitude < D.ImpactSpeed or part:IsGrounded() then
+	local speed = velocity.Magnitude
+	if speed < D.ImpactSpeed or part:IsGrounded() then
 		return
 	end
 	info.lastImpact = now
-	damagePart(other, 1, velocity * 0.2)
-	damagePart(part, 1, nil)
-	dustAt(part.Position, math.clamp(velocity.Magnitude / 30, 1, 3))
+	-- Cuanto más rápido cae, más daño hace
+	local damage = math.clamp(math.floor(speed / D.ImpactSpeed), 1, 3)
+	damagePart(other, damage, velocity * 0.2)
+	if current.parts[part] then
+		damagePart(part, damage, nil)
+	end
+	dustAt(part.Position, math.clamp(speed / 30, 1, 3))
 end
 
--- Desvanece un bloque y lo borra
+-- Desvanece una pieza y la borra
 local function removePart(part: BasePart)
 	if current then
 		current.parts[part] = nil
+		current.extras[part] = nil
+	end
+	if not part.Parent then
+		return
 	end
 	part.CanCollide = false
 	part.Anchored = true
@@ -169,7 +363,13 @@ local function build(contract)
 	model.Name = contract.name
 	local origin = B.PlotPosition
 	local cell = B.CellSize
-	local wallColor = WALL_COLORS[math.random(1, #WALL_COLORS)]
+	local steel = contract.style == "acero"
+	local wallColor = steel and Color3.fromRGB(120, 140, 160) or WALL_COLORS[math.random(1, #WALL_COLORS)]
+	local wallKind = steel and "steel" or "wall"
+	local toughness = contract.toughness or 1
+	local function hpOf(base: number): number
+		return math.ceil(base * toughness)
+	end
 
 	-- Cimientos anclados (no se rompen)
 	local foundation = Instance.new("Part")
@@ -183,6 +383,7 @@ local function build(contract)
 	foundation.Parent = model
 
 	local parts = {}
+	local extras = {}
 	local grid = {} -- grid["x,y,z"] = part
 	local count = 0
 
@@ -190,38 +391,83 @@ local function build(contract)
 		return x .. "," .. y .. "," .. z
 	end
 
-	local function add(x, y, z, size, worldY, kind, hp)
-		if count >= B.MaxParts then
-			return
-		end
-		local pos = origin
-			+ Vector3.new((x - (contract.width - 1) / 2) * cell, worldY + size.Y / 2, (z - (contract.depth - 1) / 2) * cell)
-		local part = makePart(model, size, CFrame.new(pos), kind, wallColor)
-		grid[key(x, y, z)] = part
-		parts[part] = { hp = hp, maxHp = hp, welds = {}, looseSince = nil, lastImpact = 0, y = y }
+	-- Centro de una celda a ras de suelo (Y = 0)
+	local function cellPos(x, z): Vector3
+		return origin + Vector3.new((x - (contract.width - 1) / 2) * cell, 0, (z - (contract.depth - 1) / 2) * cell)
+	end
+
+	local function register(part: BasePart, hp: number)
+		parts[part] = { hp = hp, maxHp = hp, welds = {}, links = {}, looseSince = nil, lastImpact = 0 }
 		count += 1
 	end
+
+	local function add(x, y, z, size, worldY, kind, hp)
+		if count >= B.MaxParts then
+			return nil
+		end
+		local pos = cellPos(x, z) + Vector3.new(0, worldY + size.Y / 2, 0)
+		local part = makePart(model, size, CFrame.new(pos), kind, wallColor)
+		grid[key(x, y, z)] = part
+		register(part, hp)
+		return part
+	end
+
+	-- Une dos piezas del edificio (o una pieza con los cimientos)
+	local function link(a: BasePart, b: BasePart)
+		local w = weld(a, b)
+		table.insert(parts[a].welds, w)
+		if parts[b] then
+			table.insert(parts[b].welds, w)
+			parts[a].links[b] = w
+			parts[b].links[a] = w
+		else
+			parts[a].foundationWeld = w
+		end
+	end
+
+	local groundWalls = {} -- paredes de la planta baja (candidatas a bloque dorado)
+	local upperWalls = {} -- paredes de otras plantas (candidatas a TNT)
+
+	-- Interior: escaleras si hay varias plantas y sitio, tabiques si es ancho
+	local interior = contract.width >= 4 and contract.depth >= 4
+	local hasStairs = interior and contract.floors > 1
+	local STAIR_X = 1
+	local function isStairCell(x, z)
+		return hasStairs and x == STAIR_X and (z == 1 or z == 2)
+	end
+	local partitionX = contract.width >= 6 and math.floor(contract.width / 2) or nil
+	local wallsHeight = B.WallHeight * B.WallBlocksPerFloor
+	local floorHeight = wallsHeight + B.SlabHeight
 
 	local worldY = 1 -- encima de los cimientos
 	local y = 0
 	local doorX = math.floor(contract.width / 2)
+	local floorBase = {} -- altura del suelo de cada planta
+	local slabY = {} -- fila de la cuadrícula del techo de cada planta
 	for floor = 0, contract.floors - 1 do
+		floorBase[floor] = worldY
 		-- Paredes: solo el borde del edificio
 		for k = 0, B.WallBlocksPerFloor - 1 do
 			for x = 0, contract.width - 1 do
 				for z = 0, contract.depth - 1 do
 					local isEdge = x == 0 or z == 0 or x == contract.width - 1 or z == contract.depth - 1
 					local isCorner = (x == 0 or x == contract.width - 1) and (z == 0 or z == contract.depth - 1)
-					-- La puerta mira hacia el punto de aparición
-					local isDoor = floor == 0 and k == 0 and z == contract.depth - 1 and x == doorX
+					-- La puerta mira hacia el punto de aparición y mide 2 bloques de alto
+					local isDoor = floor == 0 and k <= 1 and z == contract.depth - 1 and x == doorX
 					if isEdge and not isDoor then
 						local isWindow = k == B.WallBlocksPerFloor - 1
 							and not isCorner
 							and math.random() < B.WindowChance
 						if isWindow then
-							add(x, y, z, Vector3.new(cell, B.WallHeight, cell), worldY, "window", B.WindowHealth)
+							add(x, y, z, Vector3.new(cell, B.WallHeight, cell), worldY, "window", hpOf(B.WindowHealth))
 						else
-							add(x, y, z, Vector3.new(cell, B.WallHeight, cell), worldY, "wall", B.WallHealth)
+							local wall =
+								add(x, y, z, Vector3.new(cell, B.WallHeight, cell), worldY, wallKind, hpOf(B.WallHealth))
+							if wall and floor == 0 and not isCorner then
+								table.insert(groundWalls, wall)
+							elseif wall and not isCorner then
+								table.insert(upperWalls, wall)
+							end
 						end
 					end
 				end
@@ -229,14 +475,129 @@ local function build(contract)
 			y += 1
 			worldY += B.WallHeight
 		end
-		-- Techo / suelo de la siguiente planta
+		-- Techo / suelo de la siguiente planta (con hueco encima de la escalera)
+		slabY[floor] = y
+		local isRoof = floor == contract.floors - 1
 		for x = 0, contract.width - 1 do
 			for z = 0, contract.depth - 1 do
-				add(x, y, z, Vector3.new(cell, B.SlabHeight, cell), worldY, "slab", B.SlabHealth)
+				if isRoof or not isStairCell(x, z) then
+					add(x, y, z, Vector3.new(cell, B.SlabHeight, cell), worldY, "slab", hpOf(B.SlabHealth))
+				end
 			end
 		end
 		y += 1
 		worldY += B.SlabHeight
+	end
+
+	-- Lo que hay debajo / encima de una celda en una planta
+	local function groundAt(floor, x, z): BasePart?
+		if floor == 0 then
+			return foundation
+		end
+		return grid[key(x, slabY[floor - 1], z)]
+	end
+	local function ceilingAt(floor, x, z): BasePart?
+		return grid[key(x, slabY[floor], z)]
+	end
+
+	local furnitureParts = 0
+	for floor = 0, contract.floors - 1 do
+		local baseY = floorBase[floor]
+
+		-- Escalera de 8 escalones hasta la planta de arriba
+		if hasStairs and floor < contract.floors - 1 then
+			local steps = 8
+			local rise = floorHeight / steps
+			local run = (2 * cell) / steps
+			local start = cellPos(STAIR_X, 1) - Vector3.new(0, 0, cell / 2)
+			local previous = nil
+			for i = 0, steps - 1 do
+				if count >= B.MaxParts then
+					break
+				end
+				local h = rise * (i + 1)
+				local pos = Vector3.new(start.X, baseY + h / 2, start.Z + run * (i + 0.5))
+				local step = makePart(model, Vector3.new(cell - 0.6, h, run), CFrame.new(pos), "stair", wallColor)
+				register(step, hpOf(1))
+				local below = groundAt(floor, STAIR_X, i < steps / 2 and 1 or 2)
+				if below then
+					link(step, below)
+				end
+				if previous then
+					link(step, previous)
+				end
+				previous = step
+			end
+		end
+
+		-- Tabique con puerta: divide la planta en dos habitaciones
+		if partitionX and count < B.MaxParts then
+			local paint = INTERIOR_COLORS[math.random(1, #INTERIOR_COLORS)]
+			local doorZ = math.random(1, contract.depth - 2)
+			for z = 1, contract.depth - 2 do
+				if z ~= doorZ and count < B.MaxParts then
+					local c = cellPos(partitionX, z)
+					local pos = Vector3.new(c.X - cell / 2 + 0.25, baseY + wallsHeight / 2, c.Z)
+					local panel = makePart(model, Vector3.new(0.5, wallsHeight, cell), CFrame.new(pos), "partition", paint)
+					register(panel, hpOf(1))
+					local below, above = groundAt(floor, partitionX, z), ceilingAt(floor, partitionX, z)
+					if below then
+						link(panel, below)
+					end
+					if above then
+						link(panel, above)
+					end
+				end
+			end
+		end
+
+		-- Muebles en celdas libres del interior
+		if interior then
+			local free = {}
+			for x = 1, contract.width - 2 do
+				for z = 1, contract.depth - 2 do
+					local blocksDoor = floor == 0 and x == doorX and z == contract.depth - 2
+					if not isStairCell(x, z) and not blocksDoor then
+						table.insert(free, { x, z })
+					end
+				end
+			end
+			for _ = 1, math.min(B.FurniturePerFloor, #free) do
+				if furnitureParts >= B.MaxFurnitureParts then
+					break
+				end
+				local spot = table.remove(free, math.random(1, #free))
+				local c = cellPos(spot[1], spot[2])
+				local pieceParts = Furniture.BuildRandom(model, CFrame.new(c.X, baseY, c.Z))
+				local welds = {}
+				for _, p in ipairs(pieceParts) do
+					for _, child in ipairs(p:GetChildren()) do
+						if child:IsA("WeldConstraint") then
+							table.insert(welds, child)
+						end
+					end
+				end
+				local ground = groundAt(floor, spot[1], spot[2])
+				if ground then
+					table.insert(welds, weld(pieceParts[1], ground))
+				end
+				for _, p in ipairs(pieceParts) do
+					extras[p] = { furniture = true, welds = welds, looseSince = nil }
+					furnitureParts += 1
+				end
+			end
+		end
+	end
+
+	-- Convierte una pared de la planta baja en el bloque dorado
+	if #groundWalls > 0 then
+		applyGold(table.remove(groundWalls, math.random(1, #groundWalls)))
+	end
+
+	-- Bloques de TNT: al romperse explotan (¡y pueden encadenarse!)
+	local tntCandidates = #upperWalls > 0 and upperWalls or groundWalls
+	for _ = 1, math.min(Config.TntPerBuilding, #tntCandidates) do
+		applyTnt(table.remove(tntCandidates, math.random(1, #tntCandidates)))
 	end
 
 	-- Soldaduras entre vecinos (derecha, arriba, delante) y con los cimientos
@@ -246,13 +607,11 @@ local function build(contract)
 		for _, offset in ipairs({ { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }) do
 			local neighbor = grid[key(gx + offset[1], gy + offset[2], gz + offset[3])]
 			if neighbor then
-				local w = weld(part, neighbor)
-				table.insert(parts[part].welds, w)
-				table.insert(parts[neighbor].welds, w)
+				link(part, neighbor)
 			end
 		end
 		if gy == 0 then
-			table.insert(parts[part].welds, weld(part, foundation))
+			link(part, foundation)
 		end
 	end
 
@@ -269,10 +628,13 @@ local function build(contract)
 		model = model,
 		contract = contract,
 		parts = parts,
+		extras = extras,
 		total = count,
 		contributors = {},
 		completed = false,
 		lastPercent = -1,
+		supportDirty = false,
+		fragments = 0,
 	}
 end
 
@@ -310,10 +672,18 @@ local function complete()
 		local push = (outward.Magnitude > 0.1 and outward.Unit or Vector3.zero) * math.random(10, 25)
 		detach(part, push + Vector3.new(0, math.random(5, 15), 0))
 	end
+	for part, info in pairs(finished.extras) do
+		if info.furniture then
+			breakFurniture(part, Vector3.new(0, math.random(10, 20), 0))
+		end
+	end
 
 	-- Limpia lo que queda y trae el siguiente edificio
 	task.delay(4, function()
 		for part in pairs(finished.parts) do
+			removePart(part)
+		end
+		for part in pairs(finished.extras) do
 			removePart(part)
 		end
 		task.wait(1)
@@ -323,10 +693,78 @@ local function complete()
 	end)
 end
 
+-- ¿La pieza b está encima o debajo de a (y no al lado)?
+local function isVertical(a: BasePart, b: BasePart): boolean
+	local d = b.Position - a.Position
+	return math.abs(d.Y) > math.max(math.abs(d.X), math.abs(d.Z))
+end
+
+--[[
+	Apoyo estructural. Recorre el edificio desde los cimientos: subir o bajar
+	no cuesta, moverse en horizontal cuesta 1. Lo que esté a más de
+	MaxOverhang pasos en horizontal (o no tenga camino) se suelta.
+	Se suelta por tandas, así se ve el derrumbe en cascada.
+]]
+local function checkSupport()
+	local building = current
+	building.supportDirty = false
+	local cost = {}
+	local buckets = {}
+	for c = 0, P.MaxOverhang do
+		buckets[c] = {}
+	end
+	for part, info in pairs(building.parts) do
+		if info.foundationWeld and info.foundationWeld.Parent then
+			cost[part] = 0
+			table.insert(buckets[0], part)
+		end
+	end
+	for c = 0, P.MaxOverhang do
+		local bucket = buckets[c]
+		local i = 1
+		while i <= #bucket do
+			local part = bucket[i]
+			i += 1
+			if cost[part] == c then
+				for neighbor, w in pairs(building.parts[part].links) do
+					if w.Parent and building.parts[neighbor] then
+						local nc = c + (isVertical(part, neighbor) and 0 or 1)
+						if nc <= P.MaxOverhang and (cost[neighbor] == nil or nc < cost[neighbor]) then
+							cost[neighbor] = nc
+							table.insert(buckets[nc], neighbor)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	local unsupported = {}
+	for part, info in pairs(building.parts) do
+		if not cost[part] and #info.welds > 0 then
+			table.insert(unsupported, part)
+		end
+	end
+	-- Primero lo más bajo: así se ve caer de abajo arriba
+	table.sort(unsupported, function(a, b)
+		return a.Position.Y < b.Position.Y
+	end)
+	for i, part in ipairs(unsupported) do
+		if i > P.CollapseBatch then
+			building.supportDirty = true -- el resto en la siguiente vuelta
+			break
+		end
+		detach(part, Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 6)
+	end
+end
+
 -- Revisa qué bloques siguen en pie, limpia escombros y calcula el progreso
 local function update()
 	if not current or current.completed then
 		return
+	end
+	if current.supportDirty then
+		checkSupport()
 	end
 	local now = os.clock()
 	local standing = 0
@@ -339,9 +777,7 @@ local function update()
 		else
 			if not info.looseSince then
 				info.looseSince = now
-				pcall(function()
-					part:SetNetworkOwner(nil)
-				end)
+				serverOwns(part)
 			end
 			table.insert(loose, part)
 		end
@@ -358,6 +794,25 @@ local function update()
 		end
 	end
 
+	-- Muebles caídos y trozos: también desaparecen con el tiempo
+	for part, info in pairs(current.extras) do
+		if part.Parent == nil then
+			current.extras[part] = nil
+			if not info.furniture then
+				current.fragments -= 1
+			end
+		elseif not info.furniture or not part:IsGrounded() then
+			info.looseSince = info.looseSince or now
+			local lifetime = info.furniture and D.DebrisLifetime or P.FragmentLifetime
+			if now - info.looseSince > lifetime then
+				if not info.furniture then
+					current.fragments -= 1
+				end
+				removePart(part)
+			end
+		end
+	end
+
 	local percent = 1 - standing / current.total
 	if math.abs(percent - current.lastPercent) >= 0.01 then
 		current.lastPercent = percent
@@ -369,18 +824,18 @@ local function update()
 end
 
 -- Golpe de una herramienta en un punto del edificio.
--- Devuelve cuántos bloques se han soltado (para el dinero y los combos).
-function BuildingService.Damage(player: Player, position: Vector3, tool, direction: Vector3): number
+-- Devuelve: bloques soltados, bloques dorados soltados.
+function BuildingService.Damage(player: Player, position: Vector3, tool, direction: Vector3): (number, number)
 	if not current or current.completed then
-		return 0
+		return 0, 0
 	end
-	current.contributors[player] = true
 
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { current.model }
 	local hits = workspace:GetPartBoundsInRadius(position, tool.radius, params)
 	local broken = 0
+	local gold = 0
 	local glass = false
 	for _, part in ipairs(hits) do
 		local push
@@ -392,21 +847,32 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 			-- Empuja hacia donde mira el jugador y un poco hacia arriba
 			push = (direction + Vector3.new(0, 0.3, 0)).Unit * tool.force
 		end
-		if damagePart(part, tool.damage, push) then
-			broken += 1
-			if part.Name == "window" then
-				glass = true
+		if current.parts[part] then
+			-- Solo cuenta como ayudante quien de verdad toca el edificio
+			current.contributors[player] = true
+			current.lastHitter = player
+			local name, partPosition = part.Name, part.Position
+			if damagePart(part, tool.damage, push) then
+				broken += 1
+				if name == "window" then
+					glass = true
+				elseif name == "gold" then
+					gold += 1
+					Remotes.Effects:FireAllClients("gold", partPosition, player.DisplayName, Config.GoldBonus)
+				end
 			end
+		elseif current.extras[part] then
+			breakFurniture(part, push)
 		end
 	end
 	if not tool.explosive then
 		Remotes.Effects:FireAllClients("hit", position, broken, glass)
 	end
-	return broken
+	return broken, gold
 end
 
 -- Explosión de dinamita: efecto visual + daño en radio
-function BuildingService.Explode(player: Player, position: Vector3, tool): number
+function BuildingService.Explode(player: Player, position: Vector3, tool): (number, number)
 	local explosion = Instance.new("Explosion")
 	explosion.Position = position
 	explosion.BlastRadius = tool.radius
@@ -489,6 +955,33 @@ local function buildSite()
 	end
 
 	deco.Parent = workspace
+end
+
+local TNT_BLAST = { damage = 3, radius = 7, force = 90, explosive = true }
+
+-- Explosión de un bloque de TNT (con un pequeño retraso para que se vea la cadena)
+explodeTnt = function(position: Vector3)
+	local building = current
+	local player = building and building.lastHitter
+	task.delay(0.25, function()
+		-- Si el edificio ya cambió, o el jugador se fue, no hacemos nada
+		if current ~= building or building.completed or not player or player.Parent ~= Players then
+			return
+		end
+		local broken, gold = BuildingService.Explode(player, position, TNT_BLAST)
+		if rewardHandler then
+			rewardHandler(player, broken, gold)
+		end
+	end)
+end
+
+function BuildingService.SetRewardHandler(handler)
+	rewardHandler = handler
+end
+
+-- ¿Es una pieza del edificio actual? (para la bola de demolición)
+function BuildingService.IsBuildingPart(part: BasePart): boolean
+	return current ~= nil and not current.completed and current.parts[part] ~= nil
 end
 
 function BuildingService.GetFolder(): Folder

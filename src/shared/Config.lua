@@ -51,6 +51,20 @@ Config.Tools = {
 		explosive = true, -- se coloca donde apuntas y explota tras la mecha
 		fuse = 1.5, -- segundos de mecha
 	},
+	{
+		id = "Bola",
+		name = "Bola de demolición",
+		price = 2500,
+		damage = 3,
+		radius = 4.5,
+		range = 0,
+		cooldown = 2.5,
+		force = 60,
+		color = Color3.fromRGB(45, 45, 50),
+		projectile = true, -- lanza una bola de hierro gigante con física real
+		speed = 130, -- velocidad de lanzamiento
+		lifetime = 5, -- segundos hasta que la bola desaparece
+	},
 }
 
 -- Busca una herramienta por su id
@@ -66,12 +80,21 @@ end
 -- Contratos de demolición (edificios). Se van alternando en la obra.
 --   floors = plantas, width/depth = bloques de ancho/fondo
 --   reward = dinero para CADA jugador que haya ayudado a demolerlo
+--   toughness = multiplica la vida de los bloques (edificios más duros)
+--   style = "ladrillo" o "acero" (aspecto del edificio)
 Config.Contracts = {
-	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 60 },
-	{ name = "Casa pequeña", floors = 2, width = 5, depth = 4, reward = 120 },
-	{ name = "Bloque de pisos", floors = 3, width = 5, depth = 5, reward = 220 },
-	{ name = "Torre", floors = 5, width = 4, depth = 4, reward = 450 },
+	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 60, toughness = 1, style = "ladrillo" },
+	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 140, toughness = 1, style = "ladrillo" },
+	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 260, toughness = 1, style = "ladrillo" },
+	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 450, toughness = 1.5, style = "ladrillo" },
+	{ name = "Rascacielos", floors = 6, width = 4, depth = 4, reward = 900, toughness = 2, style = "acero" },
 }
+
+-- Bloque dorado: uno por edificio, en la planta baja. ¡Rómpelo tú para ganar el premio!
+Config.GoldBonus = 50
+
+-- Bloques de TNT por edificio: explotan al romperse
+Config.TntPerBuilding = 2
 
 -- Construcción
 Config.Building = {
@@ -80,7 +103,9 @@ Config.Building = {
 	WallBlocksPerFloor = 2, -- bloques de pared apilados por planta
 	SlabHeight = 1, -- grosor del suelo/techo
 	WindowChance = 0.25, -- probabilidad de que un bloque de pared sea ventana
-	MaxParts = 250, -- límite de piezas por edificio (rendimiento en móvil)
+	MaxParts = 320, -- límite de piezas por edificio (rendimiento en móvil)
+	FurniturePerFloor = 3, -- muebles por planta
+	MaxFurnitureParts = 70, -- límite de piezas de muebles por edificio
 	WallHealth = 2,
 	SlabHealth = 2,
 	WindowHealth = 1,
@@ -95,6 +120,17 @@ Config.Demolition = {
 	DebrisLifetime = 10, -- segundos que duran los escombros sueltos
 	MaxLooseDebris = 150, -- si hay más escombros que esto, se borran los más viejos
 	NextBuildingDelay = 5, -- segundos hasta que aparece el siguiente edificio
+}
+
+-- Física de la demolición
+Config.Physics = {
+	MaxOverhang = 3, -- pasos en horizontal que aguanta un bloque sin apoyo debajo
+	CollapseBatch = 25, -- bloques que se sueltan por vuelta (derrumbe en cascada)
+	DetachShrink = 0.96, -- al soltarse, el bloque encoge un poco para no atascarse
+	Spin = 8, -- giro que reciben los bloques que salen volando
+	FragmentScatter = 12, -- fuerza con la que se separan los trozos
+	MaxFragments = 160, -- límite de trozos a la vez (rendimiento)
+	FragmentLifetime = 6, -- segundos que duran los trozos
 }
 
 -- Combos: golpes seguidos rompiendo bloques suben el multiplicador

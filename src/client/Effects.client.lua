@@ -327,6 +327,31 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		TweenService:Create(flash, TweenInfo.new(0.6), { Brightness = 0 }):Play()
 		playSound(p, Config.Sounds.Explosion, 2)
 		addShake(2.5, position)
+	elseif kind == "gold" then
+		local position: Vector3, who: string, bonus: number = ...
+		local p, attachment = anchorAt(position, 4)
+		burst(attachment, {
+			Texture = SPARK,
+			Color = ColorSequence.new(Color3.fromRGB(255, 220, 80)),
+			LightEmission = 1,
+			Size = NumberSequence.new(1, 0),
+			Lifetime = NumberRange.new(0.8, 1.5),
+			Speed = NumberRange.new(10, 25),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, -20, 0),
+		}, 60)
+		playSound(p, Config.Sounds.Glass, 1, 1.5)
+		local label = makeLabel({
+			Size = UDim2.fromOffset(520, 50),
+			Position = UDim2.fromScale(0.5, 0.55),
+			Text = "⭐ " .. who .. " rompió el BLOQUE DORADO +" .. bonus .. " $",
+		})
+		TweenService:Create(label, TweenInfo.new(2.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.fromScale(0.5, 0.45),
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		}):Play()
+		Debris:AddItem(label, 2.6)
 	elseif kind == "combo" then
 		showCombo(...)
 	elseif kind == "complete" then

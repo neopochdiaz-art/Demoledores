@@ -138,11 +138,29 @@ corner(shopButton)
 
 local shop = Instance.new("Frame")
 shop.Size = UDim2.fromOffset(340, 70 + #Config.Tools * 74)
-shop.Position = UDim2.new(0.5, -170, 0.5, -(70 + #Config.Tools * 74) / 2)
+shop.AnchorPoint = Vector2.new(0.5, 0.5)
+shop.Position = UDim2.fromScale(0.5, 0.5)
 shop.BackgroundColor3 = DARK
 shop.Visible = false
 shop.Parent = gui
 corner(shop, 12)
+
+-- Encoge la tienda si la pantalla es pequeña (móvil en horizontal)
+local shopScale = Instance.new("UIScale")
+shopScale.Parent = shop
+local function fitShop()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local available = camera.ViewportSize.Y * 0.9
+	shopScale.Scale = math.min(1, available / shop.Size.Y.Offset)
+end
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(fitShop)
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitShop)
+end
+fitShop()
 label(shop, "Herramientas", { Size = UDim2.new(1, -60, 0, 34), Position = UDim2.fromOffset(12, 10) })
 
 local closeButton = Instance.new("TextButton")

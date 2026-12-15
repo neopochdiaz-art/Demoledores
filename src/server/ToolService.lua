@@ -7,6 +7,7 @@
 	entre golpes y que esté cerca, y hace él mismo el rayo (raycast).
 ]]
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -22,9 +23,12 @@ local lastSwing = {} -- lastSwing[player][toolId] = os.clock() del último uso d
 local combos = {} -- combos[player] = { count = bloques seguidos, last = os.clock() }
 
 -- Paga los bloques rotos con el multiplicador de combo y avisa al jugador
-local function rewardBlocks(player: Player, broken: number)
+local function rewardBlocks(player: Player, broken: number, gold: number?)
 	if broken <= 0 or player.Parent ~= Players then
 		return
+	end
+	if gold and gold > 0 then
+		DataService.AddMoney(player, gold * Config.GoldBonus)
 	end
 	local C = Config.Combo
 	local now = os.clock()
@@ -40,6 +44,61 @@ local function rewardBlocks(player: Player, broken: number)
 	local money = broken * C.MoneyPerBlock * multiplier
 	DataService.AddMoney(player, money)
 	Remotes.Effects:FireClient(player, "combo", combo.count, multiplier, money)
+
+	-- ¿Nuevo récord de combo? Se avisa una vez por combo, a partir de 10
+	if DataService.SetBestCombo(player, combo.count) and combo.count >= 10 and not combo.announced then
+		combo.announced = true
+		Remotes.Notify:FireClient(player, "🏆 ¡Nuevo récord de combo!")
+	end
+end
+
+-- Lanza una bola de demolición de hierro con física real
+local function launchBall(player: Player, origin: Vector3, direction: Vector3, cfg)
+	local ball = Instance.new("Part")
+	ball.Name = "BolaDemolicion"
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(4, 4, 4)
+	ball.Material = Enum.Material.Metal
+	ball.Color = cfg.color
+	ball.CustomPhysicalProperties = PhysicalProperties.new(30, 0.4, 0.1) -- muy pesada
+	ball.CFrame = CFrame.new(origin + direction * 4)
+	ball.CanQuery = false
+
+	-- Estela detrás de la bola
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 1.2, 0)
+	a0.Parent = ball
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -1.2, 0)
+	a1.Parent = ball
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.3
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 220, 150))
+	trail.Transparency = NumberSequence.new(0.3, 1)
+	trail.Parent = ball
+
+	ball.Parent = workspace
+	ball:SetNetworkOwner(nil)
+	ball.AssemblyLinearVelocity = direction * cfg.speed + Vector3.new(0, 8, 0)
+
+	local lastHit = 0
+	ball.Touched:Connect(function(other)
+		local now = os.clock()
+		if now - lastHit < 0.15 or not BuildingService.IsBuildingPart(other) then
+			return
+		end
+		local velocity = ball.AssemblyLinearVelocity
+		if velocity.Magnitude < 20 then
+			return
+		end
+		lastHit = now
+		if player.Parent == Players then
+			rewardBlocks(player, BuildingService.Damage(player, ball.Position, cfg, velocity.Unit))
+		end
+	end)
+	Debris:AddItem(ball, cfg.lifetime)
 end
 
 -- Coloca una dinamita con mecha y la hace explotar
@@ -100,9 +159,30 @@ local function createDynamiteTool(cfg)
 	return tool
 end
 
+local function createBallTool(cfg)
+	local tool = Instance.new("Tool")
+	tool.Name = cfg.name
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.ToolTip = "¡Haz clic para lanzar una bola de hierro gigante!"
+	tool:SetAttribute("ToolId", cfg.id)
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Shape = Enum.PartType.Ball
+	handle.Size = Vector3.new(1.6, 1.6, 1.6)
+	handle.Material = Enum.Material.Metal
+	handle.Color = cfg.color
+	handle.CanCollide = false
+	handle.Parent = tool
+	return tool
+end
+
 local function createTool(cfg)
 	if cfg.explosive then
 		return createDynamiteTool(cfg)
+	elseif cfg.projectile then
+		return createBallTool(cfg)
 	end
 	local tool = Instance.new("Tool")
 	tool.Name = cfg.name
@@ -207,10 +287,17 @@ local function onSwing(player: Player, target)
 
 	local origin = head.Position
 	local offset = target - origin
-	if offset.Magnitude < 0.1 then
+	local distance = offset.Magnitude
+	-- Esto también descarta valores NaN o infinitos
+	if not (distance >= 0.1 and distance < 1e6) then
 		return
 	end
 	local direction = offset.Unit
+
+	if cfg.projectile then
+		launchBall(player, origin, direction, cfg)
+		return
+	end
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -248,6 +335,7 @@ end
 
 function ToolService.Start()
 	Remotes.SwingTool.OnServerEvent:Connect(onSwing)
+	BuildingService.SetRewardHandler(rewardBlocks)
 	Remotes.BuyTool.OnServerInvoke = onBuy
 
 	Players.PlayerRemoving:Connect(function(player)

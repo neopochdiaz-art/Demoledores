@@ -86,6 +86,10 @@ local function setupLeaderstats(player: Player, profile)
 	contracts.Name = "Contratos"
 	contracts.Value = profile.contracts
 	contracts.Parent = leaderstats
+	local best = Instance.new("IntValue")
+	best.Name = "Mejor combo"
+	best.Value = profile.bestCombo
+	best.Parent = leaderstats
 	leaderstats.Parent = player
 end
 
@@ -95,6 +99,7 @@ local function syncPlayer(player: Player, profile)
 	if leaderstats then
 		leaderstats.Dinero.Value = profile.money
 		leaderstats.Contratos.Value = profile.contracts
+		leaderstats["Mejor combo"].Value = profile.bestCombo
 	end
 	player:SetAttribute("Money", profile.money)
 	local owned = {}
