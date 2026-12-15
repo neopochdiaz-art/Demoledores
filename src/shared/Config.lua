@@ -38,6 +38,19 @@ Config.Tools = {
 		force = 70,
 		color = Color3.fromRGB(70, 110, 160),
 	},
+	{
+		id = "Dinamita",
+		name = "Dinamita",
+		price = 800,
+		damage = 4,
+		radius = 9,
+		range = 40,
+		cooldown = 3,
+		force = 110,
+		color = Color3.fromRGB(200, 40, 40),
+		explosive = true, -- se coloca donde apuntas y explota tras la mecha
+		fuse = 1.5, -- segundos de mecha
+	},
 }
 
 -- Busca una herramienta por su id
@@ -57,6 +70,7 @@ Config.Contracts = {
 	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 60 },
 	{ name = "Casa pequeña", floors = 2, width = 5, depth = 4, reward = 120 },
 	{ name = "Bloque de pisos", floors = 3, width = 5, depth = 5, reward = 220 },
+	{ name = "Torre", floors = 5, width = 4, depth = 4, reward = 450 },
 }
 
 -- Construcción
@@ -81,6 +95,23 @@ Config.Demolition = {
 	DebrisLifetime = 10, -- segundos que duran los escombros sueltos
 	MaxLooseDebris = 150, -- si hay más escombros que esto, se borran los más viejos
 	NextBuildingDelay = 5, -- segundos hasta que aparece el siguiente edificio
+}
+
+-- Combos: golpes seguidos rompiendo bloques suben el multiplicador
+Config.Combo = {
+	Window = 2, -- segundos para seguir el combo
+	MoneyPerBlock = 1, -- dinero por cada bloque que sueltas
+	BlocksPerLevel = 5, -- cada 5 bloques seguidos, +1 al multiplicador
+	MaxMultiplier = 5,
+}
+
+-- Sonidos (ids de la Creator Store de Roblox)
+Config.Sounds = {
+	Hit = "rbxassetid://9119049891",
+	Break = "rbxassetid://9118588165",
+	Debris = "rbxassetid://9118691958",
+	Glass = "rbxassetid://9120369181",
+	Explosion = "rbxassetid://138533090376585",
 }
 
 -- Guardado

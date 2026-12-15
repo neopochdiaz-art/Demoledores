@@ -19,9 +19,91 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ToolService = {}
 
 local lastSwing = {} -- lastSwing[player] = os.clock() del último golpe
+local combos = {} -- combos[player] = { count = bloques seguidos, last = os.clock() }
+
+-- Paga los bloques rotos con el multiplicador de combo y avisa al jugador
+local function rewardBlocks(player: Player, broken: number)
+	if broken <= 0 or player.Parent ~= Players then
+		return
+	end
+	local C = Config.Combo
+	local now = os.clock()
+	local combo = combos[player]
+	if combo and now - combo.last <= C.Window then
+		combo.count += broken
+	else
+		combo = { count = broken, last = now }
+		combos[player] = combo
+	end
+	combo.last = now
+	local multiplier = math.min(C.MaxMultiplier, 1 + math.floor(combo.count / C.BlocksPerLevel))
+	local money = broken * C.MoneyPerBlock * multiplier
+	DataService.AddMoney(player, money)
+	Remotes.Effects:FireClient(player, "combo", combo.count, multiplier, money)
+end
+
+-- Coloca una dinamita con mecha y la hace explotar
+local function placeDynamite(player: Player, position: Vector3, cfg)
+	local stick = Instance.new("Part")
+	stick.Name = "Dinamita"
+	stick.Shape = Enum.PartType.Cylinder
+	stick.Size = Vector3.new(1.6, 0.7, 0.7)
+	stick.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+	stick.Color = cfg.color
+	stick.Material = Enum.Material.SmoothPlastic
+	stick.Anchored = true
+	stick.CanCollide = false
+	stick.CanQuery = false
+
+	local spark = Instance.new("ParticleEmitter")
+	spark.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	spark.Color = ColorSequence.new(Color3.fromRGB(255, 220, 80), Color3.fromRGB(255, 80, 20))
+	spark.Size = NumberSequence.new(0.4, 0)
+	spark.Lifetime = NumberRange.new(0.2, 0.5)
+	spark.Rate = 60
+	spark.Speed = NumberRange.new(4, 8)
+	spark.SpreadAngle = Vector2.new(40, 40)
+	spark.Parent = stick
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 140, 40)
+	light.Range = 8
+	light.Brightness = 3
+	light.Parent = stick
+
+	stick.Parent = workspace
+	task.delay(cfg.fuse, function()
+		stick:Destroy()
+		if player.Parent == Players then
+			rewardBlocks(player, BuildingService.Explode(player, position, cfg))
+		end
+	end)
+end
 
 -- Construye el modelo de un mazo con piezas simples
+local function createDynamiteTool(cfg)
+	local tool = Instance.new("Tool")
+	tool.Name = cfg.name
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.ToolTip = "¡Haz clic en el edificio para poner dinamita!"
+	tool:SetAttribute("ToolId", cfg.id)
+	tool.Grip = CFrame.new(0, 0, 0)
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.6, 1.6, 0.6)
+	handle.Color = cfg.color
+	handle.Material = Enum.Material.SmoothPlastic
+	handle.CanCollide = false
+	handle.Parent = tool
+	return tool
+end
+
 local function createTool(cfg)
+	if cfg.explosive then
+		return createDynamiteTool(cfg)
+	end
 	local tool = Instance.new("Tool")
 	tool.Name = cfg.name
 	tool.CanBeDropped = false
@@ -129,8 +211,13 @@ local function onSwing(player: Player, target)
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { BuildingService.GetFolder() }
 	local result = workspace:Raycast(origin, direction * cfg.range, params)
-	if result then
-		BuildingService.Damage(player, result.Position, cfg, direction)
+	if not result then
+		return
+	end
+	if cfg.explosive then
+		placeDynamite(player, result.Position, cfg)
+	else
+		rewardBlocks(player, BuildingService.Damage(player, result.Position, cfg, direction))
 	end
 end
 
@@ -160,6 +247,7 @@ function ToolService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastSwing[player] = nil
+		combos[player] = nil
 	end)
 end
 

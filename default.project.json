@@ -11,7 +11,8 @@
         "SwingTool": { "$className": "RemoteEvent" },
         "BuyTool": { "$className": "RemoteFunction" },
         "BuildingProgress": { "$className": "RemoteEvent" },
-        "Notify": { "$className": "RemoteEvent" }
+        "Notify": { "$className": "RemoteEvent" },
+        "Effects": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {

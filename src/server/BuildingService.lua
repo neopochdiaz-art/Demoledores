@@ -100,18 +100,31 @@ local function detach(part: BasePart, push: Vector3?)
 	end
 end
 
-local function damagePart(part: BasePart, amount: number, push: Vector3?)
+-- Quita vida a un bloque. Devuelve true si el bloque se ha soltado.
+local function damagePart(part: BasePart, amount: number, push: Vector3?): boolean
 	local info = current and current.parts[part]
 	if not info or info.hp <= 0 then
-		return
+		return false
 	end
 	info.hp -= amount
 	if info.hp <= 0 then
 		detach(part, push)
-	else
-		-- Oscurece el bloque para que se vea que está dañado
-		part.Color = part.Color:Lerp(Color3.new(0.15, 0.15, 0.15), 0.35)
+		return true
 	end
+	-- Oscurece el bloque para que se vea que está dañado
+	part.Color = part.Color:Lerp(Color3.new(0.15, 0.15, 0.15), 0.35)
+	return false
+end
+
+-- Polvo cuando caen escombros (limitado para no saturar la red)
+local lastDustTime = 0
+local function dustAt(position: Vector3, size: number)
+	local now = os.clock()
+	if now - lastDustTime < 0.12 then
+		return
+	end
+	lastDustTime = now
+	Remotes.Effects:FireAllClients("dust", position, size)
 end
 
 local function onImpact(part: BasePart, other: BasePart)
@@ -133,6 +146,7 @@ local function onImpact(part: BasePart, other: BasePart)
 	info.lastImpact = now
 	damagePart(other, 1, velocity * 0.2)
 	damagePart(part, 1, nil)
+	dustAt(part.Position, math.clamp(velocity.Magnitude / 30, 1, 3))
 end
 
 -- Desvanece un bloque y lo borra
@@ -286,9 +300,19 @@ local function complete()
 		end
 	end
 
-	-- Limpia lo que queda y trae el siguiente edificio
+	-- ¡Derrumbe final! Todo lo que queda en pie se viene abajo
 	local finished = current
-	task.delay(2, function()
+	local center = finished.model.PrimaryPart.Position
+	Remotes.Effects:FireAllClients("complete", center, contract.name, contract.reward)
+	for part in pairs(finished.parts) do
+		local outward = part.Position - center
+		outward = Vector3.new(outward.X, 0, outward.Z)
+		local push = (outward.Magnitude > 0.1 and outward.Unit or Vector3.zero) * math.random(10, 25)
+		detach(part, push + Vector3.new(0, math.random(5, 15), 0))
+	end
+
+	-- Limpia lo que queda y trae el siguiente edificio
+	task.delay(4, function()
 		for part in pairs(finished.parts) do
 			removePart(part)
 		end
@@ -344,10 +368,11 @@ local function update()
 	end
 end
 
--- Golpe de una herramienta en un punto del edificio
-function BuildingService.Damage(player: Player, position: Vector3, tool, direction: Vector3)
+-- Golpe de una herramienta en un punto del edificio.
+-- Devuelve cuántos bloques se han soltado (para el dinero y los combos).
+function BuildingService.Damage(player: Player, position: Vector3, tool, direction: Vector3): number
 	if not current or current.completed then
-		return
+		return 0
 	end
 	current.contributors[player] = true
 
@@ -355,11 +380,113 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { current.model }
 	local hits = workspace:GetPartBoundsInRadius(position, tool.radius, params)
+	local broken = 0
+	local glass = false
 	for _, part in ipairs(hits) do
-		-- Empuja hacia donde mira el jugador y un poco hacia arriba
-		local push = (direction + Vector3.new(0, 0.3, 0)).Unit * tool.force
-		damagePart(part, tool.damage, push)
+		local push
+		if tool.explosive then
+			-- La explosión empuja hacia fuera desde el centro
+			local away = part.Position - position
+			push = ((away.Magnitude > 0.1 and away.Unit or Vector3.yAxis) + Vector3.new(0, 0.6, 0)).Unit * tool.force
+		else
+			-- Empuja hacia donde mira el jugador y un poco hacia arriba
+			push = (direction + Vector3.new(0, 0.3, 0)).Unit * tool.force
+		end
+		if part.Name == "window" then
+			glass = true
+		end
+		if damagePart(part, tool.damage, push) then
+			broken += 1
+		end
 	end
+	if not tool.explosive then
+		Remotes.Effects:FireAllClients("hit", position, broken, glass)
+	end
+	return broken
+end
+
+-- Explosión de dinamita: efecto visual + daño en radio
+function BuildingService.Explode(player: Player, position: Vector3, tool): number
+	local explosion = Instance.new("Explosion")
+	explosion.Position = position
+	explosion.BlastRadius = tool.radius
+	explosion.BlastPressure = 0 -- el empuje lo hacemos nosotros
+	explosion.DestroyJointRadiusPercent = 0 -- no mata a los jugadores
+	explosion.Parent = workspace
+	Remotes.Effects:FireAllClients("explosion", position, tool.radius)
+	return BuildingService.Damage(player, position, tool, Vector3.yAxis)
+end
+
+-- Decoración de la obra: conos y vallas alrededor
+local function buildSite()
+	local deco = Instance.new("Model")
+	deco.Name = "Decoracion"
+	local center = B.PlotPosition
+	local half = 22
+
+	local function anchoredPart(size, cframe, color, material)
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.Size = size
+		p.CFrame = cframe
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = deco
+		return p
+	end
+
+	-- Vallas amarillas y negras a los lados y detrás (delante queda abierto)
+	local fences = {
+		{ Vector3.new(-half, 0, 0), Vector3.new(1, 3, half * 2) },
+		{ Vector3.new(half, 0, 0), Vector3.new(1, 3, half * 2) },
+		{ Vector3.new(0, 0, -half), Vector3.new(half * 2, 3, 1) },
+	}
+	for _, f in ipairs(fences) do
+		anchoredPart(f[2], CFrame.new(center + f[1] + Vector3.new(0, 1.5, 0)), Color3.fromRGB(255, 200, 40))
+		-- Franja negra encima
+		anchoredPart(
+			Vector3.new(f[2].X, 0.5, f[2].Z),
+			CFrame.new(center + f[1] + Vector3.new(0, 3.25, 0)),
+			Color3.fromRGB(30, 30, 30)
+		)
+	end
+
+	-- Conos en la entrada
+	for i = -3, 3 do
+		if math.abs(i) >= 2 then
+			local pos = center + Vector3.new(i * 5, 0, half)
+			-- El cilindro de Roblox va a lo largo del eje X: lo giramos para ponerlo de pie
+			local cone = anchoredPart(
+				Vector3.new(2.5, 1.5, 1.5),
+				CFrame.new(pos + Vector3.new(0, 1.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+				Color3.fromRGB(255, 110, 20)
+			)
+			cone.Shape = Enum.PartType.Cylinder
+			anchoredPart(Vector3.new(0.6, 0.3, 1.6), CFrame.new(pos + Vector3.new(0, 1.6, 0)), Color3.new(1, 1, 1))
+		end
+	end
+
+	-- Cartel de la obra, en la entrada mirando hacia el jugador
+	local signPos = center + Vector3.new(-14, 0, half + 2)
+	local sign = anchoredPart(Vector3.new(12, 4, 0.5), CFrame.new(signPos + Vector3.new(0, 7, 0)), Color3.fromRGB(30, 30, 35))
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.Parent = sign
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.LuckiestGuy
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromRGB(255, 200, 40)
+	text.Text = "DEMOLEDORES S.A."
+	text.Parent = gui
+	for _, x in ipairs({ -5, 5 }) do
+		anchoredPart(Vector3.new(0.6, 9, 0.6), CFrame.new(signPos + Vector3.new(x, 4.5, 0)), Color3.fromRGB(80, 80, 80), Enum.Material.Metal)
+	end
+
+	deco.Parent = workspace
 end
 
 function BuildingService.GetFolder(): Folder
@@ -383,6 +510,7 @@ function BuildingService.Start()
 	plotFolder.Name = "Obra"
 	plotFolder.Parent = workspace
 
+	buildSite()
 	spawnNext()
 
 	task.spawn(function()

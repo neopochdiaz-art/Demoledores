@@ -8,7 +8,7 @@ más fuertes.
 
 ## Qué hay en esta versión (hito 1)
 
-- Un edificio que se genera solo, hecho de bloques unidos con soldaduras
+- Edificios que se generan solos, hecho de bloques unidos con soldaduras
   (paredes de ladrillo, ventanas de cristal, suelos de hormigón y una puerta).
 - Los bloques pierden vida al golpearlos; con vida 0 se sueltan y caen.
   Si un trozo se queda sin apoyo, cae entero. Los trozos que caen rápido
@@ -20,6 +20,11 @@ más fuertes.
 - Los escombros desaparecen solos a los 10 segundos (o antes, si hay demasiados)
   para que vaya bien en móvil.
 - El dinero, las herramientas y los contratos completados se guardan con DataStore.
+- **Efectos**: polvo, chispas, trozos, sonidos y temblor de cámara en cada golpe.
+- **Combos**: cada bloque roto da dinero, y si encadenas golpes sube el multiplicador (hasta x5).
+- **Dinamita** (800 $): haz clic en el edificio, se enciende la mecha y ¡BOOM!
+- **Derrumbe final** con confeti y cartel de "¡DEMOLIDO!" al completar un contrato.
+- **Ambiente**: atardecer con niebla y brillo, obra con vallas, conos y cartel, y una **Torre** de 5 plantas.
 
 ## Estructura
 
@@ -36,6 +41,7 @@ src/
   client/              Scripts del jugador (StarterPlayerScripts)
     ToolController.client.lua  Golpear al hacer clic o tocar
     Hud.client.lua             Dinero, barra de progreso, avisos y tienda
+    Effects.client.lua         Partículas, sonidos, temblor, combos y celebración
 ```
 
 ¿Quieres cambiar algo del juego, como el precio de un mazo o la recompensa de un

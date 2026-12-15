@@ -31,6 +31,47 @@ local function setupWorld()
 	end
 end
 
+-- Ambiente: atardecer con colores cálidos, brillo y rayos de sol
+local function setupLighting()
+	local Lighting = game:GetService("Lighting")
+	Lighting.ClockTime = 17.2
+	Lighting.Brightness = 2.5
+	Lighting.OutdoorAmbient = Color3.fromRGB(140, 120, 110)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 190, 130)
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.5
+
+	local function ensure(className: string, name: string)
+		local existing = Lighting:FindFirstChild(name)
+		if existing then
+			return existing
+		end
+		local effect = Instance.new(className)
+		effect.Name = name
+		effect.Parent = Lighting
+		return effect
+	end
+
+	local atmosphere = ensure("Atmosphere", "DemoAtmosfera")
+	atmosphere.Density = 0.32
+	atmosphere.Haze = 1.5
+	atmosphere.Color = Color3.fromRGB(255, 200, 160)
+	atmosphere.Decay = Color3.fromRGB(150, 100, 90)
+
+	local bloom = ensure("BloomEffect", "DemoBrillo")
+	bloom.Intensity = 0.6
+	bloom.Size = 30
+	bloom.Threshold = 1.5
+
+	local color = ensure("ColorCorrectionEffect", "DemoColor")
+	color.Saturation = 0.15
+	color.Contrast = 0.08
+
+	local rays = ensure("SunRaysEffect", "DemoRayos")
+	rays.Intensity = 0.08
+	rays.Spread = 0.6
+end
+
 local function setupLeaderstats(player: Player, profile)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
@@ -73,6 +114,7 @@ local function onPlayerAdded(player: Player)
 end
 
 setupWorld()
+setupLighting()
 DataService.Start()
 DataService.OnChanged(syncPlayer)
 BuildingService.Start()
