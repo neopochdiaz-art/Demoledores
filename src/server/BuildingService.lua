@@ -401,11 +401,11 @@ local function build(contract)
 		count += 1
 	end
 
-	local function add(x, y, z, size, worldY, kind, hp)
+	local function add(x, y, z, size, worldY, kind, hp, shift: Vector3?)
 		if count >= B.MaxParts then
 			return nil
 		end
-		local pos = cellPos(x, z) + Vector3.new(0, worldY + size.Y / 2, 0)
+		local pos = cellPos(x, z) + Vector3.new(0, worldY + size.Y / 2, 0) + (shift or Vector3.zero)
 		local part = makePart(model, size, CFrame.new(pos), kind, wallColor)
 		grid[key(x, y, z)] = part
 		register(part, hp)
@@ -431,9 +431,13 @@ local function build(contract)
 	-- Interior: escaleras si hay varias plantas y sitio, tabiques si es ancho
 	local interior = contract.width >= 4 and contract.depth >= 4
 	local hasStairs = interior and contract.floors > 1
-	local STAIR_X = 1
-	local function isStairCell(x, z)
-		return hasStairs and x == STAIR_X and (z == 1 or z == 2)
+	-- La escalera cambia de columna y de sentido en cada planta (zigzag): así
+	-- tiene suelo debajo y se llega a la siguiente sin pasar por el hueco anterior
+	local function stairX(floor: number): number
+		return floor % 2 + 1
+	end
+	local function isStairCell(floor, x, z)
+		return hasStairs and x == stairX(floor) and (z == 1 or z == 2)
 	end
 	local partitionX = contract.width >= 6 and math.floor(contract.width / 2) or nil
 	local wallsHeight = B.WallHeight * B.WallBlocksPerFloor
@@ -458,11 +462,20 @@ local function build(contract)
 						local isWindow = k == B.WallBlocksPerFloor - 1
 							and not isCorner
 							and math.random() < B.WindowChance
+						-- Paredes finas pegadas al borde: dejan sitio dentro para las habitaciones
+						local size, shift = Vector3.new(cell, B.WallHeight, cell), Vector3.zero
+						local inset = (cell - B.WallThickness) / 2
+						if not isCorner and (x == 0 or x == contract.width - 1) then
+							size = Vector3.new(B.WallThickness, B.WallHeight, cell)
+							shift = Vector3.new(x == 0 and -inset or inset, 0, 0)
+						elseif not isCorner then
+							size = Vector3.new(cell, B.WallHeight, B.WallThickness)
+							shift = Vector3.new(0, 0, z == 0 and -inset or inset)
+						end
 						if isWindow then
-							add(x, y, z, Vector3.new(cell, B.WallHeight, cell), worldY, "window", hpOf(B.WindowHealth))
+							add(x, y, z, size, worldY, "window", hpOf(B.WindowHealth), shift)
 						else
-							local wall =
-								add(x, y, z, Vector3.new(cell, B.WallHeight, cell), worldY, wallKind, hpOf(B.WallHealth))
+							local wall = add(x, y, z, size, worldY, wallKind, hpOf(B.WallHealth), shift)
 							if wall and floor == 0 and not isCorner then
 								table.insert(groundWalls, wall)
 							elseif wall and not isCorner then
@@ -480,7 +493,7 @@ local function build(contract)
 		local isRoof = floor == contract.floors - 1
 		for x = 0, contract.width - 1 do
 			for z = 0, contract.depth - 1 do
-				if isRoof or not isStairCell(x, z) then
+				if isRoof or not isStairCell(floor, x, z) then
 					add(x, y, z, Vector3.new(cell, B.SlabHeight, cell), worldY, "slab", hpOf(B.SlabHealth))
 				end
 			end
@@ -509,17 +522,20 @@ local function build(contract)
 			local steps = 8
 			local rise = floorHeight / steps
 			local run = (2 * cell) / steps
-			local start = cellPos(STAIR_X, 1) - Vector3.new(0, 0, cell / 2)
+			local goesBack = floor % 2 == 1 -- las plantas impares suben en sentido contrario
+			local dir = goesBack and -1 or 1
+			local start = cellPos(stairX(floor), goesBack and 2 or 1) - Vector3.new(0, 0, dir * cell / 2)
 			local previous = nil
 			for i = 0, steps - 1 do
 				if count >= B.MaxParts then
 					break
 				end
 				local h = rise * (i + 1)
-				local pos = Vector3.new(start.X, baseY + h / 2, start.Z + run * (i + 0.5))
+				local pos = Vector3.new(start.X, baseY + h / 2, start.Z + dir * run * (i + 0.5))
 				local step = makePart(model, Vector3.new(cell - 0.6, h, run), CFrame.new(pos), "stair", wallColor)
 				register(step, hpOf(1))
-				local below = groundAt(floor, STAIR_X, i < steps / 2 and 1 or 2)
+				local firstHalf = i < steps / 2
+				local below = groundAt(floor, stairX(floor), firstHalf ~= goesBack and 1 or 2)
 				if below then
 					link(step, below)
 				end
@@ -530,15 +546,21 @@ local function build(contract)
 			end
 		end
 
-		-- Tabique con puerta: divide la planta en dos habitaciones
+		-- Tabique con puerta, de pared a pared: divide la planta en dos habitaciones
+		local doorZ = nil
 		if partitionX and count < B.MaxParts then
 			local paint = INTERIOR_COLORS[math.random(1, #INTERIOR_COLORS)]
-			local doorZ = math.random(1, contract.depth - 2)
-			for z = 1, contract.depth - 2 do
+			doorZ = math.random(3, contract.depth - 2) -- nunca delante de la escalera
+			for z = 0, contract.depth - 1 do
 				if z ~= doorZ and count < B.MaxParts then
 					local c = cellPos(partitionX, z)
-					local pos = Vector3.new(c.X - cell / 2 + 0.25, baseY + wallsHeight / 2, c.Z)
-					local panel = makePart(model, Vector3.new(0.5, wallsHeight, cell), CFrame.new(pos), "partition", paint)
+					local length, shiftZ = cell, 0
+					if z == 0 or z == contract.depth - 1 then
+						length = cell - B.WallThickness
+						shiftZ = (z == 0 and 1 or -1) * B.WallThickness / 2
+					end
+					local pos = Vector3.new(c.X - cell / 2 + 0.25, baseY + wallsHeight / 2, c.Z + shiftZ)
+					local panel = makePart(model, Vector3.new(0.5, wallsHeight, length), CFrame.new(pos), "partition", paint)
 					register(panel, hpOf(1))
 					local below, above = groundAt(floor, partitionX, z), ceilingAt(floor, partitionX, z)
 					if below then
@@ -551,24 +573,37 @@ local function build(contract)
 			end
 		end
 
-		-- Muebles en celdas libres del interior
+		-- Muebles: pegados a las paredes laterales y, si no estorban, en el centro
 		if interior then
-			local free = {}
-			for x = 1, contract.width - 2 do
+			local free = {} -- { x, z, lado de la pared (-1, 1) o nil }
+			for z = 1, contract.depth - 2 do
+				table.insert(free, { 0, z, -1 })
+				table.insert(free, { contract.width - 1, z, 1 })
+			end
+			-- Las columnas 1 y 2 se dejan libres cuando hay escalera
+			for x = hasStairs and 3 or 1, contract.width - 2 do
 				for z = 1, contract.depth - 2 do
-					local blocksDoor = floor == 0 and x == doorX and z == contract.depth - 2
-					if not isStairCell(x, z) and not blocksDoor then
+					local blocksDoor = (x == doorX and z == contract.depth - 2) or (x == partitionX and z == doorZ)
+					if not blocksDoor then
 						table.insert(free, { x, z })
 					end
 				end
 			end
-			for _ = 1, math.min(B.FurniturePerFloor, #free) do
+			for n = 1, math.min(B.FurniturePerFloor, #free) do
 				if furnitureParts >= B.MaxFurnitureParts then
 					break
 				end
 				local spot = table.remove(free, math.random(1, #free))
 				local c = cellPos(spot[1], spot[2])
-				local pieceParts = Furniture.BuildRandom(model, CFrame.new(c.X, baseY, c.Z))
+				local side = spot[3]
+				local place = CFrame.new(c.X, baseY, c.Z)
+				if side then
+					local at = place.Position + Vector3.new(-side * 0.9, 0, 0)
+					place = CFrame.lookAt(at, at + Vector3.new(side, 0, 0))
+				end
+				-- El primero de cada planta es una lámpara, para que no quede a oscuras
+				local kind = n == 1 and "Lámpara" or nil
+				local pieceParts = Furniture.BuildRandom(model, place, side ~= nil, kind)
 				local welds = {}
 				for _, p in ipairs(pieceParts) do
 					for _, child in ipairs(p:GetChildren()) do

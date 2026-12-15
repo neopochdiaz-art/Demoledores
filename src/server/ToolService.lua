@@ -10,6 +10,7 @@
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DataService = require(script.Parent.DataService)
@@ -83,19 +84,32 @@ local function launchBall(player: Player, origin: Vector3, direction: Vector3, c
 	ball:SetNetworkOwner(nil)
 	ball.AssemblyLinearVelocity = direction * cfg.speed + Vector3.new(0, 8, 0)
 
+	-- Touched llega DESPUÉS del choque, con la bola ya frenada: guardamos la
+	-- velocidad que llevaba justo antes de cada paso de física
+	local incoming = ball.AssemblyLinearVelocity
+	local tracker = RunService.Stepped:Connect(function()
+		incoming = ball.AssemblyLinearVelocity
+	end)
+	ball.Destroying:Connect(function()
+		tracker:Disconnect()
+	end)
+
 	local lastHit = 0
 	ball.Touched:Connect(function(other)
 		local now = os.clock()
-		if now - lastHit < 0.15 or not BuildingService.IsBuildingPart(other) then
+		if now - lastHit < 0.08 or not BuildingService.IsBuildingPart(other) then
 			return
 		end
-		local velocity = ball.AssemblyLinearVelocity
-		if velocity.Magnitude < 20 then
+		local velocity = incoming
+		if velocity.Magnitude < 20 or player.Parent ~= Players then
 			return
 		end
 		lastHit = now
-		if player.Parent == Players then
-			rewardBlocks(player, BuildingService.Damage(player, ball.Position, cfg, velocity.Unit))
+		local broken, gold = BuildingService.Damage(player, ball.Position, cfg, velocity.Unit)
+		rewardBlocks(player, broken, gold)
+		if broken > 0 then
+			-- Ha roto algo: atraviesa el hueco en vez de rebotar
+			ball.AssemblyLinearVelocity = velocity * 0.75
 		end
 	end)
 	Debris:AddItem(ball, cfg.lifetime)

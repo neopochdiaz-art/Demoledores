@@ -74,7 +74,7 @@ builders["Lámpara"] = function(m, b)
 	local shade = piece(m, b, Vector3.new(1.2, 1, 1.2), Vector3.new(0, 4.4, 0), Color3.fromRGB(255, 230, 170), Enum.Material.Neon)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 210, 150)
-	light.Range = 12
+	light.Range = 16
 	light.Brightness = 1
 	light.Parent = shade
 	return { pole, shade }
@@ -110,11 +110,14 @@ table.sort(KINDS) -- orden fijo para que math.random sea reproducible
 --[[
 	Construye un mueble al azar.
 	floorCFrame: punto del suelo (centro de la celda, a ras de suelo)
+	againstWall: si es true no lo gira (la espalda del mueble mira hacia -Z de floorCFrame)
+	forcedKind: nombre de un mueble concreto; si falta, se elige al azar
 	Devuelve la lista de piezas; la primera es la base.
 ]]
-function Furniture.BuildRandom(parent: Instance, floorCFrame: CFrame)
-	local kind = KINDS[math.random(1, #KINDS)]
-	local rotated = floorCFrame * CFrame.Angles(0, math.rad(90 * math.random(0, 3)), 0)
+function Furniture.BuildRandom(parent: Instance, floorCFrame: CFrame, againstWall: boolean?, forcedKind: string?)
+	local kind = forcedKind or KINDS[math.random(1, #KINDS)]
+	local turns = againstWall and 0 or math.random(0, 3)
+	local rotated = floorCFrame * CFrame.Angles(0, math.rad(90 * turns), 0)
 	local parts = builders[kind](parent, rotated)
 	for i = 2, #parts do
 		local w = Instance.new("WeldConstraint")

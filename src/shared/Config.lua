@@ -100,6 +100,7 @@ Config.TntPerBuilding = 2
 Config.Building = {
 	CellSize = 4, -- ancho y fondo de cada bloque (studs)
 	WallHeight = 4, -- alto de cada bloque de pared
+	WallThickness = 1, -- grosor de las paredes (las esquinas son pilares macizos)
 	WallBlocksPerFloor = 2, -- bloques de pared apilados por planta
 	SlabHeight = 1, -- grosor del suelo/techo
 	WindowChance = 0.25, -- probabilidad de que un bloque de pared sea ventana
