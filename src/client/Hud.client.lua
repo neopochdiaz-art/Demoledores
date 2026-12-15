@@ -121,7 +121,8 @@ end
 -- Tarjeta del jugador: dinero, rango y nivel
 ------------------------------------------------------------------
 
-local card = panel(gui, { Size = UDim2.fromOffset(250, 104), Position = UDim2.fromOffset(12, 12) })
+-- A la izquierda, a media altura: arriba a la izquierda está el chat de Roblox
+local card = panel(gui, { Size = UDim2.fromOffset(250, 104), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 0.5, -6) })
 local moneyLabel = label(card, "💰 0 $", {
 	Size = UDim2.new(1, -24, 0, 40),
 	Position = UDim2.fromOffset(12, 8),
@@ -160,7 +161,7 @@ refreshMoney()
 -- Objetivo
 ------------------------------------------------------------------
 
-local goal = panel(gui, { Size = UDim2.fromOffset(330, 70), Position = UDim2.new(0, 12, 1, -82) })
+local goal = panel(gui, { Size = UDim2.fromOffset(250, 84), Position = UDim2.new(0, 12, 0.5, 6) })
 label(goal, "🎯 OBJETIVO", {
 	Size = UDim2.new(1, -24, 0, 22),
 	Position = UDim2.fromOffset(12, 6),
@@ -169,7 +170,8 @@ label(goal, "🎯 OBJETIVO", {
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 local goalLabel = label(goal, "", {
-	Size = UDim2.new(1, -24, 0, 30),
+	Size = UDim2.new(1, -24, 0, 44),
+	TextWrapped = true,
 	Position = UDim2.fromOffset(12, 32),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -248,7 +250,9 @@ Remotes.Notify.OnClientEvent:Connect(showToast)
 local function travelButton(text: string, order: number, color: Color3, where: string)
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.fromOffset(180, 50)
-	button.Position = UDim2.new(1, -192, 0, 12 + (order - 1) * 60)
+	-- A la derecha, a media altura: arriba a la derecha está la lista de jugadores
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Position = UDim2.new(1, -12, 0.5, (order - 1.5) * 60)
 	button.BackgroundColor3 = Color3.new(1, 1, 1)
 	button.Text = ""
 	button.AutoButtonColor = true
