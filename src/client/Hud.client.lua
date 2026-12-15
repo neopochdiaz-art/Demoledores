@@ -103,7 +103,7 @@ end)
 -- Avisos
 local toast = label(gui, "", {
 	Size = UDim2.fromOffset(560, 44),
-	Position = UDim2.new(0.5, -280, 0.3, 0),
+	Position = UDim2.new(0.5, -280, 0, 78), -- justo debajo de la barra de progreso
 	BackgroundTransparency = 0.2,
 	BackgroundColor3 = DARK,
 	TextColor3 = YELLOW,

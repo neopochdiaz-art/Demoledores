@@ -392,11 +392,11 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 			-- Empuja hacia donde mira el jugador y un poco hacia arriba
 			push = (direction + Vector3.new(0, 0.3, 0)).Unit * tool.force
 		end
-		if part.Name == "window" then
-			glass = true
-		end
 		if damagePart(part, tool.damage, push) then
 			broken += 1
+			if part.Name == "window" then
+				glass = true
+			end
 		end
 	end
 	if not tool.explosive then
@@ -473,6 +473,8 @@ local function buildSite()
 	local sign = anchoredPart(Vector3.new(12, 4, 0.5), CFrame.new(signPos + Vector3.new(0, 7, 0)), Color3.fromRGB(30, 30, 35))
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
 	gui.Parent = sign
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
@@ -483,7 +485,7 @@ local function buildSite()
 	text.Text = "DEMOLEDORES S.A."
 	text.Parent = gui
 	for _, x in ipairs({ -5, 5 }) do
-		anchoredPart(Vector3.new(0.6, 9, 0.6), CFrame.new(signPos + Vector3.new(x, 4.5, 0)), Color3.fromRGB(80, 80, 80), Enum.Material.Metal)
+		anchoredPart(Vector3.new(0.6, 9, 0.6), CFrame.new(signPos + Vector3.new(x, 4.5, -0.6)), Color3.fromRGB(80, 80, 80), Enum.Material.Metal)
 	end
 
 	deco.Parent = workspace

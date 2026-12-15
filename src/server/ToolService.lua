@@ -18,7 +18,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local ToolService = {}
 
-local lastSwing = {} -- lastSwing[player] = os.clock() del último golpe
+local lastSwing = {} -- lastSwing[player][toolId] = os.clock() del último uso de esa herramienta
 local combos = {} -- combos[player] = { count = bloques seguidos, last = os.clock() }
 
 -- Paga los bloques rotos con el multiplicador de combo y avisa al jugador
@@ -195,10 +195,15 @@ local function onSwing(player: Player, target)
 	end
 
 	local now = os.clock()
-	if lastSwing[player] and now - lastSwing[player] < cfg.cooldown * 0.85 then
+	local swings = lastSwing[player]
+	if not swings then
+		swings = {}
+		lastSwing[player] = swings
+	end
+	if swings[cfg.id] and now - swings[cfg.id] < cfg.cooldown * 0.85 then
 		return
 	end
-	lastSwing[player] = now
+	swings[cfg.id] = now
 
 	local origin = head.Position
 	local offset = target - origin

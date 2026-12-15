@@ -34,15 +34,18 @@ end
 -- Ambiente: atardecer con colores cálidos, brillo y rayos de sol
 local function setupLighting()
 	local Lighting = game:GetService("Lighting")
-	Lighting.ClockTime = 17.2
-	Lighting.Brightness = 2.5
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 120, 110)
+	Lighting.ClockTime = 16.9
+	Lighting.Brightness = 3
+	Lighting.ExposureCompensation = 0.3
+	Lighting.Ambient = Color3.fromRGB(110, 90, 85)
+	Lighting.OutdoorAmbient = Color3.fromRGB(170, 140, 125)
 	Lighting.ColorShift_Top = Color3.fromRGB(255, 190, 130)
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.5
 
 	local function ensure(className: string, name: string)
-		local existing = Lighting:FindFirstChild(name)
+		-- Reutiliza el que ya traiga el sitio: dos atmósferas a la vez se anulan
+		local existing = Lighting:FindFirstChildOfClass(className)
 		if existing then
 			return existing
 		end

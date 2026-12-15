@@ -14,7 +14,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local mouse = player:GetMouse()
 
-local lastSwing = 0
+local lastSwing = {} -- lastSwing[toolId]: cada herramienta tiene su propia espera
 
 local function playSwing(tool: Tool)
 	local base = tool.Grip
@@ -41,10 +41,10 @@ local function setupTool(tool: Instance)
 			return
 		end
 		local now = os.clock()
-		if now - lastSwing < cfg.cooldown then
+		if now - (lastSwing[cfg.id] or 0) < cfg.cooldown then
 			return
 		end
-		lastSwing = now
+		lastSwing[cfg.id] = now
 		Remotes.SwingTool:FireServer(mouse.Hit.Position)
 		task.spawn(playSwing, tool)
 	end)

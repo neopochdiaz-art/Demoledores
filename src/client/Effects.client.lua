@@ -322,7 +322,7 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		local flash = Instance.new("PointLight")
 		flash.Color = Color3.fromRGB(255, 170, 80)
 		flash.Range = radius * 4
-		flash.Brightness = 10
+		flash.Brightness = 4
 		flash.Parent = p
 		TweenService:Create(flash, TweenInfo.new(0.6), { Brightness = 0 }):Play()
 		playSound(p, Config.Sounds.Explosion, 2)
