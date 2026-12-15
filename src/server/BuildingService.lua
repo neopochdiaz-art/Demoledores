@@ -198,7 +198,8 @@ local function build(contract)
 				for z = 0, contract.depth - 1 do
 					local isEdge = x == 0 or z == 0 or x == contract.width - 1 or z == contract.depth - 1
 					local isCorner = (x == 0 or x == contract.width - 1) and (z == 0 or z == contract.depth - 1)
-					local isDoor = floor == 0 and k == 0 and z == 0 and x == doorX
+					-- La puerta mira hacia el punto de aparición
+					local isDoor = floor == 0 and k == 0 and z == contract.depth - 1 and x == doorX
 					if isEdge and not isDoor then
 						local isWindow = k == B.WallBlocksPerFloor - 1
 							and not isCorner

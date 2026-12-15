@@ -87,7 +87,11 @@ barFill.Size = UDim2.fromScale(0, 1)
 barFill.BackgroundColor3 = YELLOW
 barFill.Parent = barBack
 corner(barFill, 6)
-local barText = label(barBack, "0%", { Size = UDim2.fromScale(1, 1), TextColor3 = DARK, ZIndex = 2 })
+local barText = label(barBack, "0%", {
+	Size = UDim2.fromScale(1, 1),
+	ZIndex = 2,
+	TextStrokeTransparency = 0.3, -- borde oscuro: se lee sobre la barra vacía y sobre la llena
+})
 
 Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: number, reward: number)
 	contractLabel.Text = name .. " · Recompensa " .. reward .. " $"
@@ -98,8 +102,8 @@ end)
 
 -- Avisos
 local toast = label(gui, "", {
-	Size = UDim2.fromOffset(420, 44),
-	Position = UDim2.new(0.5, -210, 0.3, 0),
+	Size = UDim2.fromOffset(560, 44),
+	Position = UDim2.new(0.5, -280, 0.3, 0),
 	BackgroundTransparency = 0.2,
 	BackgroundColor3 = DARK,
 	TextColor3 = YELLOW,
