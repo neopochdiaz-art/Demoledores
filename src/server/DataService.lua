@@ -243,7 +243,8 @@ function DataService.CompleteContract(player: Player, contractIndex: number): bo
 	end
 	profile.contracts += 1
 	local unlocked = false
-	if contractIndex >= profile.level then
+	-- Solo sube de nivel con SU siguiente contrato (ayudar a un amigo no salta niveles)
+	if contractIndex == profile.level then
 		profile.level = math.min(contractIndex + 1, #Config.Ranks)
 		unlocked = true
 	end

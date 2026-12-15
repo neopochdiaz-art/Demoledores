@@ -242,17 +242,74 @@ end
 Remotes.Notify.OnClientEvent:Connect(showToast)
 
 ------------------------------------------------------------------
--- Pista de la tienda
+-- Botones de viaje: a tu parcela y a la tienda
 ------------------------------------------------------------------
 
-local shopHint = panel(gui, { Size = UDim2.fromOffset(190, 44), Position = UDim2.new(1, -202, 0, 12) })
-label(shopHint, "🛒 Tienda → derecha", { Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6), TextColor3 = YELLOW })
--- Se esconde cuando estás dentro de la tienda
+local function travelButton(text: string, order: number, color: Color3, where: string)
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromOffset(180, 50)
+	button.Position = UDim2.new(1, -192, 0, 12 + (order - 1) * 60)
+	button.BackgroundColor3 = Color3.new(1, 1, 1)
+	button.Text = ""
+	button.AutoButtonColor = true
+	gradient(button, color, color:Lerp(Color3.new(0, 0, 0), 0.3))
+	decorate(button)
+	button.Parent = gui
+	label(button, text, { Size = UDim2.new(1, -16, 1, -14), Position = UDim2.fromOffset(8, 7), Font = TITLE_FONT })
+	local scale = Instance.new("UIScale")
+	scale.Parent = button
+	button.MouseEnter:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.15), { Scale = 1.07 }):Play()
+	end)
+	button.MouseLeave:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.15), { Scale = 1 }):Play()
+	end)
+	button.Activated:Connect(function()
+		Remotes.Teleport:FireServer(where)
+	end)
+	return button
+end
+travelButton("🏗️ MI OBRA", 1, ORANGE, "plot")
+travelButton("🛒 TIENDA", 2, Color3.fromRGB(70, 170, 90), "shop")
+
+-- Columna de luz sobre tu parcela (solo la ves tú)
+local beacon = Instance.new("Part")
+beacon.Name = "MiParcela"
+beacon.Anchored = true
+beacon.CanCollide = false
+beacon.CanQuery = false
+beacon.CanTouch = false
+beacon.CastShadow = false
+beacon.Material = Enum.Material.Neon
+beacon.Color = YELLOW
+beacon.Transparency = 0.75
+beacon.Shape = Enum.PartType.Cylinder
+beacon.Size = Vector3.new(160, 3, 3)
+local beaconGui = Instance.new("BillboardGui")
+beaconGui.Size = UDim2.fromOffset(220, 50)
+beaconGui.StudsOffsetWorldSpace = Vector3.new(0, -40, 0)
+beaconGui.AlwaysOnTop = true
+beaconGui.Parent = beacon
+label(beaconGui, "⬇ TU OBRA ⬇", { Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextColor3 = YELLOW })
+local function placeBeacon()
+	local center = player:GetAttribute("PlotCenter")
+	if typeof(center) == "Vector3" then
+		-- El cilindro va a lo largo de X: lo ponemos de pie
+		beacon.CFrame = CFrame.new(center + Vector3.new(0, 80, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		beacon.Parent = workspace
+	end
+end
+player:GetAttributeChangedSignal("PlotCenter"):Connect(placeBeacon)
+placeBeacon()
+-- La columna se esconde cuando ya estás en tu obra
 RunService.Heartbeat:Connect(function()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root then
-		shopHint.Visible = (root.Position - Config.Shop.Position).Magnitude > 20
+	local center = player:GetAttribute("PlotCenter")
+	if root and typeof(center) == "Vector3" then
+		local near = (Vector3.new(root.Position.X, 0, root.Position.Z) - center).Magnitude < 35
+		beacon.Transparency = near and 1 or 0.75
+		beaconGui.Enabled = not near
 	end
 end)
 

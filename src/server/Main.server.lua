@@ -127,6 +127,7 @@ local function onPlayerAdded(player: Player)
 	end
 	setupLeaderstats(player, profile)
 	syncPlayer(player, profile)
+	BuildingService.AssignPlot(player)
 	BuildingService.SendProgressTo(player)
 
 	ToolService.RefreshTools(player)
@@ -136,16 +137,38 @@ setupWorld()
 setupLighting()
 DataService.Start()
 DataService.OnChanged(syncPlayer)
--- La obra construye el contrato más alto que tenga desbloqueado algún jugador
-BuildingService.SetContractPicker(function()
-	local highest = 1
-	for _, player in ipairs(Players:GetPlayers()) do
-		local profile = DataService.Get(player)
-		if profile then
-			highest = math.max(highest, profile.level)
-		end
+-- Cada parcela construye el siguiente contrato de su dueño
+BuildingService.SetContractPicker(function(owner: Player)
+	local profile = DataService.Get(owner)
+	return math.min(profile and profile.level or 1, #Config.Contracts)
+end)
+
+-- Botón "Ir a mi parcela" / "Ir a la tienda"
+local lastTeleport = {}
+ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player, where)
+	local now = os.clock()
+	if lastTeleport[player] and now - lastTeleport[player] < 2 then
+		return
 	end
-	return math.min(highest, #Config.Contracts)
+	lastTeleport[player] = now
+	local character = player.Character
+	if not character then
+		return
+	end
+	local target = nil
+	if where == "plot" then
+		target = BuildingService.GetPlotEntrance(player)
+	elseif where == "shop" then
+		local position = Config.Shop.Position + Vector3.new(-20, 4, 0)
+		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
+	end
+	if target then
+		character:PivotTo(target)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	lastTeleport[player] = nil
+	BuildingService.ReleasePlot(player)
 end)
 BuildingService.Start()
 ToolService.Start()

@@ -8,6 +8,9 @@ más fuertes.
 
 ## Qué hay en el juego
 
+- **Parcelas**: hasta 8 jugadores por servidor, cada uno con su propia obra
+  (y puedes ayudar a tus amigos en la suya). Botones para ir a tu obra o a la tienda.
+
 - **10 contratos** cada vez más duros: Caseta, Casa, Bloque de pisos, Torre, Hotel,
   Rascacielos de acero, Torre de cristal, Fortaleza, Megatorre y Palacio dorado.
   Cada uno desbloquea el siguiente.

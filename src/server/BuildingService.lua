@@ -57,11 +57,22 @@ local PHYSICS = {
 	partition = PhysicalProperties.new(0.9, 0.6, 0.05),
 }
 
--- Carpeta de la obra en Workspace
+-- Carpeta de las obras en Workspace
 local plotFolder: Folder
--- Estado del edificio actual
-local current = nil
+
 --[[
+	Parcelas: hasta 8 jugadores, cada uno con su propia obra.
+	plots[i] = { index, center, flip (1 o -1: hacia dónde mira la entrada), owner, building, signText }
+]]
+local plots = {}
+-- Qué edificio es dueño de cada pieza (para saber a quién afecta un golpe)
+local partBuilding = setmetatable({}, { __mode = "k" })
+-- El último edificio golpeado (para saber cuánto paga cada bloque)
+local lastDamaged = nil
+
+--[[
+	"current" es el edificio con el que se está trabajando en este momento.
+	Antes de tocar un edificio se pone con use(edificio).
 	current = {
 		model = Model,
 		contract = {...},
@@ -74,11 +85,17 @@ local current = nil
 		lastPercent = number,
 		supportDirty = boolean,
 		fragments = number,
+		plot = parcela,
+		index = número de contrato,
+		goldBonus = premio del bloque dorado,
 	}
 ]]
-local contractIndex = 0
+local current = nil
+local function use(building)
+	current = building
+end
 -- Elige qué contrato construir (lo pone Main según el nivel de los jugadores)
-local contractPicker: (() -> number)? = nil
+local contractPicker: ((Player) -> number)? = nil
 
 -- Estilos de edificio: tipo de pared, color y ventanas
 local STYLES = {
@@ -277,6 +294,7 @@ local function fragment(part: BasePart, push: Vector3?)
 				Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * P.Spin * piece.AssemblyMass
 			)
 			building.extras[piece] = { furniture = false, looseSince = now }
+			partBuilding[piece] = building
 			building.fragments += 1
 		end
 	end
@@ -333,8 +351,13 @@ local function dustAt(position: Vector3, size: number)
 end
 
 local function onImpact(part: BasePart, other: BasePart)
-	if not current or current.completed then
+	local building = partBuilding[part]
+	if not building or building.completed then
 		return
+	end
+	use(building)
+	if partBuilding[other] ~= building then
+		other = nil -- no rompemos piezas de otra parcela
 	end
 	local info = current.parts[part]
 	if not info then
@@ -352,7 +375,9 @@ local function onImpact(part: BasePart, other: BasePart)
 	info.lastImpact = now
 	-- Cuanto más rápido cae, más daño hace
 	local damage = math.clamp(math.floor(speed / D.ImpactSpeed), 1, 3)
-	damagePart(other, damage, velocity * 0.2)
+	if other then
+		damagePart(other, damage, velocity * 0.2)
+	end
 	if current.parts[part] then
 		damagePart(part, damage, nil)
 	end
@@ -378,10 +403,16 @@ local function removePart(part: BasePart)
 end
 
 -- Crea un edificio para un contrato
-local function build(contract)
+local function build(contract, plot)
 	local model = Instance.new("Model")
 	model.Name = contract.name
-	local origin = B.PlotPosition
+	local origin = plot.center
+	local flip = plot.flip
+	-- Pasa un desplazamiento "local" (entrada hacia +Z) al mundo: en las parcelas
+	-- de la otra fila todo se gira 180 grados
+	local function L(v: Vector3): Vector3
+		return Vector3.new(v.X * flip, v.Y, v.Z * flip)
+	end
 	local cell = B.CellSize
 	local style = STYLES[contract.style] or STYLES.ladrillo
 	local wallColor = style.color or WALL_COLORS[math.random(1, #WALL_COLORS)]
@@ -414,7 +445,7 @@ local function build(contract)
 
 	-- Centro de una celda a ras de suelo (Y = 0)
 	local function cellPos(x, z): Vector3
-		return origin + Vector3.new((x - (contract.width - 1) / 2) * cell, 0, (z - (contract.depth - 1) / 2) * cell)
+		return origin + L(Vector3.new((x - (contract.width - 1) / 2) * cell, 0, (z - (contract.depth - 1) / 2) * cell))
 	end
 
 	local function register(part: BasePart, hp: number)
@@ -426,7 +457,7 @@ local function build(contract)
 		if count >= B.MaxParts then
 			return nil
 		end
-		local pos = cellPos(x, z) + Vector3.new(0, worldY + size.Y / 2, 0) + (shift or Vector3.zero)
+		local pos = cellPos(x, z) + Vector3.new(0, worldY + size.Y / 2, 0) + L(shift or Vector3.zero)
 		local part = makePart(model, size, CFrame.new(pos), kind, wallColor)
 		grid[key(x, y, z)] = part
 		register(part, hp)
@@ -545,14 +576,15 @@ local function build(contract)
 			local run = (2 * cell) / steps
 			local goesBack = floor % 2 == 1 -- las plantas impares suben en sentido contrario
 			local dir = goesBack and -1 or 1
-			local start = cellPos(stairX(floor), goesBack and 2 or 1) - Vector3.new(0, 0, dir * cell / 2)
+			local start = cellPos(stairX(floor), goesBack and 2 or 1) - L(Vector3.new(0, 0, dir * cell / 2))
 			local previous = nil
 			for i = 0, steps - 1 do
 				if count >= B.MaxParts then
 					break
 				end
 				local h = rise * (i + 1)
-				local pos = Vector3.new(start.X, baseY + h / 2, start.Z + dir * run * (i + 0.5))
+				local flat = start + L(Vector3.new(0, 0, dir * run * (i + 0.5)))
+				local pos = Vector3.new(flat.X, baseY + h / 2, flat.Z)
 				local step = makePart(model, Vector3.new(cell - 0.6, h, run), CFrame.new(pos), "stair", wallColor)
 				register(step, hpOf(1))
 				local firstHalf = i < steps / 2
@@ -580,7 +612,8 @@ local function build(contract)
 						length = cell - B.WallThickness
 						shiftZ = (z == 0 and 1 or -1) * B.WallThickness / 2
 					end
-					local pos = Vector3.new(c.X - cell / 2 + 0.25, baseY + wallsHeight / 2, c.Z + shiftZ)
+					local flat = c + L(Vector3.new(-cell / 2 + 0.25, 0, shiftZ))
+					local pos = Vector3.new(flat.X, baseY + wallsHeight / 2, flat.Z)
 					local panel = makePart(model, Vector3.new(0.5, wallsHeight, length), CFrame.new(pos), "partition", paint)
 					register(panel, hpOf(1))
 					local below, above = groundAt(floor, partitionX, z), ceilingAt(floor, partitionX, z)
@@ -619,8 +652,8 @@ local function build(contract)
 				local side = spot[3]
 				local place = CFrame.new(c.X, baseY, c.Z)
 				if side then
-					local at = place.Position + Vector3.new(-side * 0.9, 0, 0)
-					place = CFrame.lookAt(at, at + Vector3.new(side, 0, 0))
+					local at = place.Position + L(Vector3.new(-side * 0.9, 0, 0))
+					place = CFrame.lookAt(at, at + L(Vector3.new(side, 0, 0)))
 				end
 				-- El primero de cada planta es una lámpara, para que no quede a oscuras
 				local kind = n == 1 and "Lámpara" or nil
@@ -680,7 +713,7 @@ local function build(contract)
 	model.PrimaryPart = foundation
 	model.Parent = plotFolder
 
-	return {
+	local building = {
 		model = model,
 		contract = contract,
 		parts = parts,
@@ -691,24 +724,65 @@ local function build(contract)
 		lastPercent = -1,
 		supportDirty = false,
 		fragments = 0,
+		plot = plot,
 	}
+	for part in pairs(parts) do
+		partBuilding[part] = building
+	end
+	for part in pairs(extras) do
+		partBuilding[part] = building
+	end
+	return building
+end
+
+-- Jugadores que ven la barra de este edificio: el dueño y quien le ayuda
+local function audience(building): { Player }
+	local list = {}
+	local owner = building.plot.owner
+	if owner and owner.Parent == Players then
+		table.insert(list, owner)
+	end
+	for player in pairs(building.contributors) do
+		if player ~= owner and player.Parent == Players then
+			table.insert(list, player)
+		end
+	end
+	return list
 end
 
 local function broadcastProgress(percent: number)
-	Remotes.BuildingProgress:FireAllClients(current.contract.name, percent, current.contract.reward)
+	for _, player in ipairs(audience(current)) do
+		Remotes.BuildingProgress:FireClient(player, current.contract.name, percent, current.contract.reward)
+	end
 end
 
-local function spawnNext()
-	contractIndex = contractPicker and contractPicker() or (contractIndex % #Config.Contracts + 1)
-	contractIndex = math.clamp(contractIndex, 1, #Config.Contracts)
-	current = build(Config.Contracts[contractIndex])
-	current.index = contractIndex
+-- Construye el siguiente edificio en una parcela (según el nivel del dueño)
+local function spawnNext(plot)
+	local owner = plot.owner
+	if not owner or owner.Parent ~= Players then
+		return
+	end
+	local index = contractPicker and contractPicker(owner) or 1
+	index = math.clamp(index, 1, #Config.Contracts)
+	use(build(Config.Contracts[index], plot))
+	plot.building = current
+	current.index = index
 	current.goldBonus = math.floor(current.contract.reward * Config.GoldBonusShare)
-	-- Cinemática de presentación del nuevo edificio
+	-- Cinemática de presentación del nuevo edificio (solo para el dueño)
 	local contract = current.contract
 	local height = contract.floors * (B.WallHeight * B.WallBlocksPerFloor + B.SlabHeight)
-	Remotes.Effects:FireAllClients("newcontract", B.PlotPosition, contract.name, contract.reward, height)
+	Remotes.Effects:FireClient(owner, "newcontract", plot.center, contract.name, contract.reward, height)
 	broadcastProgress(0)
+end
+
+-- Borra el edificio de una parcela de golpe (cuando el dueño se va)
+local function clearPlot(plot)
+	local building = plot.building
+	plot.building = nil
+	if building then
+		building.completed = true
+		building.model:Destroy()
+	end
 end
 
 local function complete()
@@ -738,7 +812,9 @@ local function complete()
 	-- ¡Derrumbe final! Todo lo que queda en pie se viene abajo
 	local finished = current
 	local center = finished.model.PrimaryPart.Position
-	Remotes.Effects:FireAllClients("complete", center, contract.name, contract.reward)
+	for _, player in ipairs(audience(finished)) do
+		Remotes.Effects:FireClient(player, "complete", center, contract.name, contract.reward)
+	end
 	for part in pairs(finished.parts) do
 		local outward = part.Position - center
 		outward = Vector3.new(outward.X, 0, outward.Z)
@@ -752,7 +828,9 @@ local function complete()
 	end
 
 	-- Limpia lo que queda y trae el siguiente edificio
+	local plot = finished.plot
 	task.delay(4, function()
+		use(finished)
 		for part in pairs(finished.parts) do
 			removePart(part)
 		end
@@ -762,7 +840,10 @@ local function complete()
 		task.wait(1)
 		finished.model:Destroy()
 		task.wait(D.NextBuildingDelay)
-		spawnNext()
+		-- Solo si la parcela sigue siendo del mismo dueño y no ha cambiado de edificio
+		if plot.building == finished then
+			spawnNext(plot)
+		end
 	end)
 end
 
@@ -832,10 +913,11 @@ local function checkSupport()
 end
 
 -- Revisa qué bloques siguen en pie, limpia escombros y calcula el progreso
-local function update()
-	if not current or current.completed then
+local function update(building)
+	if not building or building.completed then
 		return
 	end
+	use(building)
 	if current.supportDirty then
 		checkSupport()
 	end
@@ -899,18 +981,20 @@ end
 -- Golpe de una herramienta en un punto del edificio.
 -- Devuelve: bloques soltados, bloques dorados soltados.
 function BuildingService.Damage(player: Player, position: Vector3, tool, direction: Vector3): (number, number)
-	if not current or current.completed then
-		return 0, 0
-	end
-
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { current.model }
+	params.FilterDescendantsInstances = { plotFolder }
 	local hits = workspace:GetPartBoundsInRadius(position, tool.radius, params)
 	local broken = 0
 	local gold = 0
 	local glass = false
 	for _, part in ipairs(hits) do
+		local building = partBuilding[part]
+		if not building or building.completed then
+			continue
+		end
+		use(building)
+		lastDamaged = building
 		local push
 		if tool.explosive then
 			-- La explosión empuja hacia fuera desde el centro
@@ -957,11 +1041,15 @@ function BuildingService.Explode(player: Player, position: Vector3, tool): (numb
 end
 
 -- Decoración de la obra: conos y vallas alrededor
-local function buildSite()
+local function buildSite(plot)
 	local deco = Instance.new("Model")
-	deco.Name = "Decoracion"
-	local center = B.PlotPosition
-	local half = 22
+	deco.Name = "Parcela" .. plot.index
+	local center = plot.center
+	local half = B.PlotHalfSize
+	local flip = plot.flip
+	local function L(v: Vector3): Vector3
+		return Vector3.new(v.X * flip, v.Y, v.Z * flip)
+	end
 
 	local function anchoredPart(size, cframe, color, material)
 		local p = Instance.new("Part")
@@ -983,11 +1071,11 @@ local function buildSite()
 		{ Vector3.new(0, 0, -half), Vector3.new(half * 2, 3, 1) },
 	}
 	for _, f in ipairs(fences) do
-		anchoredPart(f[2], CFrame.new(center + f[1] + Vector3.new(0, 1.5, 0)), Color3.fromRGB(255, 200, 40))
+		anchoredPart(f[2], CFrame.new(center + L(f[1]) + Vector3.new(0, 1.5, 0)), Color3.fromRGB(255, 200, 40))
 		-- Franja negra encima
 		anchoredPart(
 			Vector3.new(f[2].X, 0.5, f[2].Z),
-			CFrame.new(center + f[1] + Vector3.new(0, 3.25, 0)),
+			CFrame.new(center + L(f[1]) + Vector3.new(0, 3.25, 0)),
 			Color3.fromRGB(30, 30, 30)
 		)
 	end
@@ -995,7 +1083,7 @@ local function buildSite()
 	-- Conos en la entrada
 	for i = -3, 3 do
 		if math.abs(i) >= 2 then
-			local pos = center + Vector3.new(i * 5, 0, half)
+			local pos = center + L(Vector3.new(i * 5, 0, half))
 			-- El cilindro de Roblox va a lo largo del eje X: lo giramos para ponerlo de pie
 			local cone = anchoredPart(
 				Vector3.new(2.5, 1.5, 1.5),
@@ -1007,11 +1095,20 @@ local function buildSite()
 		end
 	end
 
-	-- Cartel de la obra, en la entrada mirando hacia el jugador
-	local signPos = center + Vector3.new(-14, 0, half + 2)
-	local sign = anchoredPart(Vector3.new(12, 4, 0.5), CFrame.new(signPos + Vector3.new(0, 7, 0)), Color3.fromRGB(30, 30, 35))
+	-- Suelo de la parcela
+	local ground = anchoredPart(
+		Vector3.new(half * 2, 0.2, half * 2),
+		CFrame.new(center + Vector3.new(0, 0.1, 0)),
+		Color3.fromRGB(150, 130, 100),
+		Enum.Material.Ground
+	)
+	ground.CanCollide = false
+
+	-- Cartel de la obra, en la entrada mirando hacia la plaza
+	local signPos = center + L(Vector3.new(-14, 0, half + 2))
+	local sign = anchoredPart(Vector3.new(14, 4, 0.5), CFrame.new(signPos + Vector3.new(0, 7, 0)), Color3.fromRGB(30, 30, 35))
 	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
+	gui.Face = flip == 1 and Enum.NormalId.Back or Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 50
 	gui.Parent = sign
@@ -1021,10 +1118,11 @@ local function buildSite()
 	text.Font = Enum.Font.LuckiestGuy
 	text.TextScaled = true
 	text.TextColor3 = Color3.fromRGB(255, 200, 40)
-	text.Text = "DEMOLEDORES S.A."
+	text.Text = "PARCELA LIBRE"
 	text.Parent = gui
-	for _, x in ipairs({ -5, 5 }) do
-		anchoredPart(Vector3.new(0.6, 9, 0.6), CFrame.new(signPos + Vector3.new(x, 4.5, -0.6)), Color3.fromRGB(80, 80, 80), Enum.Material.Metal)
+	plot.signText = text
+	for _, x in ipairs({ -6, 6 }) do
+		anchoredPart(Vector3.new(0.6, 9, 0.6), CFrame.new(signPos + L(Vector3.new(x, 4.5, -0.6))), Color3.fromRGB(80, 80, 80), Enum.Material.Metal)
 	end
 
 	deco.Parent = workspace
@@ -1038,7 +1136,10 @@ explodeTnt = function(position: Vector3)
 	local player = building and building.lastHitter
 	task.delay(0.25, function()
 		-- Si el edificio ya cambió, o el jugador se fue, no hacemos nada
-		if current ~= building or building.completed or not player or player.Parent ~= Players then
+		if not building or building.completed or building.plot.building ~= building then
+			return
+		end
+		if not player or player.Parent ~= Players then
 			return
 		end
 		local broken, gold = BuildingService.Explode(player, position, TNT_BLAST)
@@ -1054,10 +1155,10 @@ end
 
 -- Dinero por bloque y premio del bloque dorado del edificio actual
 function BuildingService.GetEconomy(): (number, number)
-	if not current then
+	if not lastDamaged then
 		return 1, 0
 	end
-	return current.contract.blockMoney or 1, current.goldBonus or 0
+	return lastDamaged.contract.blockMoney or 1, lastDamaged.goldBonus or 0
 end
 
 function BuildingService.SetRewardHandler(handler)
@@ -1066,39 +1167,96 @@ end
 
 -- ¿Es una pieza del edificio actual? (para la bola de demolición)
 function BuildingService.IsBuildingPart(part: BasePart): boolean
-	return current ~= nil and not current.completed and current.parts[part] ~= nil
+	local building = partBuilding[part]
+	return building ~= nil and not building.completed and building.parts[part] ~= nil
 end
 
 function BuildingService.GetFolder(): Folder
 	return plotFolder
 end
 
--- Para que un jugador que acaba de entrar vea la barra de progreso
+-- Da una parcela libre a un jugador y construye su primer edificio
+function BuildingService.AssignPlot(player: Player)
+	for _, plot in ipairs(plots) do
+		if plot.owner == player then
+			return plot
+		end
+	end
+	for _, plot in ipairs(plots) do
+		if not plot.owner then
+			plot.owner = player
+			plot.signText.Text = "OBRA DE " .. string.upper(player.DisplayName)
+			player:SetAttribute("Plot", plot.index)
+			player:SetAttribute("PlotCenter", plot.center)
+			spawnNext(plot)
+			return plot
+		end
+	end
+	return nil -- servidor lleno (no debería pasar: máximo 8 jugadores)
+end
+
+function BuildingService.ReleasePlot(player: Player)
+	for _, plot in ipairs(plots) do
+		if plot.owner == player then
+			plot.owner = nil
+			plot.signText.Text = "PARCELA LIBRE"
+			clearPlot(plot)
+		end
+	end
+end
+
+-- Posición delante de la entrada de la parcela de un jugador (para teletransportarle)
+function BuildingService.GetPlotEntrance(player: Player): CFrame?
+	for _, plot in ipairs(plots) do
+		if plot.owner == player then
+			local position = plot.center + Vector3.new(0, 4, plot.flip * (B.PlotHalfSize + 6))
+			return CFrame.lookAt(position, plot.center + Vector3.new(0, 4, 0))
+		end
+	end
+	return nil
+end
+
+-- Para que un jugador que acaba de entrar vea la barra de su obra
 function BuildingService.SendProgressTo(player: Player)
-	if current then
-		Remotes.BuildingProgress:FireClient(
-			player,
-			current.contract.name,
-			math.max(0, current.lastPercent),
-			current.contract.reward
-		)
+	for _, plot in ipairs(plots) do
+		local building = plot.building
+		if plot.owner == player and building then
+			Remotes.BuildingProgress:FireClient(
+				player,
+				building.contract.name,
+				math.max(0, building.lastPercent),
+				building.contract.reward
+			)
+		end
 	end
 end
 
 function BuildingService.Start()
 	plotFolder = Instance.new("Folder")
-	plotFolder.Name = "Obra"
+	plotFolder.Name = "Obras"
 	plotFolder.Parent = workspace
 
-	buildSite()
-	spawnNext()
+	-- Dos filas de parcelas, una a cada lado de la plaza. La entrada mira a la plaza.
+	for i, position in ipairs(B.PlotPositions) do
+		local plot = {
+			index = i,
+			center = position,
+			flip = position.Z < 0 and 1 or -1,
+			owner = nil,
+			building = nil,
+		}
+		plots[i] = plot
+		buildSite(plot)
+	end
 
 	task.spawn(function()
 		while true do
 			task.wait(D.CheckInterval)
-			local ok, err = pcall(update)
-			if not ok then
-				warn("[Demoledores] Error al actualizar el edificio:", err)
+			for _, plot in ipairs(plots) do
+				local ok, err = pcall(update, plot.building)
+				if not ok then
+					warn("[Demoledores] Error al actualizar la parcela", plot.index, err)
+				end
 			end
 		end
 	end)

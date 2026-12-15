@@ -285,7 +285,18 @@ Config.Building = {
 	WallHealth = 2,
 	SlabHealth = 2,
 	WindowHealth = 1,
-	PlotPosition = Vector3.new(0, 0, -45), -- dónde está la obra
+	-- Parcelas: 8 obras, una por jugador, en dos filas a los lados de la plaza
+	PlotPositions = {
+		Vector3.new(-105, 0, -75),
+		Vector3.new(-35, 0, -75),
+		Vector3.new(35, 0, -75),
+		Vector3.new(105, 0, -75),
+		Vector3.new(-105, 0, 75),
+		Vector3.new(-35, 0, 75),
+		Vector3.new(35, 0, 75),
+		Vector3.new(105, 0, 75),
+	},
+	PlotHalfSize = 26, -- cada parcela mide 52x52 studs
 }
 
 -- Demolición

@@ -12,7 +12,8 @@
         "BuyTool": { "$className": "RemoteFunction" },
         "BuildingProgress": { "$className": "RemoteEvent" },
         "Notify": { "$className": "RemoteEvent" },
-        "Effects": { "$className": "RemoteEvent" }
+        "Effects": { "$className": "RemoteEvent" },
+        "Teleport": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {
