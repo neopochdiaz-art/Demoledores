@@ -17,8 +17,17 @@ más fuertes.
   Cada uno desbloquea el siguiente.
 - **Rangos**: de Aprendiz a **Dios de la demolición** (el objetivo final).
 - **Clasificación global** en un panel gigante junto al punto de aparición.
-- **Tienda física**: un edificio con escaparate donde los mazos giran. Te acercas y compras.
-- **7 mazos**: madera, piedra, hierro, acero, oro, rubí y cósmico (con brillos y estelas).
+- **Tienda física**: un edificio con escaparate y el mostrador de Paco, donde se abre
+  el **catálogo** con fotos 3D de todos los mazos.
+- **40 mazos**: 30 normales (de madera a infinito) y 10 **de rebirth** que no se
+  pierden nunca. Cada uno con su forma, colores, brillos y estelas.
+- **Rebirth**: tras demoler el Palacio dorado, vuelves a empezar ganando +50 % de
+  dinero para siempre y desbloqueas los mazos de rebirth.
+- **Estadísticas**: Fuerza (más daño; se entrena con la pesa y rompiendo),
+  Resistencia (más stamina) y Velocidad (corres más), que suben esprintando.
+- **Correr con stamina**: Shift en el ordenador o el botón 🏃 en el móvil.
+- **Regalo diario** con racha de 7 días y **códigos** (DEMOLEDORES, MAZAZO...).
+- **Guía para nuevos**: una flecha de luz te lleva a tu obra y a la tienda.
 - **Dinamita** y **bola de demolición** por unidades.
 - **Bloque dorado** y **TNT** en cada edificio; **combos** con multiplicador.
 - **Física**: bloques que se parten, cristales que estallan, derrumbes en cascada.
@@ -45,15 +54,21 @@ src/
     ShopService.lua      La tienda física
     LeaderboardService.lua  Panel de clasificación global
     WorldService.lua     El paisaje fijo: suelo, playa, carretera, ciudad, plaza, grúa
+    StatService.lua      Correr con stamina y rebirth
+    RewardService.lua    Regalo diario y códigos
   client/              Scripts del jugador (StarterPlayerScripts)
     ToolController.client.lua  Golpear al hacer clic o tocar
     Hud.client.lua             Dinero, barra de progreso, avisos y tienda
     Effects.client.lua         Partículas, sonidos, temblor, combos y celebración
     World.client.lua           Lo que se mueve en el paisaje (coches, gente, barcos...)
+    Shop.client.lua            Catálogo de mazos de la tienda
+    Progress.client.lua        Stamina, estadísticas, rebirth, regalo y códigos
+    Guide.client.lua           Flecha de ayuda para jugadores nuevos
 ```
 
 ¿Quieres cambiar algo del juego, como el precio de un mazo o la recompensa de un
-edificio? Empieza por `src/shared/Config.lua`.
+edificio? Empieza por `src/shared/Config.lua`. Para añadir un código nuevo, copia
+una línea de `Config.Codes`.
 
 ## Cosas que están solo en el sitio (no en el código)
 
