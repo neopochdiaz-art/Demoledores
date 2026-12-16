@@ -99,7 +99,11 @@ los modelos 3D de la ciudad y las personas (`ReplicatedStorage → Modelos` y
 5. Corre con **Shift**, entrena la fuerza con la **pesa** y mira tus
    estadísticas en **📊 STATS**. Tras el Palacio dorado, haz **🔁 REBIRTH**.
 6. A la izquierda tienes el **🎁 regalo diario**, los **🎟️ códigos**, las
-   **📜 misiones** y los **⚙️ ajustes**.
+   **📜 misiones**, los **⚙️ ajustes** y los **🏆 logros**.
+7. En la tienda, enfrente de Paco, **Rosa** te deja contratar **👷 obreros**
+   que pican tu obra contigo.
+8. Debajo del contrato verás la cuenta atrás de la **🌟 hora dorada**
+   (dinero x2 durante 2 minutos cada 15).
 
 Para probar con varios jugadores: pestaña **Test → Clients and Servers**,
 elige 2 jugadores y pulsa **Start** (gasta mucha memoria: no pongas más de 2).
@@ -129,6 +133,9 @@ archivo y vuelve a pulsar Play en Studio. Ejemplos:
 - `Config.Codes` → añade códigos nuevos (copia una línea y cambia el texto).
 - `Config.Rebirth` → cuánto cuesta y cuánto da cada rebirth.
 - `CompletePercent = 0.8` → qué parte hay que destruir para cobrar.
+- `Config.Workers` → precio, daño y velocidad de cada obrero.
+- `Config.GoldenHour` → cada cuánto llega la hora dorada y cuánto multiplica.
+- `Config.Achievements` → los logros y sus premios.
 
 ⚠️ Haz los cambios de código en los archivos, **no** dentro de Studio:
 Rojo copia de los archivos a Studio, y lo que edites en Studio se perderá.

@@ -27,6 +27,13 @@ más fuertes.
   Resistencia (más stamina) y Velocidad (corres más), que suben esprintando.
 - **Correr con stamina**: Shift en el ordenador o el botón 🏃 en el móvil.
 - **Regalo diario** con racha de 7 días y **códigos** (DEMOLEDORES, MAZAZO...).
+- **Misiones diarias**: 3 cada día, se cobran solas al cumplirlas.
+- **Logros**: 16 premios que se cobran una vez (bloques, edificios, dinero, mazos,
+  obreros, Fuerza y rebirths).
+- **Hora dorada**: cada 15 minutos, 2 minutos de dinero x2 en todos los servidores.
+- **Obreros**: se contratan con Rosa en la tienda (5 niveles, hasta 3 a la vez),
+  te siguen y pican tu obra solos. No se pierden con el rebirth.
+- **Números de daño** al golpear, música suave y ajustes de volumen y modo ligero.
 - **Guía para nuevos**: una flecha de luz te lleva a tu obra y a la tienda.
 - **Dinamita** y **bola de demolición** por unidades.
 - **Bloque dorado** y **TNT** en cada edificio; **combos** con multiplicador.
@@ -56,6 +63,11 @@ src/
     WorldService.lua     El paisaje fijo: suelo, playa, carretera, ciudad, plaza, grúa
     StatService.lua      Correr con stamina y rebirth
     RewardService.lua    Regalo diario y códigos
+    QuestService.lua     Misiones diarias
+    AchievementService.lua  Logros
+    EventService.lua     Hora dorada (dinero x2)
+    WorkerService.lua    Obreros: contratar, buscar bloque y golpear
+    Adornos.lua          Molduras y detalles de los edificios
   client/              Scripts del jugador (StarterPlayerScripts)
     ToolController.client.lua  Golpear al hacer clic o tocar
     Hud.client.lua             Dinero, barra de progreso, avisos y tienda
@@ -64,6 +76,10 @@ src/
     Shop.client.lua            Catálogo de mazos de la tienda
     Progress.client.lua        Stamina, estadísticas, rebirth, regalo y códigos
     Guide.client.lua           Flecha de ayuda para jugadores nuevos
+    Quests.client.lua          Ventana de misiones
+    Achievements.client.lua    Ventana de logros
+    Workers.client.lua         Avatares de los obreros y ventana para contratarlos
+    Sound.client.lua           Música y clics de los botones
 ```
 
 ¿Quieres cambiar algo del juego, como el precio de un mazo o la recompensa de un
