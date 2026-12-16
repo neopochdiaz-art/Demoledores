@@ -473,11 +473,49 @@ Config.Workers = {
 	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, cooldown = 1.3, price = 250000, color = Color3.fromRGB(255, 205, 60) },
 }
 Config.WorkerRules = {
-	Max = 3, -- obreros a la vez
+	Max = 3, -- obreros a la vez (con el pase Obrero, uno más)
 	Speed = 18, -- studs por segundo
 	WorkDistance = 45, -- trabajan si estás a menos de esto del centro de tu obra
 	SwingDelay = 0.25, -- desde que levantan el mazo hasta que golpea
 }
+
+-- PASES DE JUEGO (se pagan con Robux). Con id = 0 el pase está apagado: no sale en la tienda.
+-- Al publicar, crea el pase en create.roblox.com y pon aquí su número.
+Config.GamePasses = {
+	{ key = "Dinero", id = 0, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
+	{ key = "Obrero", id = 0, icon = "👷", name = "Cuarto obrero", text = "Tu equipo puede tener 4 obreros en vez de 3" },
+	{ key = "VIP", id = 0, icon = "⭐", name = "VIP", text = "Etiqueta VIP dorada en el chat y encima de tu cabeza" },
+}
+Config.PassMoney = 2 -- por cuánto multiplica el dinero el pase Dinero
+
+-- INSIGNIAS de Roblox de cada logro (los ids de Config.Achievements). 0 = apagada.
+Config.Badges = {
+	bloques1 = 0,
+	bloques2 = 0,
+	bloques3 = 0,
+	edificios1 = 0,
+	edificios2 = 0,
+	edificios3 = 0,
+	dinero1 = 0,
+	dinero2 = 0,
+	dinero3 = 0,
+	mazos1 = 0,
+	mazos2 = 0,
+	obreros1 = 0,
+	fuerza1 = 0,
+	fuerza2 = 0,
+	rebirths1 = 0,
+	rebirths2 = 0,
+}
+
+-- ¿Tiene este pase ahora mismo? (el atributo "Pases" lo pone PassService)
+function Config.HasPass(player: Player, key: string): boolean
+	return string.find("," .. (player:GetAttribute("Pases") or "") .. ",", "," .. key .. ",", 1, true) ~= nil
+end
+
+function Config.MaxWorkers(player: Player): number
+	return Config.WorkerRules.Max + (Config.HasPass(player, "Obrero") and 1 or 0)
+end
 
 -- Hora dorada: cada Every segundos de reloj, Duration segundos de dinero x Multiplier
 Config.GoldenHour = { Every = 15 * 60, Duration = 2 * 60, Multiplier = 2 }

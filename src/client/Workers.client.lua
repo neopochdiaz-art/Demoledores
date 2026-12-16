@@ -24,7 +24,7 @@ local player = Players.LocalPlayer
 
 local VIEW_DISTANCE = 170 -- más lejos no se dibujan
 -- A los lados: detrás taparían la cámara
-local FORMATION = { Vector3.new(-4.5, 0, 2), Vector3.new(4.5, 0, 2), Vector3.new(-8.5, 0, 3.5) }
+local FORMATION = { Vector3.new(-4.5, 0, 2), Vector3.new(4.5, 0, 2), Vector3.new(-8.5, 0, 3.5), Vector3.new(8.5, 0, 3.5) }
 local FADE_DISTANCE = 9 -- más cerca de la cámara se ven transparentes
 
 local function animation(id: string): Animation
@@ -399,13 +399,13 @@ local cards = {}
 local function refresh()
 	local money = player:GetAttribute("Money") or 0
 	local list, weakest = myWorkers()
-	local full = #list >= Config.WorkerRules.Max
+	local full = #list >= Config.MaxWorkers(player)
 	moneyLabel.Text = "💰 " .. Config.FormatMoney(money) .. " $"
 	local names = {}
 	for _, tier in ipairs(list) do
 		table.insert(names, Config.Workers[tier].name)
 	end
-	teamLabel.Text = "TU EQUIPO " .. #list .. "/" .. Config.WorkerRules.Max .. (#list > 0 and ":  " .. table.concat(names, " · ") or "")
+	teamLabel.Text = "TU EQUIPO " .. #list .. "/" .. Config.MaxWorkers(player) .. (#list > 0 and ":  " .. table.concat(names, " · ") or "")
 	for tier, card in ipairs(cards) do
 		local price = Config.FormatMoney(card.cfg.price) .. " $"
 		local color
@@ -531,7 +531,7 @@ end)
 player.AttributeChanged:Connect(function(name)
 	if name == "Ventana" and player:GetAttribute("Ventana") ~= "obreros" then
 		hide()
-	elseif gui.Enabled and (name == "Money" or name == "Workers") then
+	elseif gui.Enabled and (name == "Money" or name == "Workers" or name == "Pases") then
 		refresh()
 	end
 end)

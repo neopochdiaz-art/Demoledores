@@ -119,6 +119,19 @@ El progreso solo se guarda si el juego está publicado y tiene permiso:
    una por jugador.
 4. Juega, gana dinero, para el juego y vuelve a pulsar Play: el dinero sigue ahí.
 
+### Pases de juego e insignias (opcional)
+
+Están preparados pero apagados (número 0). Para encenderlos, con el juego ya publicado:
+
+1. **Pases:** en create.roblox.com → Creations → tu juego → Monetization → Passes →
+   Create pass. Ponle precio y déjalo a la venta. En los tres puntos (⋯) del pase,
+   "Copy Asset ID" copia su número.
+2. **Insignias:** en Creations, tres puntos (⋯) de tu juego → Create Badge
+   (5 gratis al día). Su número se copia igual, en Engagement → Badges.
+3. **Pon los números** en `src/shared/Config.lua`: en `Config.GamePasses` cambia
+   `id = 0` por el número del pase, y en `Config.Badges` el 0 de cada logro.
+   Vuelve a publicar y prueba una compra antes de invitar a gente.
+
 Si no haces esto, el juego funciona igual, pero en la ventana **Output**
 verás un aviso de que no se guarda. Es normal.
 

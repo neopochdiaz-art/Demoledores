@@ -21,6 +21,7 @@ local EventService = require(script.Parent.EventService)
 local AchievementService = require(script.Parent.AchievementService)
 local WorkerService = require(script.Parent.WorkerService)
 local FriendService = require(script.Parent.FriendService)
+local PassService = require(script.Parent.PassService)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
 local function setupWorld()
@@ -179,7 +180,8 @@ local function syncPlayer(player: Player, profile)
 		table.insert(owned, id)
 	end
 	player:SetAttribute("OwnedTools", table.concat(owned, ","))
-	player:SetAttribute("Workers", table.concat(profile.workers, ","))
+	-- Sin el pase Obrero, el cuarto se queda en casa
+	player:SetAttribute("Workers", table.concat(profile.workers, ",", 1, math.min(#profile.workers, Config.MaxWorkers(player))))
 	player:SetAttribute("Level", profile.level)
 	player:SetAttribute("Rank", Config.GetRank(profile.level))
 	player:SetAttribute("Earned", profile.earned)
@@ -253,6 +255,7 @@ AchievementService.Start()
 EventService.Start()
 WorkerService.Start()
 FriendService.Start(BuildingService.SendProgressTo) -- la paga que se ve cambia con el bonus
+PassService.Start(BuildingService.SendProgressTo)
 -- Tras un rebirth: obra nueva desde el primer contrato y mochila nueva
 StatService.OnRebirth(function(player: Player)
 	BuildingService.ReleasePlot(player)

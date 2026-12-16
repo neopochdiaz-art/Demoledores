@@ -4,8 +4,10 @@
 	(los botones que tienen el atributo OpenCatalog).
 	Cada tarjeta enseña el mazo en 3D, su daño, su radio y el precio.
 	Al comprar, el servidor lo comprueba todo (ToolService.Buy).
+	Los pases de juego (Config.GamePasses) salen en su propia pestaña, si tienen id.
 ]]
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -103,7 +105,7 @@ window.Parent = gui
 local windowScale = Instance.new("UIScale")
 windowScale.Parent = window
 
-label(window, "🔨 CATÁLOGO DE MAZOS", {
+local titleLabel = label(window, "🔨 CATÁLOGO DE MAZOS", {
 	Size = UDim2.new(1, -140, 0, 40),
 	Position = UDim2.fromOffset(20, 12),
 	Font = TITLE_FONT,
@@ -297,6 +299,114 @@ for order, cfg in ipairs(Config.HammersByPower) do
 end
 
 ------------------------------------------------------------------
+-- Pases de juego: solo si alguno tiene id en Config.GamePasses
+------------------------------------------------------------------
+
+local function setPassTab(_on: boolean) end -- cambia entre mazos y pases
+
+local activePasses = {}
+for _, pass in ipairs(Config.GamePasses) do
+	if pass.id ~= 0 then
+		table.insert(activePasses, pass)
+	end
+end
+
+if #activePasses > 0 then
+	local passList = Instance.new("Frame")
+	passList.Size = list.Size
+	passList.Position = list.Position
+	passList.BackgroundTransparency = 1
+	passList.Visible = false
+	passList.Parent = window
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.Padding = UDim.new(0, 14)
+	row.Parent = passList
+
+	for _, pass in ipairs(activePasses) do
+		local card = Instance.new("Frame")
+		card.Size = UDim2.fromOffset(225, 330)
+		card.BackgroundColor3 = Color3.new(1, 1, 1)
+		gradient(card, Color3.fromRGB(112, 84, 30), Color3.fromRGB(44, 34, 20))
+		decorate(card, 14)
+		card:FindFirstChildOfClass("UIStroke").Color = YELLOW
+		card.Parent = passList
+		label(card, pass.icon, { Size = UDim2.new(1, 0, 0, 100), Position = UDim2.fromOffset(0, 16) })
+		label(card, pass.name, {
+			Size = UDim2.new(1, -20, 0, 32),
+			Position = UDim2.fromOffset(10, 128),
+			Font = TITLE_FONT,
+			TextColor3 = YELLOW,
+		})
+		local description = label(card, pass.text, {
+			Size = UDim2.new(1, -28, 0, 84),
+			Position = UDim2.fromOffset(14, 168),
+			Font = Enum.Font.GothamMedium,
+			TextScaled = false,
+			TextSize = 18,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+		description:FindFirstChildOfClass("UIStroke").Enabled = false
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.new(1, -20, 0, 50)
+		button.Position = UDim2.new(0, 10, 1, -60)
+		button.BackgroundColor3 = Color3.new(1, 1, 1)
+		button.Text = ""
+		local g = Instance.new("UIGradient")
+		g.Rotation = 90
+		g.Parent = button
+		decorate(button, 10)
+		button.Parent = card
+		local buttonText = label(button, "", { Size = UDim2.new(1, -10, 1, -16), Position = UDim2.fromOffset(5, 8), Font = TITLE_FONT })
+
+		local price = "COMPRAR"
+		local function show()
+			local has = Config.HasPass(player, pass.key)
+			local color = has and GREEN or YELLOW
+			buttonText.Text = has and "✔ TUYO" or price
+			g.Color = ColorSequence.new(color, color:Lerp(Color3.new(0, 0, 0), 0.35))
+		end
+		show()
+		player:GetAttributeChangedSignal("Pases"):Connect(show)
+		task.spawn(function()
+			local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, pass.id, Enum.InfoType.GamePass)
+			if ok and info.PriceInRobux then
+				price = "\u{E002} " .. info.PriceInRobux -- símbolo de Robux
+				show()
+			end
+		end)
+		button.Activated:Connect(function()
+			if not Config.HasPass(player, pass.key) then
+				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			end
+		end)
+	end
+
+	titleLabel.Size = UDim2.fromOffset(190, 40)
+	local tab = Instance.new("TextButton")
+	tab.Size = UDim2.fromOffset(150, 40)
+	tab.Position = UDim2.fromOffset(222, 12)
+	tab.BackgroundColor3 = Color3.new(1, 1, 1)
+	tab.Text = ""
+	gradient(tab, Color3.fromRGB(255, 170, 40), Color3.fromRGB(190, 100, 20))
+	decorate(tab, 10)
+	tab.Parent = window
+	local tabText = label(tab, "", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 7), Font = TITLE_FONT })
+	function setPassTab(on: boolean)
+		list.Visible = not on
+		passList.Visible = on
+		titleLabel.Text = on and "⭐ PASES" or "🔨 MAZOS"
+		tabText.Text = on and "🔨 MAZOS" or "⭐ PASES"
+	end
+	tab.Activated:Connect(function()
+		setPassTab(list.Visible)
+	end)
+end
+
+------------------------------------------------------------------
 -- Abrir y cerrar
 ------------------------------------------------------------------
 
@@ -305,6 +415,7 @@ local function open()
 		return
 	end
 	refresh()
+	setPassTab(false)
 	player:SetAttribute("Ventana", "catalogo")
 	gui.Enabled = true
 	windowScale.Scale = 0.7

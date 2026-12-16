@@ -98,7 +98,7 @@ local function defaultProfile()
 		dailyStreak = 0, -- días seguidos recogiéndolo
 		codes = {}, -- [CÓDIGO] = true si ya lo ha canjeado
 		achievements = {}, -- [id] = true si ya ha cobrado ese logro
-		workers = {}, -- niveles de sus obreros (Config.Workers), máximo WorkerRules.Max
+		workers = {}, -- niveles de sus obreros (Config.Workers), máximo Config.MaxWorkers
 		quests = nil, -- misiones del día (las gestiona QuestService)
 	}
 end
@@ -147,7 +147,7 @@ local function fromSaved(saved)
 	end
 	if type(saved.workers) == "table" then
 		for _, tier in ipairs(saved.workers) do
-			if Config.Workers[tier] and #profile.workers < Config.WorkerRules.Max then
+			if Config.Workers[tier] and #profile.workers <= Config.WorkerRules.Max then -- uno más por el pase
 				table.insert(profile.workers, tier)
 			end
 		end
@@ -324,10 +324,14 @@ function DataService.AddMoney(player: Player, amount: number): number
 	return amount
 end
 
--- Multiplicador de dinero del jugador (por sus rebirths y sus amigos)
+-- Multiplicador de dinero del jugador (por sus rebirths, sus amigos y el pase Dinero)
 function DataService.GetMoneyMultiplier(player: Player): number
 	local profile = profiles[player]
-	return profile and Config.MoneyMultiplier(profile.rebirths) * (1 + (friendBonus[player] or 0)) or 1
+	if not profile then
+		return 1
+	end
+	local pass = Config.HasPass(player, "Dinero") and Config.PassMoney or 1
+	return Config.MoneyMultiplier(profile.rebirths) * (1 + (friendBonus[player] or 0)) * pass
 end
 
 -- Suma experiencia a una estadística. Devuelve el nivel nuevo si ha subido.

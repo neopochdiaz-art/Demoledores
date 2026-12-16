@@ -74,6 +74,7 @@ src/
     EventService.lua     Hora dorada (dinero x2)
     WorkerService.lua    Obreros: contratar, buscar bloque y golpear
     FriendService.lua    Bonus de dinero por jugar con amigos
+    PassService.lua      Pases de juego (apagados hasta poner sus números en Config)
     Adornos.lua          Molduras y detalles de los edificios
   client/              Scripts del jugador (StarterPlayerScripts)
     ToolController.client.lua  Golpear al hacer clic o tocar

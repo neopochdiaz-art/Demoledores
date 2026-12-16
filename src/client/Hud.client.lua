@@ -12,6 +12,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -521,3 +522,16 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
+
+------------------------------------------------------------------
+-- Chat: quien tiene el pase VIP lleva una etiqueta dorada delante del nombre
+------------------------------------------------------------------
+TextChatService.OnIncomingMessage = function(message: TextChatMessage)
+	local author = message.TextSource and Players:GetPlayerByUserId(message.TextSource.UserId)
+	if not author or not Config.HasPass(author, "VIP") then
+		return nil
+	end
+	local properties = Instance.new("TextChatMessageProperties")
+	properties.PrefixText = "<font color='#FFCD3C'>[⭐ VIP]</font> " .. message.PrefixText
+	return properties
+end

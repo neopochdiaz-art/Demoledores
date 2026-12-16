@@ -43,10 +43,11 @@ function WorkerService.Hire(player: Player, id): (boolean, string)
 		return false, "Ve a la tienda para contratar"
 	end
 	local slot = #profile.workers + 1
-	if slot > W.Max then
+	local max = Config.MaxWorkers(player)
+	if slot > max then
 		slot = 1
-		for i, other in ipairs(profile.workers) do
-			if other < profile.workers[slot] then
+		for i = 2, max do
+			if profile.workers[i] < profile.workers[slot] then
 				slot = i
 			end
 		end
@@ -121,8 +122,8 @@ local function update(player: Player, now: number)
 		crew = {}
 		crews[player] = crew
 	end
-	for slot, tier in ipairs(profile.workers) do
-		step(player, crew, slot, tier, root.Position * Vector3.new(1, 0, 1), now)
+	for slot = 1, math.min(#profile.workers, Config.MaxWorkers(player)) do
+		step(player, crew, slot, profile.workers[slot], root.Position * Vector3.new(1, 0, 1), now)
 	end
 end
 
