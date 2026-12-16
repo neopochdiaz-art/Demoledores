@@ -31,10 +31,10 @@ local Mat = Enum.Material
 
 local HAMMER_CURVE = {
 	firstPrice = 150, -- precio del segundo mazo
-	priceGrowth = 1.45, -- cada mazo cuesta esto × el anterior
+	priceGrowth = 1.38, -- cada mazo cuesta esto × el anterior
 	damageGrowth = 1.21, -- cada mazo hace esto × el daño del anterior
 	firstRadius = 2.5,
-	radiusStep = 0.22,
+	radiusStep = 0.12,
 	firstCooldown = 0.6,
 	lastCooldown = 0.35,
 }
@@ -153,7 +153,7 @@ Config.Consumables = {
 		id = "Dinamita",
 		name = "Dinamita",
 		price = 200, -- por unidad
-		damage = 14,
+		damage = 32,
 		radius = 10,
 		range = 60,
 		cooldown = 1,
@@ -166,7 +166,7 @@ Config.Consumables = {
 		id = "Bola",
 		name = "Bola de demolición",
 		price = 450, -- por unidad
-		damage = 20,
+		damage = 45,
 		radius = 6,
 		range = 0,
 		cooldown = 1.5,
@@ -228,16 +228,16 @@ end
 --   tnt = bloques de TNT escondidos en las paredes
 --   style = ladrillo, acero, cristal, piedra u oro
 Config.Contracts = {
-	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 50, blockMoney = 1, toughness = 2, tnt = 0, style = "ladrillo" },
-	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 150, blockMoney = 1, toughness = 3, tnt = 1, style = "ladrillo" },
-	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 400, blockMoney = 2, toughness = 5, tnt = 2, style = "ladrillo" },
-	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 900, blockMoney = 3, toughness = 8, tnt = 2, style = "ladrillo" },
-	{ name = "Hotel", floors = 4, width = 6, depth = 5, reward = 1800, blockMoney = 5, toughness = 12, tnt = 2, style = "ladrillo" },
-	{ name = "Rascacielos de acero", floors = 6, width = 4, depth = 4, reward = 3500, blockMoney = 8, toughness = 18, tnt = 2, style = "acero" },
-	{ name = "Torre de cristal", floors = 7, width = 4, depth = 4, reward = 7000, blockMoney = 12, toughness = 26, tnt = 2, style = "cristal" },
-	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 12000, blockMoney = 18, toughness = 38, tnt = 3, style = "piedra" },
-	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 20000, blockMoney = 25, toughness = 55, tnt = 3, style = "acero" },
-	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 40000, blockMoney = 40, toughness = 75, tnt = 3, style = "oro" },
+	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 50, blockMoney = 2, toughness = 4, tnt = 0, style = "ladrillo" },
+	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 150, blockMoney = 2, toughness = 4, tnt = 1, style = "ladrillo" },
+	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 400, blockMoney = 4, toughness = 9, tnt = 2, style = "ladrillo" },
+	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 900, blockMoney = 6, toughness = 22, tnt = 2, style = "ladrillo" },
+	{ name = "Hotel", floors = 4, width = 6, depth = 5, reward = 1800, blockMoney = 10, toughness = 40, tnt = 2, style = "ladrillo" },
+	{ name = "Rascacielos de acero", floors = 5, width = 5, depth = 4, reward = 3500, blockMoney = 18, toughness = 110, tnt = 2, style = "acero" },
+	{ name = "Torre de cristal", floors = 6, width = 5, depth = 4, reward = 7000, blockMoney = 30, toughness = 150, tnt = 2, style = "cristal" },
+	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 12000, blockMoney = 45, toughness = 185, tnt = 3, style = "piedra" },
+	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 20000, blockMoney = 70, toughness = 380, tnt = 3, style = "acero" },
+	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 40000, blockMoney = 110, toughness = 500, tnt = 3, style = "oro" },
 }
 
 -- Rangos: tu nivel es el contrato más alto que tienes desbloqueado.
@@ -380,8 +380,8 @@ Config.Sprint = {
 Config.Rebirth = {
 	MoneyBonus = 0.5, -- +50 % de dinero por cada rebirth
 	XpBonus = 0.25, -- +25 % de XP de entrenamiento por cada rebirth
-	BaseCost = 100000, -- dinero que necesitas para el primer rebirth
-	CostGrowth = 1.6, -- cada rebirth cuesta esto × el anterior
+	BaseCost = 500000, -- dinero que necesitas para el primer rebirth
+	CostGrowth = 1.45, -- cada rebirth cuesta esto × el anterior
 }
 
 -- Lo que cuesta hacer el rebirth número rebirths + 1
