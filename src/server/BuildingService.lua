@@ -228,11 +228,85 @@ local STYLE_LOOKS = {
 	oro = LOOKS["Palacio dorado"],
 }
 
+--[[
+	Estilos de rebirth (Config.RebirthThemes): cambian los materiales y colores de cualquier
+	edificio, pero no su forma. band = material de las franjas entre plantas
+	floors = suelos, deck = azotea, glass = cristales de las ventanas
+]]
+local THEMES = {
+	neon = {
+		walls = { { M.SmoothPlastic, rgb(44, 40, 78) }, { M.SmoothPlastic, rgb(30, 48, 82) } },
+		corner = { M.Metal, rgb(26, 26, 46) },
+		trim = rgb(255, 70, 200),
+		band = M.Neon,
+		roofColor = rgb(56, 36, 96),
+		roofMaterial = M.SmoothPlastic,
+		curtain = { rgb(70, 60, 150), rgb(40, 90, 160) },
+		neon = rgb(60, 220, 255),
+		floors = rgb(70, 66, 100),
+		deck = rgb(44, 42, 66),
+		glass = { rgb(255, 220, 130), rgb(110, 240, 255), rgb(255, 130, 220) },
+	},
+	hielo = {
+		walls = { { M.Ice, rgb(96, 176, 226) }, { M.Ice, rgb(120, 196, 236) } },
+		corner = { M.Glacier, rgb(150, 210, 242) },
+		trim = rgb(238, 250, 255),
+		band = M.Snow,
+		roofColor = rgb(246, 250, 255),
+		roofMaterial = M.Snow,
+		curtain = { rgb(150, 214, 244), rgb(176, 228, 250) },
+		floors = rgb(206, 226, 238),
+		deck = rgb(240, 246, 252),
+		glass = { rgb(140, 206, 240), rgb(170, 224, 250) },
+	},
+	lava = {
+		walls = { { M.Basalt, rgb(74, 62, 62) }, { M.Basalt, rgb(90, 66, 58) } },
+		corner = { M.CrackedLava, rgb(255, 104, 34) },
+		trim = rgb(255, 112, 30),
+		band = M.Neon,
+		roofColor = rgb(58, 48, 50),
+		roofMaterial = M.Basalt,
+		curtain = { rgb(220, 84, 30), rgb(255, 140, 50) },
+		floors = rgb(84, 70, 68),
+		deck = rgb(60, 52, 52),
+		glass = { rgb(255, 150, 50), rgb(255, 196, 90) },
+	},
+	oro = {
+		walls = { { M.Foil, rgb(255, 206, 84) }, { M.Plaster, rgb(255, 232, 176) } },
+		corner = { M.Foil, rgb(236, 166, 44) },
+		trim = rgb(255, 248, 226),
+		band = M.Foil,
+		roofColor = rgb(222, 156, 36),
+		roofMaterial = M.Foil,
+		curtain = { rgb(255, 214, 110), rgb(255, 228, 150) },
+		floors = rgb(240, 222, 180),
+		deck = rgb(228, 190, 104),
+		glass = { rgb(255, 236, 180), rgb(160, 206, 226) },
+	},
+}
+
+-- Aspecto de un contrato con el estilo de rebirth del dueño encima
+local function themedLook(look, theme)
+	if not theme then
+		return look
+	end
+	local themed = table.clone(look)
+	for _, field in ipairs({ "walls", "corner", "trim", "roofColor", "roofMaterial", "neon" }) do
+		themed[field] = theme[field]
+	end
+	themed.curtain = look.curtain and theme.curtain
+	themed.domes = look.domes and theme.trim
+	themed.flags = look.flags and theme.trim
+	return themed
+end
+
 -- Cristales: casi todos reflejan el cielo y algunos tienen la luz encendida
 local GLASS_COLORS = { rgb(120, 170, 200), rgb(120, 170, 200), rgb(96, 146, 180), rgb(255, 214, 140) }
 
 -- Función que paga los bloques rotos (la pone ToolService). Se usa para la TNT en cadena.
 local rewardHandler: ((Player, number, number) -> ())? = nil
+-- Da el premio del cofre de obra (la pone ToolService)
+local chestHandler: ((Player, any) -> string)? = nil
 local explodeTnt -- se define más abajo
 
 -- Aspecto de la TNT: roja con letras blancas
@@ -511,6 +585,23 @@ local function onImpact(part: BasePart, other: BasePart)
 	dustAt(part.Position, math.clamp(speed / 30, 1, 3))
 end
 
+-- Abre el cofre de obra y le da el premio al jugador
+local function openChest(player: Player)
+	local chest = current.chest
+	if not chest then
+		return
+	end
+	current.chest = nil
+	local position = chest.model:GetPivot().Position
+	for _, part in ipairs(chest.parts) do
+		current.extras[part] = nil
+	end
+	chest.model:Destroy()
+	if chestHandler and player.Parent == Players then
+		Remotes.Effects:FireClient(player, "chest", position, chestHandler(player, current.contract))
+	end
+end
+
 -- Desvanece una pieza y la borra
 local function removePart(part: BasePart)
 	if current then
@@ -534,8 +625,8 @@ local function removePart(part: BasePart)
 	tween:Play()
 end
 
--- Crea un edificio para un contrato
-local function build(contract, plot)
+-- Crea un edificio para un contrato. theme = estilo de rebirth (o nil), withChest = con cofre
+local function build(contract, plot, theme, withChest: boolean)
 	local model = Instance.new("Model")
 	model.Name = contract.name
 	local origin = plot.center
@@ -547,7 +638,9 @@ local function build(contract, plot)
 	end
 	local cell = B.CellSize
 	local wallKind = STYLES[contract.style] or "wall"
-	local look = LOOKS[contract.name] or STYLE_LOOKS[contract.style] or STYLE_LOOKS.ladrillo
+	local look = themedLook(LOOKS[contract.name] or STYLE_LOOKS[contract.style] or STYLE_LOOKS.ladrillo, theme)
+	local glassColors = theme and theme.glass or GLASS_COLORS
+	local floorColor, deckColor = theme and theme.floors or rgb(206, 198, 184), theme and theme.deck or rgb(112, 112, 116)
 	local facade = look.walls[math.random(1, #look.walls)]
 	local wallColor = facade[2]
 	local toughness = contract.toughness or 1
@@ -731,7 +824,7 @@ local function build(contract, plot)
 				if isRoof or not isStairCell(floor, x, z) then
 					local slab = add(x, y, z, Vector3.new(cell, B.SlabHeight, cell), worldY, "slab", hpOf(B.SlabHealth))
 					if slab then
-						slab.Color = isRoof and rgb(112, 112, 116) or rgb(206, 198, 184)
+						slab.Color = isRoof and deckColor or floorColor
 					end
 				end
 			end
@@ -752,6 +845,7 @@ local function build(contract, plot)
 	end
 
 	local furnitureParts = 0
+	local chest = nil
 	for floor = 0, contract.floors - 1 do
 		local baseY = floorBase[floor]
 
@@ -828,6 +922,25 @@ local function build(contract, plot)
 						table.insert(free, { x, z })
 					end
 				end
+			end
+			-- Cofre de obra: en la planta baja, lejos de las paredes si hay sitio
+			if withChest and floor == 0 and #free > 0 then
+				local pick = math.random(1, #free)
+				for i, spot in ipairs(free) do
+					if not spot[3] then
+						pick = i
+						break
+					end
+				end
+				local spot = table.remove(free, pick)
+				local c = cellPos(spot[1], spot[2])
+				local at = Vector3.new(c.X, baseY, c.Z)
+				local chestModel, chestParts = Furniture.BuildChest(model, CFrame.lookAlong(at, L(Vector3.new(0, 0, 1))))
+				local welds = { weld(chestParts[1], foundation) }
+				for _, p in ipairs(chestParts) do
+					extras[p] = { furniture = true, chest = true, welds = welds, looseSince = nil }
+				end
+				chest = { model = chestModel, parts = chestParts, hits = Config.Chest.Hits }
 			end
 			for n = 1, math.min(B.FurniturePerFloor, #free) do
 				if furnitureParts >= B.MaxFurnitureParts then
@@ -1064,7 +1177,7 @@ local function build(contract, plot)
 
 	-- Ventanas, jardineras, toldos, aires y neones
 	for _, f in ipairs(facades) do
-		local glass = GLASS_COLORS[math.random(1, #GLASS_COLORS)]
+		local glass = glassColors[math.random(1, #glassColors)]
 		local function pane(width, height, py)
 			local p = trimBox(f.part, Vector3.new(width, height, 0.14), f.cf * CFrame.new(0, py, 0), glass, M.Glass)
 			if p then
@@ -1103,7 +1216,7 @@ local function build(contract, plot)
 	for floor = 0, top - 1 do
 		eachEdge(floor, function(slab, cf, x, z, out)
 			if look.band then
-				trimBox(slab, Vector3.new(cell + 0.36, 0.8, 0.36), cf * CFrame.new(0, 0, -cell / 2), look.trim)
+				trimBox(slab, Vector3.new(cell + 0.36, 0.8, 0.36), cf * CFrame.new(0, 0, -cell / 2), look.trim, theme and theme.band)
 			end
 			local isCorner = (x == 0 or x == contract.width - 1) and (z == 0 or z == contract.depth - 1)
 			local underSign = look.shop and floor == 0 and math.abs(x - doorX) <= 1
@@ -1133,6 +1246,7 @@ local function build(contract, plot)
 		supportDirty = false,
 		fragments = 0,
 		plot = plot,
+		chest = chest,
 	}
 	for part in pairs(parts) do
 		partBuilding[part] = building
@@ -1160,7 +1274,9 @@ end
 
 local function broadcastProgress(percent: number)
 	for _, player in ipairs(audience(current)) do
-		Remotes.BuildingProgress:FireClient(player, current.contract.name, percent, current.contract.reward)
+		-- La paga que se enseña es la de verdad: ya multiplicada por sus rebirths
+		local reward = current.contract.reward * DataService.GetMoneyMultiplier(player)
+		Remotes.BuildingProgress:FireClient(player, current.contract.name, percent, reward, current.rebirths)
 	end
 end
 
@@ -1172,14 +1288,22 @@ local function spawnNext(plot)
 	end
 	local index = contractPicker and contractPicker(owner) or 1
 	index = math.clamp(index, 1, #Config.Contracts)
-	use(build(Config.Contracts[index], plot))
+	local profile = DataService.Get(owner)
+	local rebirths = profile and profile.rebirths or 0
+	local style = Config.RebirthTheme(rebirths)
+	local withChest = math.random() < Config.Chest.Chance
+	use(build(Config.Contracts[index], plot, style and THEMES[style.id], withChest))
 	plot.building = current
+	current.rebirths = rebirths
 	current.index = index
 	current.goldBonus = math.floor(current.contract.reward * Config.GoldBonusShare)
 	-- Cinemática de presentación del nuevo edificio (solo para el dueño)
 	local contract = current.contract
 	local height = contract.floors * (B.WallHeight * B.WallBlocksPerFloor + B.SlabHeight)
-	Remotes.Effects:FireClient(owner, "newcontract", plot.center, contract.name, contract.reward, height)
+	Remotes.Effects:FireClient(owner, "newcontract", plot.center, contract.name, contract.reward * Config.MoneyMultiplier(rebirths), height, rebirths)
+	if current.chest then
+		Remotes.Notify:FireClient(owner, "🎁 ¡Hay un COFRE escondido en la planta baja!")
+	end
 	broadcastProgress(0)
 end
 
@@ -1231,6 +1355,10 @@ local function complete()
 		outward = Vector3.new(outward.X, 0, outward.Z)
 		local push = (outward.Magnitude > 0.1 and outward.Unit or Vector3.zero) * math.random(10, 25)
 		detach(part, push + Vector3.new(0, math.random(5, 15), 0))
+	end
+	-- El cofre que nadie ha abierto se abre con el derrumbe
+	if finished.chest and finished.plot.owner then
+		openChest(finished.plot.owner)
 	end
 	for part, info in pairs(finished.extras) do
 		if info.furniture then
@@ -1400,6 +1528,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 	local gold = 0
 	local glass = false
 	local touchedOwn = false
+	local chestOwner = nil -- edificio cuyo cofre se ha golpeado
 	for _, part in ipairs(hits) do
 		local building = partBuilding[part]
 		if not building or building.completed then
@@ -1432,11 +1561,23 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 					glass = true
 				elseif name == "gold" then
 					gold += 1
-					Remotes.Effects:FireAllClients("gold", partPosition, player.DisplayName, current.goldBonus)
+					Remotes.Effects:FireAllClients("gold", partPosition, player.DisplayName, current.goldBonus * DataService.GetMoneyMultiplier(player))
 				end
 			end
+		elseif current.extras[part] and current.extras[part].chest then
+			chestOwner = building
 		elseif current.extras[part] then
 			breakFurniture(part, push)
+		end
+	end
+	if chestOwner and chestOwner.chest then
+		use(chestOwner)
+		local chest = current.chest
+		chest.hits -= tool.explosive and chest.hits or 1
+		if chest.hits <= 0 then
+			openChest(player)
+		else
+			Remotes.Effects:FireClient(player, "chesthit", chest.model:GetPivot().Position)
 		end
 	end
 	if touchedOwn and not tool.explosive then
@@ -1526,7 +1667,9 @@ end
 -- Escribe el cartel de la parcela: foto y nombre del dueño, o "libre"
 local function setSign(plot, player: Player?)
 	for _, sign in ipairs(plot.signs) do
-		sign.header.Text = player and "OBRA DE" or "PARCELA " .. plot.index
+		local profile = player and DataService.Get(player)
+		local stars = profile and profile.rebirths > 0 and string.rep("★", math.min(profile.rebirths, 5)) .. " " or ""
+		sign.header.Text = player and stars .. "OBRA DE" or "PARCELA " .. plot.index
 		sign.name.Text = player and player.DisplayName or "LIBRE"
 		sign.photo.Visible = player ~= nil
 		sign.photo.Image = player and "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150" or ""
@@ -1686,6 +1829,10 @@ function BuildingService.SetRewardHandler(handler)
 	rewardHandler = handler
 end
 
+function BuildingService.SetChestHandler(handler)
+	chestHandler = handler
+end
+
 -- ¿Es una pieza del edificio actual? (para la bola de demolición)
 function BuildingService.IsBuildingPart(part: BasePart): boolean
 	local building = partBuilding[part]
@@ -1746,7 +1893,8 @@ function BuildingService.SendProgressTo(player: Player)
 				player,
 				building.contract.name,
 				math.max(0, building.lastPercent),
-				building.contract.reward
+				building.contract.reward * DataService.GetMoneyMultiplier(player),
+				building.rebirths
 			)
 		end
 	end

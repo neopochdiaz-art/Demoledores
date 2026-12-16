@@ -224,8 +224,11 @@ local contractLabel = label(contractFrame, "Cargando obra...", {
 local barBack, barFill = bar(contractFrame, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 38) }, YELLOW)
 local barText = label(barBack, "0%", { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 
-Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: number, reward: number)
-	contractLabel.Text = "🏗️ " .. name .. " · " .. formatMoney(reward) .. " $"
+Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: number, reward: number, rebirths: number?)
+	-- Con rebirths: sus estrellas y el color de su estilo de edificio
+	local theme = Config.RebirthTheme(rebirths or 0)
+	contractLabel.TextColor3 = theme and theme.color or Color3.new(1, 1, 1)
+	contractLabel.Text = (theme and Config.RebirthStars(rebirths) or "🏗️") .. " " .. name .. " · " .. formatMoney(reward) .. " $"
 	local value = math.clamp(percent / Config.Demolition.CompletePercent, 0, 1)
 	TweenService:Create(barFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(value, 1) }):Play()
 	barText.Text = math.floor(value * 100) .. "%"

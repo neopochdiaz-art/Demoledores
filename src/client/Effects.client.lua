@@ -432,7 +432,9 @@ local function shopOpen(): boolean
 end
 
 -- Nuevo contrato: la cámara baja desde el cielo hasta el edificio nuevo
-local function newContractCinematic(center: Vector3, name: string, reward: number, height: number)
+local function newContractCinematic(center: Vector3, name: string, reward: number, height: number, rebirths: number?)
+	local theme = Config.RebirthTheme(rebirths or 0)
+	local style = theme and Config.RebirthStars(rebirths) .. " ESTILO " .. theme.name .. "  ·  " or ""
 	playCinematic(3.5, function(t)
 		-- Empieza lejos y alto, y acaba de frente, cerca y a media altura
 		local angle = math.rad(35) * t
@@ -440,7 +442,7 @@ local function newContractCinematic(center: Vector3, name: string, reward: numbe
 		local eyeHeight = height + 60 - t * (height * 0.5 + 50)
 		local eye = center + Vector3.new(math.sin(angle) * radius, eyeHeight, math.cos(angle) * radius)
 		return CFrame.lookAt(eye, center + Vector3.new(0, height * 0.45, 0))
-	end, "NUEVO CONTRATO: " .. string.upper(name), "Recompensa: " .. Config.FormatMoney(reward) .. " $")
+	end, "NUEVO CONTRATO: " .. string.upper(name), style .. "Recompensa: " .. Config.FormatMoney(reward) .. " $")
 end
 
 -- Número de daño que salta del punto del golpe (solo los tuyos)
@@ -571,6 +573,40 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			TextStrokeTransparency = 1,
 		}):Play()
 		Debris:AddItem(label, 2.6)
+	elseif kind == "chesthit" then
+		local position: Vector3 = ...
+		local p, attachment = anchorAt(position + Vector3.new(0, 1.5, 0), 2)
+		chunks(attachment, Color3.fromRGB(255, 205, 70), 12)
+		playSound(p, Config.Sounds.Sparkle, 0.5, 1.4)
+	elseif kind == "chest" then
+		local position: Vector3, prize: string = ...
+		local p, attachment = anchorAt(position + Vector3.new(0, 2, 0), 4)
+		burst(attachment, {
+			Texture = SPARK,
+			Color = ColorSequence.new(Color3.fromRGB(255, 220, 80)),
+			LightEmission = 1,
+			Size = NumberSequence.new(1.2, 0),
+			Lifetime = NumberRange.new(1, 2),
+			Speed = NumberRange.new(14, 30),
+			SpreadAngle = Vector2.new(50, 50),
+			Acceleration = Vector3.new(0, -25, 0),
+		}, 90)
+		playSound(p, Config.Sounds.Sparkle, 1, 1)
+		playSound(p, Config.Sounds.Cash, 0.9, 1)
+		local banner = makeLabel({
+			Size = UDim2.fromOffset(520, 60),
+			Position = UDim2.fromScale(0.5, 0.64), -- debajo de "¡DEMOLIDO!"
+			Text = "🎁 ¡COFRE! " .. prize,
+		})
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0
+		scale.Parent = banner
+		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(banner, TweenInfo.new(0.5, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 2.5), {
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		}):Play()
+		Debris:AddItem(banner, 3.1)
 	elseif kind == "combo" then
 		showCombo(...)
 	elseif kind == "complete" then

@@ -59,6 +59,20 @@ local function rewardBlocks(player: Player, broken: number, gold: number?)
 	end
 end
 
+-- Premio del cofre de obra: dinero o explosivos. Devuelve el texto para el jugador.
+local function rewardChest(player: Player, contract): string
+	local C = Config.Chest
+	if math.random() < C.ItemChance then
+		local item = Config.Consumables[math.random(1, #Config.Consumables)]
+		local count = math.random(1, 3)
+		DataService.AddItems(player, item.id, count)
+		ToolService.RefreshTools(player)
+		return "+" .. count .. " " .. item.name
+	end
+	local money = DataService.AddMoney(player, math.max(C.MinMoney, contract.reward * C.MoneyShare))
+	return "+" .. Config.FormatMoney(money) .. " $"
+end
+
 -- Lanza una bola de demolición de hierro con física real
 local function launchBall(player: Player, origin: Vector3, direction: Vector3, cfg)
 	local ball = Instance.new("Part")
@@ -662,6 +676,7 @@ end
 function ToolService.Start()
 	Remotes.SwingTool.OnServerEvent:Connect(onSwing)
 	BuildingService.SetRewardHandler(rewardBlocks)
+	BuildingService.SetChestHandler(rewardChest)
 	Remotes.BuyTool.OnServerInvoke = function(player, toolId, count)
 		local ok, message = ToolService.Buy(player, toolId, count)
 		Remotes.Notify:FireClient(player, message)

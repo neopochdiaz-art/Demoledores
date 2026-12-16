@@ -26,6 +26,59 @@ local function piece(parent, base: CFrame, size: Vector3, offset: Vector3, color
 	return p
 end
 
+-- Cofre de obra (Config.Chest). Devuelve el modelo y sus piezas, soldadas entre sí.
+function Furniture.BuildChest(parent, base: CFrame): (Model, { BasePart })
+	local GOLD = Color3.fromRGB(255, 200, 50)
+	local m = Instance.new("Model")
+	m.Name = "Cofre"
+	local parts = {
+		piece(m, base, Vector3.new(3, 1.5, 2), Vector3.new(0, 0.75, 0), Color3.fromRGB(150, 84, 44), Enum.Material.WoodPlanks),
+		piece(m, base, Vector3.new(3.1, 0.7, 2.1), Vector3.new(0, 1.85, 0), Color3.fromRGB(176, 100, 52), Enum.Material.WoodPlanks),
+		piece(m, base, Vector3.new(0.35, 2.3, 2.2), Vector3.new(-1.1, 1.15, 0), GOLD, Enum.Material.Foil),
+		piece(m, base, Vector3.new(0.35, 2.3, 2.2), Vector3.new(1.1, 1.15, 0), GOLD, Enum.Material.Foil),
+		piece(m, base, Vector3.new(0.6, 0.7, 2.3), Vector3.new(0, 1.4, 0), GOLD, Enum.Material.Foil),
+	}
+	for i, p in ipairs(parts) do
+		p.Name = "cofre"
+		if i > 1 then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = parts[1]
+			w.Part1 = p
+			w.Parent = p
+		end
+	end
+	m.PrimaryPart = parts[1]
+	-- El contorno se ve a través de las paredes
+	local glow = Instance.new("Highlight")
+	glow.FillColor = GOLD
+	glow.FillTransparency = 0.6
+	glow.OutlineColor = Color3.fromRGB(255, 240, 160)
+	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	glow.Parent = m
+	local light = Instance.new("PointLight")
+	light.Color = GOLD
+	light.Range = 12
+	light.Brightness = 2
+	light.Parent = parts[1]
+	local sign = Instance.new("BillboardGui")
+	sign.Size = UDim2.fromOffset(120, 34)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+	sign.AlwaysOnTop = true
+	sign.MaxDistance = 90
+	sign.Parent = parts[1]
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.LuckiestGuy
+	text.TextScaled = true
+	text.TextColor3 = GOLD
+	text.TextStrokeTransparency = 0
+	text.Text = "🎁 COFRE"
+	text.Parent = sign
+	m.Parent = parent
+	return m, parts
+end
+
 local builders = {}
 
 builders.Mesa = function(m, b)

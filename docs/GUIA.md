@@ -136,6 +136,8 @@ archivo y vuelve a pulsar Play en Studio. Ejemplos:
 - `Config.Workers` → precio, daño y velocidad de cada obrero.
 - `Config.GoldenHour` → cada cuánto llega la hora dorada y cuánto multiplica.
 - `Config.Achievements` → los logros y sus premios.
+- `Config.Chest` → cada cuánto sale un cofre y qué premio da.
+- `Config.RebirthThemes` → los estilos de edificio de cada rebirth.
 
 ⚠️ Haz los cambios de código en los archivos, **no** dentro de Studio:
 Rojo copia de los archivos a Studio, y lo que edites en Studio se perderá.

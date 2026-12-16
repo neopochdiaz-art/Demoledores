@@ -33,6 +33,10 @@ más fuertes.
 - **Hora dorada**: cada 15 minutos, 2 minutos de dinero x2 en todos los servidores.
 - **Obreros**: se contratan con Rosa en la tienda (5 niveles, hasta 3 a la vez),
   te siguen y pican tu obra solos. No se pierden con el rebirth.
+- **Estilos de rebirth**: con 1 rebirth los edificios son de neón, con 2 de hielo,
+  con 3 de lava y con 4 de oro (luego se repite), con estrellas en el cartel.
+- **Cofre de obra**: en 1 de cada 4 edificios hay un cofre brillante en la planta
+  baja. Se abre con 3 golpes o una explosión y da dinero o explosivos.
 - **Números de daño** al golpear, música suave y ajustes de volumen y modo ligero.
 - **Guía para nuevos**: una flecha de luz te lleva a tu obra y a la tienda.
 - **Dinamita** y **bola de demolición** por unidades.

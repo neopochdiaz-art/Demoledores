@@ -396,6 +396,34 @@ function Config.MoneyMultiplier(rebirths: number): number
 	return 1 + rebirths * Config.Rebirth.MoneyBonus
 end
 
+-- Cada rebirth cambia el estilo de los edificios. Al acabar la lista, vuelve al principio.
+-- Los materiales de cada estilo están en BuildingService (THEMES, con el mismo id).
+Config.RebirthThemes = {
+	{ id = "neon", name = "NEÓN", color = Color3.fromRGB(110, 235, 255) },
+	{ id = "hielo", name = "HIELO", color = Color3.fromRGB(190, 230, 255) },
+	{ id = "lava", name = "LAVA", color = Color3.fromRGB(255, 140, 60) },
+	{ id = "oro", name = "ORO", color = Color3.fromRGB(255, 215, 80) },
+}
+
+-- Estilo de los edificios con esos rebirths (nil = el normal, sin rebirths)
+function Config.RebirthTheme(rebirths: number)
+	return rebirths > 0 and Config.RebirthThemes[(rebirths - 1) % #Config.RebirthThemes + 1] or nil
+end
+
+-- Estrellas de rebirth: "⭐⭐", y a partir de 4, "⭐x4"
+function Config.RebirthStars(rebirths: number): string
+	return rebirths > 3 and "⭐x" .. rebirths or string.rep("⭐", rebirths)
+end
+
+-- Cofre de obra: a veces hay uno dentro del edificio. Se ve brillar a través de las paredes.
+Config.Chest = {
+	Chance = 0.25, -- probabilidad en cada edificio
+	Hits = 3, -- golpes de mazo para abrirlo (una explosión lo abre de una vez)
+	MoneyShare = 0.5, -- premio en dinero = esta parte de la recompensa del contrato
+	MinMoney = 50,
+	ItemChance = 0.35, -- probabilidad de que dé explosivos en vez de dinero
+}
+
 -- Regalo diario: entra cada día para ganar más. Si fallas un día, vuelves al día 1.
 -- money = dinero de cada día (se multiplica por tu nivel y tus rebirths)
 Config.Daily = {
