@@ -2,6 +2,7 @@
 	Guide (cliente): ayuda a los jugadores nuevos con una flecha de luz en el suelo.
 	1. Si aún no has ganado nada: te lleva a tu obra.
 	2. Si ya te llega para el siguiente mazo: te lleva a la tienda.
+	3. Si estás lejos de tu obra: te lleva de vuelta.
 	Solo en los primeros niveles; luego desaparece para no molestar.
 ]]
 
@@ -43,7 +44,7 @@ text.Parent = sign
 local beam = Instance.new("Beam")
 beam.Color = ColorSequence.new(COLOR)
 beam.LightEmission = 1
-beam.Width0 = 1.2
+beam.Width0 = 0.3 -- fina junto al jugador, para no tapar la vista
 beam.Width1 = 1.2
 beam.FaceCamera = true
 beam.Segments = 20
@@ -51,7 +52,7 @@ beam.CurveSize0 = 0
 beam.CurveSize1 = 0
 beam.Transparency = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.1, 0.35),
+	NumberSequenceKeypoint.new(0.2, 0.45),
 	NumberSequenceKeypoint.new(0.9, 0.35),
 	NumberSequenceKeypoint.new(1, 1),
 })
@@ -67,20 +68,6 @@ local function ownsBetterThanWood(): boolean
 	return false
 end
 
--- Siguiente mazo normal que aún no tiene
-local function nextHammer()
-	local owned = {}
-	for id in string.gmatch(player:GetAttribute("OwnedTools") or "", "[^,]+") do
-		owned[id] = true
-	end
-	for _, hammer in ipairs(Config.HammersByPower) do
-		if hammer.rebirths == 0 and not owned[hammer.id] then
-			return hammer
-		end
-	end
-	return nil
-end
-
 -- Devuelve el destino y el texto, o nada si no hace falta guiar
 local function goal(): (Vector3?, string?)
 	if (player:GetAttribute("Rebirths") or 0) > 0 or (player:GetAttribute("Level") or 1) > 3 then
@@ -90,9 +77,15 @@ local function goal(): (Vector3?, string?)
 	if (player:GetAttribute("Earned") or 0) == 0 and typeof(center) == "Vector3" then
 		return center, "¡GOLPEA TU OBRA!"
 	end
-	local hammer = nextHammer()
+	local hammer = Config.NextHammer(player:GetAttribute("OwnedTools"))
 	if hammer and not ownsBetterThanWood() and (player:GetAttribute("Money") or 0) >= hammer.price then
 		return Config.Shop.Position, "¡COMPRA UN MAZO MEJOR!"
+	end
+	-- Después de comprar (o si se pierde), de vuelta a su obra
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and typeof(center) == "Vector3" and (root.Position - center).Magnitude > 55 then
+		return center, "¡VUELVE A TU OBRA!"
 	end
 	return nil, nil
 end

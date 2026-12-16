@@ -27,7 +27,7 @@ local function give(player: Player, prize, moneyScale: number): string
 	local parts = {}
 	if prize.money then
 		local added = DataService.AddMoney(player, math.floor(prize.money * moneyScale))
-		table.insert(parts, "+" .. added .. " $")
+		table.insert(parts, "+" .. Config.FormatMoney(added) .. " $")
 	end
 	if prize.items then
 		for id, count in pairs(prize.items) do

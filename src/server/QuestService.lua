@@ -10,6 +10,7 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local DataService = require(script.Parent.DataService)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -182,7 +183,7 @@ local function onEvent(player: Player, kind: string, amount: number)
 				q.done = true
 				-- Premio: dinero (con el multiplicador de rebirths) y explosivos
 				local paid = DataService.AddMoney(player, q.reward)
-				local text = "📜 ¡Misión cumplida! +" .. paid .. " $"
+				local text = "📜 ¡Misión cumplida! +" .. Config.FormatMoney(paid) .. " $"
 				if quest.items then
 					for id, count in pairs(quest.items) do
 						DataService.AddItems(player, id, count)

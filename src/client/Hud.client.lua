@@ -190,7 +190,10 @@ local function refreshLevel()
 		Size = UDim2.fromScale(math.clamp((level - 1) / (maxLevel - 1), 0.03, 1), 1),
 	}):Play()
 	local contract = Config.Contracts[level]
-	if contract then
+	local hammer = Config.NextHammer(player:GetAttribute("OwnedTools"))
+	if hammer and (player:GetAttribute("Money") or 0) >= hammer.price then
+		goalLabel.Text = "¡Ya puedes comprar el " .. hammer.name .. "! Ve a la TIENDA"
+	elseif contract then
 		goalLabel.Text = "Demuele: " .. contract.name .. " → serás " .. Config.GetRank(level + 1)
 	else
 		local missing = (player:GetAttribute("RebirthCost") or 0) - (player:GetAttribute("Money") or 0)
@@ -199,11 +202,8 @@ local function refreshLevel()
 end
 player:GetAttributeChangedSignal("Level"):Connect(refreshLevel)
 player:GetAttributeChangedSignal("Rank"):Connect(refreshLevel)
-player:GetAttributeChangedSignal("Money"):Connect(function()
-	if (player:GetAttribute("Level") or 1) > #Config.Contracts then
-		refreshLevel()
-	end
-end)
+player:GetAttributeChangedSignal("Money"):Connect(refreshLevel)
+player:GetAttributeChangedSignal("OwnedTools"):Connect(refreshLevel)
 refreshLevel()
 
 ------------------------------------------------------------------

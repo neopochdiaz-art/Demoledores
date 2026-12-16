@@ -638,7 +638,7 @@ function ToolService.Buy(player: Player, toolId, count)
 			return false, "🔒 Necesitas " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 		end
 		if not DataService.SpendMoney(player, cfg.price) then
-			return false, "Te faltan " .. (cfg.price - profile.money) .. " $ para el " .. cfg.name
+			return false, "Te faltan " .. Config.FormatMoney(cfg.price - profile.money) .. " $ para el " .. cfg.name
 		end
 		DataService.GiveTool(player, cfg.id)
 		ToolService.RefreshTools(player)
@@ -652,7 +652,7 @@ function ToolService.Buy(player: Player, toolId, count)
 	end
 	local total = cfg.price * count
 	if not DataService.SpendMoney(player, total) then
-		return false, "Te faltan " .. (total - profile.money) .. " $"
+		return false, "Te faltan " .. Config.FormatMoney(total - profile.money) .. " $"
 	end
 	DataService.AddItems(player, cfg.id, count)
 	ToolService.RefreshTools(player)

@@ -1440,7 +1440,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 		end
 	end
 	if touchedOwn and not tool.explosive then
-		Remotes.Effects:FireAllClients("hit", position, broken, glass)
+		Remotes.Effects:FireAllClients("hit", position, broken, glass, player.UserId, tool.damage)
 	end
 	return broken, gold
 end

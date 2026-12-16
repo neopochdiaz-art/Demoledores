@@ -409,6 +409,23 @@ Config.Codes = {
 	PALACIODORADO = { money = 2500 },
 }
 
+-- Siguiente mazo normal más potente que los que ya tiene (owned = "MazoMadera,MazoPiedra…")
+function Config.NextHammer(owned: string?)
+	local has = {}
+	for id in string.gmatch(owned or "", "[^,]+") do
+		has[id] = true
+	end
+	local candidate = nil
+	for _, hammer in ipairs(Config.HammersByPower) do -- de menos a más potente
+		if has[hammer.id] then
+			candidate = nil
+		elseif hammer.rebirths == 0 and not candidate then
+			candidate = hammer
+		end
+	end
+	return candidate
+end
+
 -- 1234567 → "1.23M", 45678 → "45.678": que se lea bien aunque sea mucho dinero
 function Config.FormatMoney(value: number): string
 	value = math.floor(value)

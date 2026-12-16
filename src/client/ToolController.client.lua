@@ -48,6 +48,11 @@ local function playSwing(tool: Tool, lift: boolean?)
 		swing.Volume = 0.35 * Config.SoundVolume * (player:GetAttribute("Volumen") or 1)
 		swing.PlaybackSpeed = 0.9 + math.random() * 0.25
 		swing:Play()
+		-- El brazo acompaña al mazo: esta etiqueta la lee el script Animate de Roblox
+		local slash = Instance.new("StringValue")
+		slash.Name = "toolanim"
+		slash.Value = "Slash"
+		slash.Parent = tool
 	end
 	local base = tool.Grip
 	-- El mazo baja de golpe; la pesa sube hasta el hombro

@@ -427,13 +427,45 @@ local function newContractCinematic(center: Vector3, name: string, reward: numbe
 	end, "NUEVO CONTRATO: " .. string.upper(name), "Recompensa: " .. Config.FormatMoney(reward) .. " $")
 end
 
+-- Número de daño que salta del punto del golpe (solo los tuyos)
+local function damageNumber(position: Vector3, damage: number, broke: boolean)
+	local point, visible = workspace.CurrentCamera:WorldToScreenPoint(position)
+	if not visible then
+		return
+	end
+	local start = UDim2.fromOffset(point.X + math.random(-40, 40), point.Y - 20)
+	local l = makeLabel({
+		Size = broke and UDim2.fromOffset(120, 54) or UDim2.fromOffset(90, 38),
+		Position = start,
+		Rotation = math.random(-10, 10),
+		TextColor3 = broke and Color3.fromRGB(255, 120, 50) or Color3.new(1, 1, 1),
+		-- 12 → "12", 1.04 → "1", 2.5 → "2.5"
+		Text = (string.format(damage < 10 and "%.1f" or "%.0f", damage):gsub("%.0$", "")) .. (broke and "!" or ""),
+	})
+	local scale = Instance.new("UIScale")
+	scale.Scale = 1.6
+	scale.Parent = l
+	TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(l, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = start - UDim2.fromOffset(0, 70),
+	}):Play()
+	TweenService:Create(l, TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.45), {
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	}):Play()
+	Debris:AddItem(l, 0.9)
+end
+
 ------------------------------------------------------------------
 -- Eventos del servidor
 ------------------------------------------------------------------
 
 Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	if kind == "hit" then
-		local position: Vector3, broken: number, glass: boolean = ...
+		local position: Vector3, broken: number, glass: boolean, hitter: number?, damage: number? = ...
+		if hitter == player.UserId and damage then
+			damageNumber(position, damage, broken > 0)
+		end
 		local p, attachment = anchorAt(position, 3)
 		dust(attachment, 0.8, 6 + broken * 4)
 		chunks(attachment, glass and Color3.fromRGB(180, 220, 240) or Color3.fromRGB(150, 110, 90), 6 + broken * 3)

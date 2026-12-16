@@ -325,7 +325,7 @@ function DataService.CanRebirth(player: Player): (boolean, string?)
 	end
 	local cost = Config.RebirthCost(profile.rebirths)
 	if profile.money < cost then
-		return false, "Te faltan " .. (cost - profile.money) .. " $ para el rebirth"
+		return false, "Te faltan " .. Config.FormatMoney(cost - profile.money) .. " $ para el rebirth"
 	end
 	return true, nil
 end
