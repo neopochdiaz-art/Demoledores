@@ -13,6 +13,7 @@ local BuildingService = require(script.Parent.BuildingService)
 local ToolService = require(script.Parent.ToolService)
 local ShopService = require(script.Parent.ShopService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
+local WorldService = require(script.Parent.WorldService)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
 local function setupWorld()
@@ -135,6 +136,7 @@ end
 
 setupWorld()
 setupLighting()
+WorldService.Start()
 DataService.Start()
 DataService.OnChanged(syncPlayer)
 -- Cada parcela construye el siguiente contrato de su dueño

@@ -1,6 +1,6 @@
 # Demoledores
 
-Juego de Roblox: de 1 a 4 amigos aceptan contratos de demolición, rompen
+Juego de Roblox: hasta 8 amigos aceptan contratos de demolición, rompen
 edificios pieza a pieza con física real, ganan dinero y compran herramientas
 más fuertes.
 
@@ -24,6 +24,8 @@ más fuertes.
 - **Física**: bloques que se parten, cristales que estallan, derrumbes en cascada.
 - **Interiores** con escaleras, habitaciones y muebles.
 - **Cinemáticas**: presentación de cada contrato nuevo y cámara alrededor del derrumbe.
+- **Ciudad viva**: carretera con coches y autobuses, peatones, obreros que hablan,
+  playa con muelle y faro, barcos, globos, pájaros, dirigible y una grúa que se mueve.
 - Efectos, sonidos, temblor de cámara y ambiente de atardecer.
 - Se guarda todo con DataStore (dinero, mazos, explosivos, nivel, récords).
 
@@ -42,11 +44,28 @@ src/
     ToolService.lua      Mazos, explosivos, golpes y compras
     ShopService.lua      La tienda física
     LeaderboardService.lua  Panel de clasificación global
+    WorldService.lua     El paisaje fijo: suelo, playa, carretera, ciudad, plaza, grúa
   client/              Scripts del jugador (StarterPlayerScripts)
     ToolController.client.lua  Golpear al hacer clic o tocar
     Hud.client.lua             Dinero, barra de progreso, avisos y tienda
     Effects.client.lua         Partículas, sonidos, temblor, combos y celebración
+    World.client.lua           Lo que se mueve en el paisaje (coches, gente, barcos...)
 ```
 
 ¿Quieres cambiar algo del juego, como el precio de un mazo o la recompensa de un
 edificio? Empieza por `src/shared/Config.lua`.
+
+## Cosas que están solo en el sitio (no en el código)
+
+Algunas cosas no se pueden crear con código y están guardadas en el archivo del
+juego en Roblox Studio. Si empiezas un sitio nuevo, hay que volver a ponerlas:
+
+- **`ReplicatedStorage.Modelos`**: carpeta con 17 modelos 3D (MeshPart). Sin ella el
+  servidor se queda esperando y el juego no arranca. Son: Palmera, Edificio1,
+  Edificio2, Edificio3, Rascacielos, Coche, Taxi, Autobus, Camion, Policia,
+  Furgoneta, Arbol1, Arbol2, Fuente, Excavadora, Arbusto y Banco. Están subidos a
+  tu cuenta de Roblox: no los borres. Todos miran hacia -Z.
+- **Lighting**: LightingStyle = Realistic y PrioritizeLightingQuality activado.
+- **Terrain**: GrassLength = 0.2 y Decoration activado.
+- **Jugadores por servidor**: al publicar, pon Max Players = 8 en la
+  configuración del juego (una parcela por jugador).
