@@ -25,6 +25,14 @@ local profiles = {}
 local loadFailed = {}
 
 local changedCallbacks = {}
+local eventCallbacks = {}
+
+-- Avisa de cosas que hace el jugador (para las misiones): kind, cantidad
+local function emit(player: Player, kind: string, amount: number)
+	for _, callback in ipairs(eventCallbacks) do
+		task.spawn(callback, player, kind, amount)
+	end
+end
 
 local store = nil
 local ranking = nil -- clasificación global (OrderedDataStore)
@@ -83,6 +91,7 @@ local function defaultProfile()
 		dailyDay = 0, -- último día (desde 1970) en que recogió el regalo diario
 		dailyStreak = 0, -- días seguidos recogiéndolo
 		codes = {}, -- [CÓDIGO] = true si ya lo ha canjeado
+		quests = nil, -- misiones del día (las gestiona QuestService)
 	}
 end
 
@@ -124,6 +133,9 @@ local function fromSaved(saved)
 				profile.items[id] = math.max(0, math.floor(count))
 			end
 		end
+	end
+	if type(saved.quests) == "table" then
+		profile.quests = saved.quests -- QuestService lo comprueba al usarlo
 	end
 	if type(saved.codes) == "table" then
 		for _, code in ipairs(saved.codes) do
@@ -177,6 +189,7 @@ local function toSaved(profile)
 		dailyDay = profile.dailyDay,
 		dailyStreak = profile.dailyStreak,
 		codes = codeList,
+		quests = profile.quests,
 	}
 end
 
@@ -260,6 +273,7 @@ function DataService.AddMoney(player: Player, amount: number): number
 	if amount > 0 then
 		amount = math.floor(amount * Config.MoneyMultiplier(profile.rebirths) + 0.5)
 		profile.earned += amount
+		emit(player, "money", amount)
 	end
 	profile.money = math.max(0, profile.money + amount)
 	notifyChanged(player)
@@ -280,6 +294,7 @@ function DataService.AddXp(player: Player, statName: string, amount: number): nu
 		return nil
 	end
 	stat.xp += amount * (1 + profile.rebirths * Config.Rebirth.XpBonus)
+	emit(player, "xp_" .. statName, amount)
 	local leveled = false
 	while stat.level < Config.Stats.MaxLevel and stat.xp >= Config.XpToNext(stat.level) do
 		stat.xp -= Config.XpToNext(stat.level)
@@ -363,6 +378,7 @@ function DataService.CompleteContract(player: Player, contractIndex: number): bo
 		return false
 	end
 	profile.contracts += 1
+	emit(player, "contract", 1)
 	local unlocked = false
 	-- Solo sube de nivel con SU siguiente contrato (ayudar a un amigo no salta niveles)
 	if contractIndex == profile.level then
@@ -377,6 +393,7 @@ function DataService.AddBlocks(player: Player, count: number)
 	local profile = profiles[player]
 	if profile then
 		profile.blocks += count
+		emit(player, "blocks", count)
 	end
 end
 
@@ -396,6 +413,7 @@ function DataService.UseItem(player: Player, id: string): boolean
 		return false
 	end
 	profile.items[id] -= 1
+	emit(player, "item", 1)
 	notifyChanged(player)
 	return true
 end
@@ -416,6 +434,12 @@ function DataService.MarkChanged(player: Player)
 	if profiles[player] then
 		notifyChanged(player)
 	end
+end
+
+-- Llama a callback(player, kind, amount) cuando el jugador hace algo:
+-- "money", "blocks", "item", "contract", "xp_Fuerza", "xp_Resistencia"...
+function DataService.OnEvent(callback)
+	table.insert(eventCallbacks, callback)
 end
 
 -- Llama a callback(player, profile) cada vez que cambian los datos de un jugador
