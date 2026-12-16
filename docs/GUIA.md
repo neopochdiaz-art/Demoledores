@@ -86,24 +86,34 @@ Las instrucciones son para **Windows**. Si usas Mac, mira las notas 🍎.
 
 ## 6. ¡Juega!
 
-1. Pulsa **Play** (o F5).
-2. Delante de ti hay un edificio. Arriba verás la barra de demolición.
-3. Pulsa **1** para coger el **Mazo** y haz clic en el edificio (en móvil, toca).
-4. Cuando la barra llegue al 100%, cobras el contrato y aparece otro edificio.
-5. Con 300 $ abre la **🛒 Tienda** (botón a la derecha) y compra el
-   **Mazo de acero**. Pulsa **2** para usarlo.
+⚠️ Usa **tu sitio de Demoledores** (el archivo `Demoledores.rbxl`), no uno nuevo:
+los modelos 3D de la ciudad y las personas (`ReplicatedStorage → Modelos` y
+`Personas`) solo están guardados ahí. En un sitio vacío el juego no arranca.
+
+1. Pulsa **Play** (o F5). Apareces en la plaza.
+2. Pulsa el botón **🏗️ MI OBRA** (derecha) para ir a tu parcela y golpea el
+   edificio con el mazo (clic, o toca en el móvil). Arriba ves la barra.
+3. Al llegar al 100 % cobras el contrato y sale un edificio más difícil.
+4. Con dinero, ve a la **🛒 TIENDA**: en el mostrador de Paco se abre el
+   catálogo con los 40 mazos. Los explosivos se compran en sus pedestales.
+5. Corre con **Shift**, entrena la fuerza con la **pesa** y mira tus
+   estadísticas en **📊 STATS**. Tras el Palacio dorado, haz **🔁 REBIRTH**.
+6. A la izquierda tienes el **🎁 regalo diario**, los **🎟️ códigos**, las
+   **📜 misiones** y los **⚙️ ajustes**.
 
 Para probar con varios jugadores: pestaña **Test → Clients and Servers**,
-elige 2 jugadores y pulsa **Start**.
+elige 2 jugadores y pulsa **Start** (gasta mucha memoria: no pongas más de 2).
 
-## 7. Activa el guardado del dinero (opcional para probar)
+## 7. Publicar el juego (y que se guarde el progreso)
 
-El dinero solo se guarda si el juego está publicado y tiene permiso:
+El progreso solo se guarda si el juego está publicado y tiene permiso:
 
 1. **File → Publish to Roblox** y dale un nombre (por ejemplo "Demoledores").
 2. **Home → Game Settings → Security** y activa
    **Enable Studio Access to API Services**. Pulsa **Save**.
-3. Juega, gana dinero, para el juego y vuelve a pulsar Play: el dinero sigue ahí.
+3. **Game Settings → Places → (tu sitio) → Max Players = 8**: hay 8 parcelas,
+   una por jugador.
+4. Juega, gana dinero, para el juego y vuelve a pulsar Play: el dinero sigue ahí.
 
 Si no haces esto, el juego funciona igual, pero en la ventana **Output**
 verás un aviso de que no se guarda. Es normal.
@@ -114,8 +124,10 @@ Con `rojo serve` funcionando, abre `src/shared/Config.lua` con cualquier
 editor (te recomendamos **Visual Studio Code**), cambia un número, guarda el
 archivo y vuelve a pulsar Play en Studio. Ejemplos:
 
-- `reward = 60` → cuánto paga un edificio.
-- `price = 300` → precio del Mazo de acero.
+- `reward = 150` en `Config.Contracts` → cuánto paga un edificio.
+- `HAMMER_CURVE` → precios y daño de todos los mazos a la vez.
+- `Config.Codes` → añade códigos nuevos (copia una línea y cambia el texto).
+- `Config.Rebirth` → cuánto cuesta y cuánto da cada rebirth.
 - `CompletePercent = 0.8` → qué parte hay que destruir para cobrar.
 
 ⚠️ Haz los cambios de código en los archivos, **no** dentro de Studio:
@@ -131,4 +143,5 @@ Rojo copia de los archivos a Studio, y lo que edites en Studio se perderá.
 | El botón Rojo no sale en Studio | Cierra Studio, ejecuta `rojo plugin install` otra vez y vuelve a abrirlo. |
 | El plugin no conecta | Comprueba que `rojo serve` sigue abierto en la terminal y que estás en la carpeta del proyecto. |
 | No veo el edificio | Mira la ventana **View → Output** por si hay errores en rojo y mándamelos. |
-| Va lento | Baja `MaxParts` o `DebrisLifetime` en `Config.lua`. |
+| Va lento | Activa **⚙️ AJUSTES → Modo ligero**, o baja `MaxParts` o `DebrisLifetime` en `Config.lua`. |
+| El juego no arranca y no sale nada | Falta la carpeta `ReplicatedStorage → Modelos`: abre tu archivo `Demoledores.rbxl`. |
