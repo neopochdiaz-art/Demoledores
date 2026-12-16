@@ -15,7 +15,9 @@
         "Effects": { "$className": "RemoteEvent" },
         "Teleport": { "$className": "RemoteEvent" },
         "Sprint": { "$className": "RemoteEvent" },
-        "Rebirth": { "$className": "RemoteFunction" }
+        "Rebirth": { "$className": "RemoteFunction" },
+        "ClaimDaily": { "$className": "RemoteFunction" },
+        "RedeemCode": { "$className": "RemoteFunction" }
       }
     },
     "ServerScriptService": {

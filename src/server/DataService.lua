@@ -80,6 +80,9 @@ local function defaultProfile()
 		blocks = 0,
 		rebirths = 0,
 		stats = defaultStats(),
+		dailyDay = 0, -- último día (desde 1970) en que recogió el regalo diario
+		dailyStreak = 0, -- días seguidos recogiéndolo
+		codes = {}, -- [CÓDIGO] = true si ya lo ha canjeado
 	}
 end
 
@@ -109,7 +112,7 @@ local function fromSaved(saved)
 	if type(saved.contracts) == "number" then
 		profile.contracts = saved.contracts
 	end
-	for _, field in ipairs({ "bestCombo", "earned", "level", "blocks", "rebirths" }) do
+	for _, field in ipairs({ "bestCombo", "earned", "level", "blocks", "rebirths", "dailyDay", "dailyStreak" }) do
 		if type(saved[field]) == "number" then
 			profile[field] = saved[field]
 		end
@@ -119,6 +122,13 @@ local function fromSaved(saved)
 			local cfg = Config.GetTool(id)
 			if cfg and cfg.kind == "consumable" and type(count) == "number" then
 				profile.items[id] = math.max(0, math.floor(count))
+			end
+		end
+	end
+	if type(saved.codes) == "table" then
+		for _, code in ipairs(saved.codes) do
+			if type(code) == "string" then
+				profile.codes[code] = true
 			end
 		end
 	end
@@ -149,6 +159,10 @@ local function toSaved(profile)
 	for id in pairs(profile.tools) do
 		table.insert(toolList, id)
 	end
+	local codeList = {}
+	for code in pairs(profile.codes) do
+		table.insert(codeList, code)
+	end
 	return {
 		money = profile.money,
 		earned = profile.earned,
@@ -160,6 +174,9 @@ local function toSaved(profile)
 		blocks = profile.blocks,
 		rebirths = profile.rebirths,
 		stats = profile.stats,
+		dailyDay = profile.dailyDay,
+		dailyStreak = profile.dailyStreak,
+		codes = codeList,
 	}
 end
 
@@ -392,6 +409,13 @@ function DataService.SetBestCombo(player: Player, count: number): boolean
 	profile.bestCombo = count
 	notifyChanged(player)
 	return true
+end
+
+-- Avisa de que algo del perfil ha cambiado (para servicios que lo tocan directamente)
+function DataService.MarkChanged(player: Player)
+	if profiles[player] then
+		notifyChanged(player)
+	end
 end
 
 -- Llama a callback(player, profile) cada vez que cambian los datos de un jugador

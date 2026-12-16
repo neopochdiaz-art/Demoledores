@@ -4,6 +4,7 @@
 	- Correr: mantén Shift (o pulsa el botón 🏃 en el móvil).
 	- Botón STATS: tus estadísticas y cómo entrenarlas.
 	- Botón REBIRTH: qué ganas y qué necesitas para hacerlo.
+	- Botones 🎁 REGALO (regalo diario) y 🎟️ CÓDIGOS, debajo del objetivo.
 	El servidor decide todo (src/server/StatService.lua); aquí solo se enseña.
 ]]
 
@@ -20,6 +21,7 @@ local player = Players.LocalPlayer
 
 local ORANGE = Color3.fromRGB(255, 130, 30)
 local CYAN = Color3.fromRGB(90, 210, 255)
+local YELLOW_GLOW = Color3.fromRGB(255, 220, 80)
 local DARK = Color3.fromRGB(24, 24, 32)
 local TITLE_FONT = Enum.Font.LuckiestGuy
 local BODY_FONT = Enum.Font.GothamBold
@@ -438,4 +440,93 @@ task.spawn(function()
 		glow.Thickness = ready and (4 + math.sin(os.clock() * 6) * 2) or 3
 		task.wait(ready and 0.05 or 1)
 	end
+end)
+
+------------------------------------------------------------------
+-- Regalo diario y códigos (a la izquierda, debajo del objetivo)
+------------------------------------------------------------------
+
+local function smallButton(text: string, x: number, color: Color3)
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromOffset(121, 44)
+	button.Position = UDim2.new(0, 12 + x, 0.5, 100)
+	button.BackgroundColor3 = Color3.new(1, 1, 1)
+	button.Text = ""
+	button.AutoButtonColor = true
+	gradient(button, color, color:Lerp(Color3.new(0, 0, 0), 0.3))
+	decorate(button, 10)
+	button.Parent = gui
+	local caption = label(button, text, { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Font = TITLE_FONT })
+	return button, caption
+end
+
+local giftButton, giftText = smallButton("🎁 REGALO", 0, Color3.fromRGB(220, 60, 120))
+local giftStroke = giftButton:FindFirstChildOfClass("UIStroke") :: UIStroke
+giftButton.Activated:Connect(function()
+	if player:GetAttribute("DailyReady") then
+		pcall(function()
+			Remotes.ClaimDaily:InvokeServer()
+		end)
+	end
+end)
+task.spawn(function()
+	while true do
+		local ready = player:GetAttribute("DailyReady")
+		if ready then
+			giftText.Text = "🎁 ¡REGALO!"
+			giftStroke.Color = YELLOW_GLOW
+			giftStroke.Thickness = 4 + math.sin(os.clock() * 6) * 2
+			task.wait(0.05)
+		else
+			local left = math.max(0, (player:GetAttribute("DailyNext") or 0) - os.time())
+			giftText.Text = string.format("🎁 %02d:%02d", math.floor(left / 3600), math.floor(left / 60) % 60)
+			giftStroke.Color = Color3.fromRGB(10, 10, 14)
+			giftStroke.Thickness = 3
+			task.wait(1)
+		end
+	end
+end)
+
+-- Ventana de códigos
+local codesFrame, codesScale = window("🎟️ CÓDIGOS", Color3.fromRGB(180, 140, 255), 220)
+table.insert(windows, codesFrame)
+local box = Instance.new("TextBox")
+box.Size = UDim2.new(1, -40, 0, 50)
+box.Position = UDim2.fromOffset(20, 64)
+box.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
+box.PlaceholderText = "Escribe un código..."
+box.Text = ""
+box.ClearTextOnFocus = false
+box.Font = BODY_FONT
+box.TextScaled = true
+box.TextColor3 = Color3.fromRGB(30, 30, 40)
+decorate(box, 10)
+box.Parent = codesFrame
+local codeButton = Instance.new("TextButton")
+codeButton.Size = UDim2.new(1, -40, 0, 54)
+codeButton.Position = UDim2.new(0, 20, 1, -74)
+codeButton.BackgroundColor3 = Color3.new(1, 1, 1)
+codeButton.Text = ""
+gradient(codeButton, Color3.fromRGB(150, 110, 240), Color3.fromRGB(95, 65, 170))
+decorate(codeButton, 12)
+codeButton.Parent = codesFrame
+label(codeButton, "CANJEAR", { Size = UDim2.new(1, -16, 1, -14), Position = UDim2.fromOffset(8, 7), Font = TITLE_FONT })
+local redeeming = false
+codeButton.Activated:Connect(function()
+	if redeeming or box.Text == "" then
+		return
+	end
+	redeeming = true
+	local ok, success = pcall(function()
+		return Remotes.RedeemCode:InvokeServer(box.Text)
+	end)
+	redeeming = false
+	if ok and success then
+		box.Text = ""
+		codesFrame.Visible = false
+	end
+end)
+local codesButton = smallButton("🎟️ CÓDIGOS", 129, Color3.fromRGB(130, 90, 220))
+codesButton.Activated:Connect(function()
+	toggle(codesFrame, codesScale, function() end)
 end)

@@ -137,12 +137,31 @@ local rankLabel = label(card, "Aprendiz", {
 })
 local _, levelFill = bar(card, { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.fromOffset(12, 78) }, ORANGE)
 
+-- 1234567 → "1.23M", 45678 → "45.678": que se lea bien aunque sea mucho dinero
+local function formatMoney(value: number): string
+	value = math.floor(value)
+	if value >= 1e9 then
+		return string.format("%.2fB", value / 1e9)
+	elseif value >= 1e6 then
+		return string.format("%.2fM", value / 1e6)
+	end
+	local text = tostring(value)
+	while true do
+		local replaced, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1.%2")
+		text = replaced
+		if count == 0 then
+			break
+		end
+	end
+	return text
+end
+
 local shownMoney = 0
 local moneyTween = nil
 local counter = Instance.new("NumberValue")
 counter.Changed:Connect(function(v)
 	shownMoney = v
-	moneyLabel.Text = "💰 " .. math.floor(v) .. " $"
+	moneyLabel.Text = "💰 " .. formatMoney(v) .. " $"
 end)
 local function refreshMoney()
 	local target = player:GetAttribute("Money") or 0

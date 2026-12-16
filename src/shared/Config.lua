@@ -388,6 +388,27 @@ function Config.MoneyMultiplier(rebirths: number): number
 	return 1 + rebirths * Config.Rebirth.MoneyBonus
 end
 
+-- Regalo diario: entra cada día para ganar más. Si fallas un día, vuelves al día 1.
+-- money = dinero de cada día (se multiplica por tu nivel y tus rebirths)
+Config.Daily = {
+	{ money = 100 },
+	{ money = 150 },
+	{ money = 200, items = { Dinamita = 2 } },
+	{ money = 300 },
+	{ money = 400, items = { Bola = 1 } },
+	{ money = 500 },
+	{ money = 1000, items = { Dinamita = 5, Bola = 3 } }, -- día 7 y siguientes
+}
+
+-- Códigos: se escriben en el botón 🎟️ CÓDIGOS. Cada uno se canjea una vez.
+-- Para añadir uno nuevo, copia una línea y cambia el texto (en MAYÚSCULAS).
+Config.Codes = {
+	DEMOLEDORES = { money = 500 },
+	MAZAZO = { items = { Dinamita = 3 } },
+	BOLAGIGANTE = { items = { Bola = 2 } },
+	PALACIODORADO = { money = 2500 },
+}
+
 -- Volumen general de los efectos (1 = normal, 0.5 = la mitad)
 Config.SoundVolume = 0.35
 

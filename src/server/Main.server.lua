@@ -15,6 +15,7 @@ local ShopService = require(script.Parent.ShopService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local WorldService = require(script.Parent.WorldService)
 local StatService = require(script.Parent.StatService)
+local RewardService = require(script.Parent.RewardService)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
 local function setupWorld()
@@ -146,6 +147,7 @@ local function onPlayerAdded(player: Player)
 	BuildingService.SendProgressTo(player)
 
 	ToolService.RefreshTools(player)
+	RewardService.Sync(player)
 end
 
 setupWorld()
@@ -191,6 +193,7 @@ ToolService.Start()
 ShopService.Start()
 LeaderboardService.Start()
 StatService.Start()
+RewardService.Start(ToolService.RefreshTools)
 -- Tras un rebirth: obra nueva desde el primer contrato y mochila nueva
 StatService.OnRebirth(function(player: Player)
 	BuildingService.ReleasePlot(player)
