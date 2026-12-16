@@ -75,7 +75,7 @@ local POOL = {
 	{
 		id = "fuerza",
 		event = "xp_Fuerza",
-		text = "Gana %d XP de Fuerza (pesa o rompiendo)",
+		text = "Entrena la Fuerza: %d XP",
 		goal = function(level)
 			return 60 + level * 10
 		end,
@@ -86,7 +86,7 @@ local POOL = {
 	{
 		id = "correr",
 		event = "xp_Resistencia",
-		text = "Esprinta %d segundos",
+		text = "Corre %d segundos",
 		goal = function()
 			return 60
 		end,

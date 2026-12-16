@@ -89,7 +89,7 @@ local function pedestal(cfg, position: Vector3, raise: number?)
 	billboard.Adornee = base
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, height + (cfg.kind == "hammer" and 2.3 or 1.9) + (raise or 0), 0)
 	textLabel(billboard, cfg.name, { Name = "Nombre", Size = UDim2.fromScale(1, 0.4) })
-	local stats = cfg.kind == "hammer" and ("Daño " .. cfg.damage .. " · Radio " .. cfg.radius .. (cfg.rebirths > 0 and (" · 🔁 " .. cfg.rebirths) or ""))
+	local stats = cfg.kind == "hammer" and ("Daño " .. cfg.damage .. " · Alcance " .. cfg.radius .. (cfg.rebirths > 0 and (" · 🔁 " .. cfg.rebirths) or ""))
 		or (cfg.explosive and "Explota en un área grande" or "Atraviesa paredes")
 	textLabel(billboard, stats, {
 		Name = "Datos",
@@ -268,14 +268,7 @@ function ShopService.Start()
 	-- Interior: zócalo de madera, panel detrás de los mazos y estanterías con cajas
 	local wood = Color3.fromRGB(96, 68, 48)
 	part({ Name = "Zocalo", Size = Vector3.new(0.3, 3, D - 1), CFrame = CFrame.new(c + Vector3.new(W / 2 - 0.65, 2.5, 0)), Color = wood, Material = Enum.Material.WoodPlanks })
-	local board = part({ Name = "Panel", Size = Vector3.new(0.3, 6.6, D - 2.5), CFrame = CFrame.new(c + Vector3.new(W / 2 - 0.7, 7.6, 0)), Color = Color3.fromRGB(40, 46, 62) })
-	local boardGui = Instance.new("SurfaceGui")
-	boardGui.Face = Enum.NormalId.Left
-	boardGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	boardGui.PixelsPerStud = 40
-	boardGui.LightInfluence = 0.3
-	boardGui.Parent = board
-	textLabel(boardGui, "LOS MAZOS MÁS BUSCADOS", { Size = UDim2.fromScale(0.8, 0.16), Position = UDim2.fromScale(0.1, 0.03), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 205, 70) })
+	part({ Name = "Panel", Size = Vector3.new(0.3, 6.6, D - 2.5), CFrame = CFrame.new(c + Vector3.new(W / 2 - 0.7, 7.6, 0)), Color = Color3.fromRGB(40, 46, 62) })
 	local boxes = { Color3.fromRGB(176, 130, 84), Color3.fromRGB(190, 60, 48), Color3.fromRGB(62, 108, 160), Color3.fromRGB(214, 164, 52) }
 	for _, side in ipairs({ -1, 1 }) do
 		local wall = side * (D / 2 - 0.65)

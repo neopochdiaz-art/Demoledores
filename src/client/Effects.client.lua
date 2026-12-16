@@ -198,6 +198,12 @@ local function makeLabel(props)
 	return l
 end
 
+-- En pantallas pequeñas (móvil) los carteles grandes se encogen
+local function fit(): number
+	local camera = workspace.CurrentCamera
+	return camera and math.clamp(camera.ViewportSize.Y / 620, 0.6, 1) or 1
+end
+
 local comboLabel = makeLabel({
 	Size = UDim2.fromOffset(260, 60),
 	Position = UDim2.new(0.5, 0, 0.72, 0),
@@ -279,24 +285,25 @@ local function celebrate(center: Vector3, name: string, reward: number)
 	playSound(p, Config.Sounds.Win, 0.9, 1)
 	addShake(2, center)
 
-	-- Cartel gigante
+	-- Cartel gigante. En el móvil, más abajo: arriba lo taparían los avisos
+	local size = fit()
+	local height = size < 1 and 0.54 or 0.4
 	local banner = makeLabel({
 		Size = UDim2.fromOffset(600, 110),
-		Position = UDim2.fromScale(0.5, 0.4),
+		Position = UDim2.fromScale(0.5, height),
 		Text = "¡DEMOLIDO!",
 		Rotation = -6,
 	})
 	local sub = makeLabel({
-		Size = UDim2.fromOffset(500, 40),
-		Position = UDim2.fromScale(0.5, 0.4),
+		Size = UDim2.fromOffset(500 * size, 40 * size),
+		Position = UDim2.new(0.5, 0, height, 75 * size),
 		Text = name .. " · +" .. Config.FormatMoney(reward) .. " $",
 		TextColor3 = Color3.new(1, 1, 1),
 	})
-	sub.Position = UDim2.new(0.5, 0, 0.4, 75)
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0
 	scale.Parent = banner
-	TweenService:Create(scale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(scale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = size }):Play()
 	task.delay(2.5, function()
 		for _, l in ipairs({ banner, sub }) do
 			TweenService:Create(l, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
@@ -312,7 +319,7 @@ end
 
 local cinemaGui = Instance.new("ScreenGui")
 cinemaGui.Name = "DemoledoresCine"
-cinemaGui.IgnoreGuiInset = true
+cinemaGui.ScreenInsets = Enum.ScreenInsets.None -- de borde a borde, también en móviles con muesca
 local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMisiones", "DemoledoresLogros" }
 cinemaGui.DisplayOrder = -1 -- por detrás de la interfaz, para no taparla
 cinemaGui.ResetOnSpawn = false
@@ -356,6 +363,7 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 	cinemaToken += 1
 	local myToken = cinemaToken
 	camera.CameraType = Enum.CameraType.Scriptable
+	player:SetAttribute("Cine", true) -- Hud esconde sus botones
 	-- Sin la barra de stamina ni los botones, para que no pisen el título
 	for _, name in ipairs(HIDDEN_IN_CINEMA) do
 		local hidden = player.PlayerGui:FindFirstChild(name)
@@ -367,6 +375,10 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 		TweenService:Create(b, TweenInfo.new(0.4), { Size = UDim2.fromScale(1, 0.1) }):Play()
 	end
 	if title then
+		local size = fit()
+		cinemaTitle.Size = UDim2.fromOffset(700 * size, 80 * size)
+		cinemaSub.Size = UDim2.fromOffset(600 * size, 36 * size)
+		cinemaSub.Position = UDim2.new(0.5, 0, 0.82, 55 * size)
 		cinemaTitle.Text = title
 		cinemaSub.Text = subtitle or ""
 		cinemaTitle.Visible = true
@@ -401,6 +413,7 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 					hidden.Enabled = true
 				end
 			end
+			player:SetAttribute("Cine", nil)
 			cinemaTitle.Visible = false
 			cinemaSub.Visible = false
 			for _, b in ipairs(bars) do
@@ -415,8 +428,9 @@ local function collapseCinematic(center: Vector3)
 	local startAngle = math.random() * math.pi * 2
 	playCinematic(4, function(t)
 		local angle = startAngle + t * math.rad(120)
-		local radius = 70 - t * 15
-		local eye = center + Vector3.new(math.cos(angle) * radius, 28 - t * 12, math.sin(angle) * radius)
+		local radius = 58 - t * 12
+		-- Desde arriba: más abajo, los árboles tapan el derrumbe
+		local eye = center + Vector3.new(math.cos(angle) * radius, 44 - t * 8, math.sin(angle) * radius)
 		return CFrame.lookAt(eye, center + Vector3.new(0, 8, 0))
 	end) -- sin título: ya sale el cartel "¡DEMOLIDO!"
 end
@@ -595,7 +609,7 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		playSound(p, Config.Sounds.Cash, 0.9, 1)
 		local banner = makeLabel({
 			Size = UDim2.fromOffset(520, 60),
-			Position = UDim2.fromScale(0.5, 0.64), -- debajo de "¡DEMOLIDO!"
+			Position = UDim2.fromScale(0.5, fit() < 1 and 0.8 or 0.64), -- debajo de "¡DEMOLIDO!"
 			Text = "🎁 ¡COFRE! " .. prize,
 		})
 		local scale = Instance.new("UIScale")
@@ -672,15 +686,16 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			text = "🔁 ¡REBIRTH " .. (...) .. "!"
 		end
 		local banner = makeLabel({
-			Size = UDim2.fromOffset(520, 70),
-			Position = UDim2.new(0.5, 0, 0.32, 0),
+			-- Los logros son largos: más anchos, para que quepan en una línea
+			Size = kind == "achievement" and UDim2.fromOffset(640, 46) or UDim2.fromOffset(520, 70),
+			Position = UDim2.new(0.5, 0, fit() < 1 and 0.4 or 0.32, 0),
 			Text = text,
 			TextColor3 = kind == "rebirth" and Color3.fromRGB(120, 230, 255) or Color3.fromRGB(255, 170, 60),
 		})
 		local scale = Instance.new("UIScale")
 		scale.Scale = 0.3
 		scale.Parent = banner
-		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit() }):Play()
 		task.delay(1.8, function()
 			TweenService:Create(banner, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		end)

@@ -358,8 +358,8 @@ Config.Stats = {
 	MaxLevel = 100,
 	Info = {
 		Fuerza = { icon = "💪", how = "Levanta la pesa y rompe bloques" },
-		Resistencia = { icon = "❤️", how = "Esprinta (Shift o el botón de correr)" },
-		Velocidad = { icon = "⚡", how = "Esprinta (Shift o el botón de correr)" },
+		Resistencia = { icon = "❤️", how = "Corre (con Shift o el botón 🏃)" },
+		Velocidad = { icon = "⚡", how = "Corre (con Shift o el botón 🏃)" },
 	},
 	DamagePerStrength = 0.04, -- +4 % de daño por cada nivel de Fuerza
 	StaminaPerLevel = 5, -- +5 de stamina máxima por nivel de Resistencia

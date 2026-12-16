@@ -196,13 +196,15 @@ local function refreshLevel()
 	}):Play()
 	local contract = Config.Contracts[level]
 	local hammer = Config.NextHammer(player:GetAttribute("OwnedTools"))
-	if hammer and (player:GetAttribute("Money") or 0) >= hammer.price then
+	local missing = (player:GetAttribute("RebirthCost") or math.huge) - (player:GetAttribute("Money") or 0)
+	if not contract and missing <= 0 then
+		goalLabel.Text = "¡Ya puedes hacer REBIRTH! Pulsa el botón azul 🔁"
+	elseif hammer and (player:GetAttribute("Money") or 0) >= hammer.price then
 		goalLabel.Text = "¡Ya puedes comprar el " .. hammer.name .. "! Ve a la TIENDA"
 	elseif contract then
 		goalLabel.Text = "Demuele: " .. contract.name .. " → serás " .. Config.GetRank(level + 1)
 	else
-		local missing = (player:GetAttribute("RebirthCost") or 0) - (player:GetAttribute("Money") or 0)
-		goalLabel.Text = missing > 0 and "Te faltan " .. formatMoney(missing) .. " $ para hacer REBIRTH" or "¡Ya puedes hacer REBIRTH! Pulsa el botón azul 🔁"
+		goalLabel.Text = "Te faltan " .. formatMoney(missing) .. " $ para hacer REBIRTH"
 	end
 end
 player:GetAttributeChangedSignal("Level"):Connect(refreshLevel)
@@ -239,7 +241,8 @@ end)
 -- Hora dorada: cuenta atrás debajo del contrato (EventService)
 ------------------------------------------------------------------
 
-local golden = panel(gui, { Size = UDim2.fromOffset(230, 30), Position = topCenter(230, 91) })
+-- Anclado por el centro: así no se tuerce al encoger y crecer
+local golden = panel(gui, { Size = UDim2.fromOffset(230, 30), AnchorPoint = Vector2.new(0.5, 0.5), Position = topCenter(230, 91) + UDim2.fromOffset(115, 15) })
 local goldenLabel = label(golden, "", { Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4) })
 local goldenScale = Instance.new("UIScale")
 goldenScale.Parent = golden
@@ -328,8 +331,8 @@ local function travelButton(text: string, order: number, color: Color3, where: s
 	end)
 	return button
 end
-travelButton("🏗️ MI OBRA", 1, ORANGE, "plot")
-travelButton("🛒 TIENDA", 2, Color3.fromRGB(70, 170, 90), "shop")
+local plotButton = travelButton("🏗️ MI OBRA", 1, ORANGE, "plot")
+local shopButton = travelButton("🛒 TIENDA", 2, Color3.fromRGB(70, 170, 90), "shop")
 
 ------------------------------------------------------------------
 -- Auto-golpe y bonus de amigos
@@ -393,13 +396,23 @@ local friendsPanel = panel(gui, {
 local friendsLabel = label(friendsPanel, "", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6) })
 local function refreshFriends()
 	local count = player:GetAttribute("Amigos") or 0
-	friendsPanel.Visible = count > 0 or not isTouch -- en el móvil hay poco sitio
+	friendsPanel.Visible = (count > 0 or not isTouch) and not player:GetAttribute("Cine") -- en el móvil hay poco sitio
 	local bonus = math.floor(Config.FriendBonus(math.max(count, 1)) * 100 + 0.5)
 	friendsLabel.Text = count > 0 and "👥 Amigos: +" .. bonus .. " % 💰" or "👥 Con amigos +" .. bonus .. " %"
 	friendsLabel.TextColor3 = count > 0 and Color3.fromRGB(130, 255, 140) or Color3.fromRGB(190, 190, 205)
 end
 player:GetAttributeChangedSignal("Amigos"):Connect(refreshFriends)
 refreshFriends()
+
+-- Durante las cinemáticas solo quedan el dinero y el contrato
+player:GetAttributeChangedSignal("Cine"):Connect(function()
+	local show = not player:GetAttribute("Cine")
+	plotButton.Visible = show
+	shopButton.Visible = show
+	autoButton.Visible = show
+	goal.Visible = show and not isTouch
+	refreshFriends()
+end)
 
 -- Columna de luz sobre tu parcela (solo la ves tú)
 local beacon = Instance.new("Part")

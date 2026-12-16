@@ -2,7 +2,7 @@
 	Shop (cliente): el catálogo con todos los mazos.
 	Se abre en la tienda, en el mostrador de Paco o en cualquier mazo del escaparate
 	(los botones que tienen el atributo OpenCatalog).
-	Cada tarjeta enseña el mazo en 3D, su daño, su radio y el precio.
+	Cada tarjeta enseña el mazo en 3D, su daño, su alcance y el precio.
 	Al comprar, el servidor lo comprueba todo (ToolService.Buy).
 	Los pases de juego (Config.GamePasses) salen en su propia pestaña, si tienen id.
 ]]
@@ -268,17 +268,17 @@ for order, cfg in ipairs(Config.HammersByPower) do
 		Font = TITLE_FONT,
 		TextColor3 = cfg.rebirths > 0 and Color3.fromRGB(140, 220, 255) or Color3.new(1, 1, 1),
 	})
-	label(card, "💥 " .. cfg.damage .. "   ⭕ " .. cfg.radius .. "   ⏱ " .. string.format("%.2f", cfg.cooldown) .. "s", {
-		Size = UDim2.new(1, -12, 0, 18),
-		Position = UDim2.fromOffset(6, 140),
-		Font = Enum.Font.Gotham,
+	label(card, "💥 Daño " .. cfg.damage, {
+		Size = UDim2.new(1, -12, 0, 19),
+		Position = UDim2.fromOffset(6, 139),
+		Font = Enum.Font.GothamMedium,
 		TextColor3 = Color3.fromRGB(215, 215, 225),
 	})
-	label(card, cfg.rebirths > 0 and "🔁 Mazo de rebirth: no se pierde" or ("Mazo nº " .. cfg.tier), {
-		Size = UDim2.new(1, -12, 0, 14),
-		Position = UDim2.fromOffset(6, 160),
-		Font = Enum.Font.Gotham,
-		TextColor3 = Color3.fromRGB(160, 160, 175),
+	label(card, "⭕ Alcance " .. cfg.radius, {
+		Size = UDim2.new(1, -12, 0, 17),
+		Position = UDim2.fromOffset(6, 159),
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = Color3.fromRGB(205, 205, 218),
 	})
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.new(1, -16, 0, 40)

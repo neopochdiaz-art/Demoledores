@@ -85,18 +85,10 @@ local function bar(parent, props, fillColor: Color3)
 	return back, fill
 end
 
-local function short(n: number): string
-	if n >= 1e6 then
-		return (string.format("%.1f", n / 1e6):gsub("%.0$", "")) .. "M"
-	elseif n >= 1e4 then
-		return math.floor(n / 1e3) .. "K"
-	end
-	return tostring(math.floor(n))
-end
-
 local gui = Instance.new("ScreenGui")
 gui.Name = "DemoledoresProgreso"
 gui.DisplayOrder = 1
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- las ventanas (ZIndex 5) tapan los botones
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -187,7 +179,13 @@ ContextActionService:BindAction("Correr", function(_, state)
 	return Enum.ContextActionResult.Sink
 end, true)
 ContextActionService:SetTitle("Correr", "🏃")
-ContextActionService:SetPosition("Correr", UDim2.new(1, -165, 1, -95))
+-- Roblox coloca el botón a su manera al crearlo, encima del de saltar: se corrige luego
+task.spawn(function()
+	for _ = 1, 10 do
+		ContextActionService:SetPosition("Correr", UDim2.new(1, -165, 1, -95))
+		task.wait(1)
+	end
+end)
 -- Con el mando, L3 lo enciende y apaga; al parar de moverte se apaga solo
 task.spawn(function()
 	while true do
@@ -214,6 +212,11 @@ local function window(title: string, color: Color3, height: number)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.BackgroundColor3 = Color3.new(1, 1, 1)
 	frame.Visible = false
+	frame.ZIndex = 5
+	-- Abierta, también por encima de los botones de otros scripts
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		gui.DisplayOrder = frame.Visible and 4 or 1
+	end)
 	gradient(frame, Color3.fromRGB(52, 52, 70), DARK)
 	decorate(frame, 18)
 	frame.Parent = gui
@@ -265,12 +268,12 @@ player:GetAttributeChangedSignal("Ventana"):Connect(function()
 end)
 
 -- Estadísticas
-local statsFrame, statsScale = window("📊 ESTADÍSTICAS", ORANGE, 70 + #Config.Stats.Order * 96)
+local statsFrame, statsScale = window("📊 ESTADÍSTICAS", ORANGE, 70 + #Config.Stats.Order * 106)
 table.insert(windows, statsFrame)
 local statRows = {}
 for i, name in ipairs(Config.Stats.Order) do
 	local info = Config.Stats.Info[name]
-	local y = 58 + (i - 1) * 96
+	local y = 58 + (i - 1) * 106
 	local title = label(statsFrame, "", {
 		Size = UDim2.new(1, -40, 0, 26),
 		Position = UDim2.fromOffset(20, y),
@@ -279,17 +282,17 @@ for i, name in ipairs(Config.Stats.Order) do
 	})
 	local _, fill = bar(statsFrame, { Size = UDim2.new(1, -40, 0, 16), Position = UDim2.fromOffset(20, y + 30) }, ORANGE)
 	local effect = label(statsFrame, "", {
-		Size = UDim2.new(1, -40, 0, 16),
+		Size = UDim2.new(1, -40, 0, 19),
 		Position = UDim2.fromOffset(20, y + 50),
-		Font = Enum.Font.Gotham,
+		Font = Enum.Font.GothamMedium,
 		TextColor3 = Color3.fromRGB(140, 255, 140),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	label(statsFrame, "Cómo entrenar: " .. info.how, {
-		Size = UDim2.new(1, -40, 0, 14),
-		Position = UDim2.fromOffset(20, y + 68),
-		Font = Enum.Font.Gotham,
-		TextColor3 = Color3.fromRGB(180, 180, 195),
+		Size = UDim2.new(1, -40, 0, 17),
+		Position = UDim2.fromOffset(20, y + 72),
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = Color3.fromRGB(205, 205, 218),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	statRows[name] = { title = title, fill = fill, effect = effect, icon = info.icon }
@@ -307,10 +310,10 @@ local function refreshStats()
 		if name == "Fuerza" then
 			row.effect.Text = "+" .. math.floor((level - 1) * S.DamagePerStrength * 100 + 0.5) .. " % de daño   ·   " .. (maxed and "" or (xp .. " / " .. need .. " XP"))
 		elseif name == "Resistencia" then
-			row.effect.Text = "Stamina máxima " .. (Config.Sprint.BaseStamina + (level - 1) * S.StaminaPerLevel) .. "   ·   " .. (maxed and "" or (xp .. " / " .. need .. " XP"))
+			row.effect.Text = "Aguante al correr: " .. (Config.Sprint.BaseStamina + (level - 1) * S.StaminaPerLevel) .. "   ·   " .. (maxed and "" or (xp .. " / " .. need .. " XP"))
 		else
 			local speed = math.min(Config.Sprint.MaxSprintSpeed, Config.Sprint.SprintSpeed + (level - 1) * S.SpeedPerLevel)
-			row.effect.Text = "Velocidad al correr " .. (math.floor(speed * 10) / 10) .. "   ·   " .. (maxed and "" or (xp .. " / " .. need .. " XP"))
+			row.effect.Text = "Velocidad al correr: " .. (math.floor(speed * 10) / 10) .. "   ·   " .. (maxed and "" or (xp .. " / " .. need .. " XP"))
 		end
 	end
 end
@@ -321,14 +324,15 @@ player.AttributeChanged:Connect(function(name)
 end)
 
 -- Rebirth
-local rebirthFrame, rebirthScale = window("🔁 REBIRTH", CYAN, 380)
+local rebirthFrame, rebirthScale = window("🔁 REBIRTH", CYAN, 420)
 table.insert(windows, rebirthFrame)
 local rebirthInfo = label(rebirthFrame, "", {
-	Size = UDim2.new(1, -40, 0, 170),
+	Size = UDim2.new(1, -40, 0, 212),
 	Position = UDim2.fromOffset(20, 60),
-	Font = Enum.Font.Gotham,
+	Font = Enum.Font.GothamMedium,
 	TextScaled = false,
-	TextSize = 17,
+	TextSize = 18,
+	LineHeight = 1.35,
 	TextWrapped = true,
 	RichText = true,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -336,7 +340,7 @@ local rebirthInfo = label(rebirthFrame, "", {
 })
 local rebirthStatus = label(rebirthFrame, "", {
 	Size = UDim2.new(1, -40, 0, 24),
-	Position = UDim2.fromOffset(20, 250),
+	Position = UDim2.fromOffset(20, 290),
 	TextColor3 = Color3.fromRGB(255, 140, 140),
 })
 local rebirthButton = Instance.new("TextButton")
@@ -357,17 +361,18 @@ local function refreshRebirth()
 	local now = Config.MoneyMultiplier(rebirths)
 	local after = Config.MoneyMultiplier(rebirths + 1)
 	local lastContract = Config.Contracts[#Config.Contracts].name
-	rebirthInfo.Text = "Rebirths: <b>" .. rebirths .. "</b>   ·   Dinero: <b>x" .. now .. "</b>\n\n"
-		.. "Vuelves a empezar desde la Caseta, con 0 $ y sin los mazos normales.\n"
-		.. "A cambio: <font color=\"#8CFF8C\"><b>x" .. after .. " de dinero para siempre</b></font>, "
-		.. "+" .. math.floor(Config.Rebirth.XpBonus * 100) .. " % de XP al entrenar, nuevos <b>mazos de rebirth</b> y edificios de estilo <b>" .. Config.RebirthTheme(rebirths + 1).name .. "</b>.\n"
-		.. "Te quedas: mazos de rebirth, obreros, estadísticas, explosivos y récords.\n\n"
-		.. "Necesitas: demoler el <b>" .. lastContract .. "</b> y tener <b>" .. short(cost) .. " $</b>."
+	rebirthInfo.Text = "Tienes <b>" .. rebirths .. "</b> rebirths y ganas <b>x" .. now .. "</b> de dinero\n"
+		.. "✅ <font color=\"#8CFF8C\">Ganarás <b>x" .. after .. " de dinero para siempre</b></font>\n"
+		.. "✅ Entrenarás un <b>" .. math.floor(Config.Rebirth.XpBonus * (rebirths + 1) * 100 + 0.5) .. " %</b> más rápido\n"
+		.. "✅ Mazos de rebirth y edificios de <b>" .. Config.RebirthTheme(rebirths + 1).name .. "</b>\n"
+		.. "❌ Vuelves a la Caseta, sin dinero ni mazos normales\n"
+		.. "🎒 Te quedas los obreros, los explosivos y tus stats\n"
+		.. "🔑 Necesitas tirar el <b>" .. lastContract .. "</b> y <b>" .. Config.FormatMoney(cost) .. " $</b>"
 	local ready = level > #Config.Contracts and money >= cost
 	if level <= #Config.Contracts then
 		rebirthStatus.Text = "Aún te falta demoler el " .. lastContract
 	elseif money < cost then
-		rebirthStatus.Text = "Te faltan " .. short(cost - money) .. " $"
+		rebirthStatus.Text = "Te faltan " .. Config.FormatMoney(cost - money) .. " $"
 	else
 		rebirthStatus.Text = ""
 	end
@@ -475,7 +480,7 @@ local function smallButton(icon: string, text: string, slot: number, color: Colo
 	decorate(button, 12)
 	button.Parent = gui
 	label(button, icon, { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 4) })
-	local caption = label(button, text, { Size = UDim2.new(1, -6, 0, 15), Position = UDim2.new(0, 3, 1, -19), Font = TITLE_FONT })
+	local caption = label(button, text, { Size = UDim2.new(1, -2, 0, 17), Position = UDim2.new(0, 1, 1, -20), Font = TITLE_FONT })
 	return button, caption
 end
 
@@ -609,9 +614,17 @@ local selectMusic = settingRow(136, "🎵 Música", { "NO", "SÍ" }, function(i)
 end)
 selectMusic(2)
 
+label(settingsFrame, "Si el juego te va lento, pon Ligero en SÍ", {
+	Size = UDim2.new(1, -40, 0, 18),
+	Position = UDim2.fromOffset(20, 272),
+	Font = Enum.Font.GothamMedium,
+	TextColor3 = Color3.fromRGB(205, 205, 218),
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
+
 -- Modo ligero: quita coches, gente y efectos caros. Ayuda en móviles y PCs lentos.
 local savedEffects = {}
-local selectLight = settingRow(206, "🍃 Modo ligero", { "NO", "SÍ" }, function(i)
+local selectLight = settingRow(206, "🍃 Ligero", { "NO", "SÍ" }, function(i)
 	local light = i == 2
 	player:SetAttribute("Ligero", light) -- lo miran Effects y Workers
 	local alive = workspace:FindFirstChild("MundoVivo")

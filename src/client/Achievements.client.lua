@@ -60,6 +60,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "DemoledoresLogros"
 gui.DisplayOrder = 2
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- la ventana (ZIndex 5) tapa los botones
 gui.Parent = player:WaitForChild("PlayerGui")
 local uiScale = Instance.new("UIScale")
 uiScale.Parent = gui
@@ -89,7 +90,7 @@ gradient(button, Color3.fromRGB(60, 160, 200), Color3.fromRGB(35, 100, 135))
 decorate(button, 10)
 button.Parent = gui
 label(button, "🏆", { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 4) })
-label(button, "LOGROS", { Size = UDim2.new(1, -6, 0, 15), Position = UDim2.new(0, 3, 1, -19), Font = TITLE_FONT })
+label(button, "LOGROS", { Size = UDim2.new(1, -2, 0, 17), Position = UDim2.new(0, 1, 1, -20), Font = TITLE_FONT })
 
 -- Ventana
 local window = Instance.new("Frame")
@@ -98,6 +99,10 @@ window.AnchorPoint = Vector2.new(0.5, 0.5)
 window.Position = UDim2.fromScale(0.5, 0.5)
 window.BackgroundColor3 = Color3.new(1, 1, 1)
 window.Visible = false
+window.ZIndex = 5
+window:GetPropertyChangedSignal("Visible"):Connect(function()
+	gui.DisplayOrder = window.Visible and 4 or 2 -- también por encima de otros scripts
+end)
 gradient(window, Color3.fromRGB(52, 52, 70), DARK)
 decorate(window, 18)
 window.Parent = gui

@@ -372,10 +372,10 @@ gradient(close, RED, Color3.fromRGB(150, 45, 45))
 decorate(close, 10)
 close.Parent = window
 label(close, "X", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.16), Font = TITLE_FONT })
-label(window, "Van contigo y golpean tu obra mientras estés en ella. Tu Fuerza también les sube el daño.", {
+label(window, "Van contigo y golpean tu obra cuando estás en ella. Tu Fuerza los hace más fuertes.", {
 	Size = UDim2.new(1, -40, 0, 18),
 	Position = UDim2.fromOffset(20, 56),
-	Font = Enum.Font.Gotham,
+	Font = Enum.Font.GothamMedium,
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 local teamLabel = label(window, "", {
@@ -461,7 +461,7 @@ for tier, cfg in ipairs(Config.Workers) do
 		Font = TITLE_FONT,
 		TextColor3 = cfg.color,
 	})
-	label(card, "💥 " .. cfg.damage .. "   ⏱ " .. cfg.cooldown .. "s", {
+	label(card, "💥 Daño " .. cfg.damage, {
 		Size = UDim2.new(1, -12, 0, 18),
 		Position = UDim2.fromOffset(6, 172),
 	})
@@ -508,7 +508,7 @@ local function takePhotos()
 		end
 		local camera = Instance.new("Camera")
 		camera.FieldOfView = 40
-		camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, 9.5), Vector3.new(0, 0.2, 0))
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, 1.2, 11.5), Vector3.new(0, 0.9, 0)) -- que quepa el mazo
 		camera.Parent = card.viewport
 		card.viewport.CurrentCamera = camera
 	end

@@ -114,7 +114,7 @@ function PassService.Start(changed: (Player) -> ())
 		for _, pass in ipairs(Config.GamePasses) do
 			if pass.id ~= 0 and pass.id == id then
 				refresh(player, id)
-				Remotes.Notify:FireClient(player, pass.icon .. " ¡Gracias! Ya tienes " .. pass.name)
+				Remotes.Notify:FireClient(player, pass.icon .. " ¡Gracias! Ya tienes el pase " .. pass.name)
 				Remotes.Effects:FireClient(player, "buy")
 			end
 		end

@@ -82,7 +82,7 @@ local function claimDaily(player: Player)
 	DataService.MarkChanged(player)
 	RewardService.Sync(player)
 	Remotes.Effects:FireClient(player, "buy")
-	local message = "🎁 Día " .. profile.dailyStreak .. ": " .. text
+	local message = "🎁 Regalo del día " .. profile.dailyStreak .. ": " .. text
 	Remotes.Notify:FireClient(player, message)
 	task.spawn(DataService.Save, player)
 	return true, message

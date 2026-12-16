@@ -61,6 +61,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "DemoledoresMisiones"
 gui.DisplayOrder = 2
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- la ventana (ZIndex 5) tapa los botones
 gui.Parent = player:WaitForChild("PlayerGui")
 local uiScale = Instance.new("UIScale")
 uiScale.Parent = gui
@@ -90,7 +91,7 @@ gradient(button, Color3.fromRGB(200, 150, 50), Color3.fromRGB(140, 100, 30))
 decorate(button, 10)
 button.Parent = gui
 label(button, "📜", { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 4) })
-local buttonText = label(button, "MISIONES", { Size = UDim2.new(1, -6, 0, 15), Position = UDim2.new(0, 3, 1, -19), Font = TITLE_FONT })
+local buttonText = label(button, "MISIONES", { Size = UDim2.new(1, -2, 0, 17), Position = UDim2.new(0, 1, 1, -20), Font = TITLE_FONT })
 local buttonScale = Instance.new("UIScale")
 buttonScale.Parent = button
 
@@ -101,6 +102,10 @@ window.AnchorPoint = Vector2.new(0.5, 0.5)
 window.Position = UDim2.fromScale(0.5, 0.5)
 window.BackgroundColor3 = Color3.new(1, 1, 1)
 window.Visible = false
+window.ZIndex = 5
+window:GetPropertyChangedSignal("Visible"):Connect(function()
+	gui.DisplayOrder = window.Visible and 4 or 1 -- también por encima de otros scripts
+end)
 gradient(window, Color3.fromRGB(52, 52, 70), DARK)
 decorate(window, 18)
 window.Parent = gui
@@ -197,7 +202,7 @@ local function refresh()
 			end
 		end
 	end
-	buttonText.Text = "HOY " .. done .. "/" .. #quests
+	buttonText.Text = #quests > 0 and done == #quests and "¡HECHAS!" or "MISIONES"
 	-- Saltito del botón cuando algo avanza (no la primera vez)
 	if lastTotal >= 0 and (total > lastTotal + 0.001 or done ~= lastDone) then
 		buttonScale.Scale = 1.12

@@ -63,6 +63,27 @@ function LeaderboardService.Start()
 	frame.Material = Enum.Material.SmoothPlastic
 	frame.Parent = workspace
 
+	-- Por detrás, el nombre del juego
+	local rear = board:Clone()
+	rear.Name = "ClasificacionDetras"
+	rear.Size = Vector3.new(14, 17, 0.2)
+	rear.CFrame = board.CFrame * CFrame.new(0, 0, 0.6)
+	rear.Parent = workspace
+	local rearGui = Instance.new("SurfaceGui")
+	rearGui.Face = Enum.NormalId.Back
+	rearGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	rearGui.PixelsPerStud = 40
+	rearGui.Parent = rear
+	local logo = Instance.new("TextLabel")
+	logo.Size = UDim2.fromScale(0.9, 0.5)
+	logo.Position = UDim2.fromScale(0.05, 0.25)
+	logo.BackgroundTransparency = 1
+	logo.Font = Enum.Font.LuckiestGuy
+	logo.TextScaled = true
+	logo.TextColor3 = Color3.fromRGB(255, 205, 60)
+	logo.Text = "DEMOLEDORES"
+	logo.Parent = rearGui
+
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud

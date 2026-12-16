@@ -351,7 +351,7 @@ local function newTool(cfg, tip: string)
 end
 
 local function createHammerTool(cfg)
-	local tool = newTool(cfg, "Daño " .. cfg.damage .. " · Radio " .. cfg.radius)
+	local tool = newTool(cfg, "Daño " .. cfg.damage .. " · Alcance " .. cfg.radius)
 	tool.Grip = CFrame.new(0, -1.4, 0)
 	local _, parts = buildHammerParts(cfg)
 	for _, p in ipairs(parts) do
