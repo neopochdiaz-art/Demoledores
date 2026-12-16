@@ -98,8 +98,8 @@ local function pedestal(cfg, position: Vector3, raise: number?)
 		Font = Enum.Font.Gotham,
 		TextColor3 = Color3.fromRGB(220, 220, 220),
 	})
-	local priceText = cfg.price == 0 and "GRATIS"
-		or (Config.FormatMoney(cfg.price) .. " $" .. (cfg.kind == "consumable" and " / unidad" or ""))
+	-- El precio de los explosivos depende de cada jugador: lo escribe Hud.client.lua
+	local priceText = cfg.price == 0 and "GRATIS" or cfg.price and Config.FormatMoney(cfg.price) .. " $" or ""
 	textLabel(billboard, priceText, {
 		Name = "Precio",
 		Size = UDim2.fromScale(1, 0.35),
@@ -121,7 +121,9 @@ local function pedestal(cfg, position: Vector3, raise: number?)
 	else
 		for i, count in ipairs(Config.Shop.ConsumableBundles) do
 			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = "Comprar " .. count .. " (" .. Config.FormatMoney(cfg.price * count) .. " $)"
+			prompt.ActionText = "Comprar " .. count
+			prompt:SetAttribute("ToolId", cfg.id)
+			prompt:SetAttribute("Count", count)
 			prompt.ObjectText = cfg.name
 			prompt.KeyboardKeyCode = i == 1 and Enum.KeyCode.E or Enum.KeyCode.F
 			prompt.GamepadKeyCode = i == 1 and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY

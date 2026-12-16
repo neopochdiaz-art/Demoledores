@@ -585,10 +585,12 @@ local function onSwing(player: Player, target)
 		return
 	end
 
-	-- La Fuerza multiplica el daño de todo
-	local strength = DataService.GetStatLevel(player, "Fuerza")
-	cfg = table.clone(cfg)
-	cfg.damage *= 1 + (strength - 1) * Config.Stats.DamagePerStrength
+	-- La Fuerza multiplica el daño de los mazos
+	if cfg.damage then
+		local strength = DataService.GetStatLevel(player, "Fuerza")
+		cfg = table.clone(cfg)
+		cfg.damage *= 1 + (strength - 1) * Config.Stats.DamagePerStrength
+	end
 
 	local origin = head.Position
 	local offset = target - origin
@@ -664,7 +666,10 @@ function ToolService.Buy(player: Player, toolId, count)
 	if count ~= 1 and count ~= 5 then
 		return false, "Cantidad no válida"
 	end
-	local total = cfg.price * count
+	if (profile.items[cfg.id] or 0) + count > Config.MaxItems then
+		return false, "🎒 Solo puedes llevar " .. Config.MaxItems .. " de cada explosivo"
+	end
+	local total = Config.ItemPrice(cfg, profile.level, profile.rebirths) * count
 	if not DataService.SpendMoney(player, total) then
 		return false, "Te faltan " .. Config.FormatMoney(total - profile.money) .. " $"
 	end

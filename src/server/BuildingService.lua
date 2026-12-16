@@ -1518,6 +1518,7 @@ local function update(building)
 end
 
 -- Golpe de una herramienta en un punto del edificio.
+-- El daño es tool.damage o, en los explosivos, tool.power × la resistencia del edificio.
 -- Devuelve: bloques soltados, bloques dorados soltados.
 function BuildingService.Damage(player: Player, position: Vector3, tool, direction: Vector3): (number, number)
 	local params = OverlapParams.new()
@@ -1529,6 +1530,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 	local glass = false
 	local touchedOwn = false
 	local chestOwner = nil -- edificio cuyo cofre se ha golpeado
+	local damage = tool.damage
 	for _, part in ipairs(hits) do
 		local building = partBuilding[part]
 		if not building or building.completed then
@@ -1541,6 +1543,9 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 		use(building)
 		lastDamaged = building
 		touchedOwn = true
+		if tool.power then
+			damage = tool.power * (building.contract.toughness or 1)
+		end
 		local push
 		if tool.explosive then
 			-- La explosión empuja hacia fuera desde el centro
@@ -1555,7 +1560,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 			current.contributors[player] = true
 			current.lastHitter = player
 			local name, partPosition = part.Name, part.Position
-			if damagePart(part, tool.damage, push) then
+			if damagePart(part, damage, push) then
 				broken += 1
 				if name == "window" then
 					glass = true
@@ -1581,7 +1586,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 		end
 	end
 	if touchedOwn and not tool.explosive then
-		Remotes.Effects:FireAllClients("hit", position, broken, glass, player.UserId, tool.damage)
+		Remotes.Effects:FireAllClients("hit", position, broken, glass, player.UserId, damage)
 	end
 	return broken, gold
 end
@@ -1792,7 +1797,8 @@ local function buildSite(plot)
 	deco.Parent = workspace
 end
 
-local TNT_BLAST = { damage = 3, radius = 7, force = 90, explosive = true }
+-- power 2 rompe cualquier pared, también otra TNT: por eso se encadenan
+local TNT_BLAST = { power = 2, radius = 7, force = 90, explosive = true }
 
 -- Explosión de un bloque de TNT (con un pequeño retraso para que se vea la cadena)
 explodeTnt = function(position: Vector3)

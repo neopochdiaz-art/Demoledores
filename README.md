@@ -41,7 +41,7 @@ más fuertes.
 - **Bonus de amigos**: +10 % de dinero por cada amigo de Roblox en tu servidor (máx. +30 %).
 - **Números de daño** al golpear, música suave y ajustes de volumen y modo ligero.
 - **Guía para nuevos**: una flecha de luz te lleva a tu obra y a la tienda.
-- **Dinamita** y **bola de demolición** por unidades.
+- **Dinamita** y **bola de demolición** por unidades (máx. 10 de cada); su precio sube con tu edificio y sirven igual en los edificios altos.
 - **Bloque dorado** y **TNT** en cada edificio; **combos** con multiplicador.
 - **Física**: bloques que se parten, cristales que estallan, derrumbes en cascada.
 - **Interiores** con escaleras, habitaciones y muebles.

@@ -460,7 +460,16 @@ local function refreshShopSigns()
 	end
 	local owned = ownedSet()
 	local money = player:GetAttribute("Money") or 0
+	local function itemPrice(item)
+		return Config.ItemPrice(item, player:GetAttribute("Level") or 1, player:GetAttribute("Rebirths") or 0)
+	end
 	for _, billboard in ipairs(shop:GetDescendants()) do
+		-- Botones de comprar explosivos
+		if billboard:IsA("ProximityPrompt") and billboard:GetAttribute("Count") then
+			local count = billboard:GetAttribute("Count")
+			local total = itemPrice(Config.GetTool(billboard:GetAttribute("ToolId"))) * count
+			billboard.ActionText = "Comprar " .. count .. " (" .. formatMoney(total) .. " $)"
+		end
 		if billboard:IsA("BillboardGui") and billboard:GetAttribute("ToolId") then
 			local id = billboard:GetAttribute("ToolId")
 			local cfg = Config.GetTool(id)
@@ -471,7 +480,7 @@ local function refreshShopSigns()
 					price.TextColor3 = Color3.fromRGB(120, 255, 120)
 				elseif cfg.kind == "consumable" then
 					local have = player:GetAttribute("Item_" .. id) or 0
-					price.Text = formatMoney(cfg.price) .. " $ / unidad · tienes " .. have
+					price.Text = formatMoney(itemPrice(cfg)) .. " $ / unidad · tienes " .. have
 				elseif (cfg.rebirths or 0) > (player:GetAttribute("Rebirths") or 0) then
 					price.Text = "🔒 " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 					price.TextColor3 = Color3.fromRGB(150, 200, 255)

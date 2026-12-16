@@ -148,13 +148,16 @@ for k, row in ipairs(REBIRTH_HAMMERS) do
 end
 
 -- Consumibles: se compran por unidades y se gastan al usarlos.
+--   power      = vida que quitan × la resistencia (toughness) del edificio: 2 rompe cualquier
+--                pared de un golpe, así que valen igual en la Caseta que en el Palacio
+--   priceShare = precio = esta parte de lo que paga tu contrato (ver Config.ItemPrice)
 Config.Consumables = {
 	{
 		id = "Dinamita",
 		name = "Dinamita",
-		price = 200, -- por unidad
-		damage = 32,
-		radius = 10,
+		power = 2,
+		priceShare = 0.1,
+		radius = 8,
 		range = 60,
 		cooldown = 1,
 		force = 130,
@@ -165,9 +168,9 @@ Config.Consumables = {
 	{
 		id = "Bola",
 		name = "Bola de demolición",
-		price = 450, -- por unidad
-		damage = 45,
-		radius = 6,
+		power = 2,
+		priceShare = 0.2,
+		radius = 9,
 		range = 0,
 		cooldown = 1.5,
 		force = 90,
@@ -271,6 +274,14 @@ Config.LeaderboardRefresh = 30 -- segundos entre actualizaciones del panel
 function Config.IsNewcomer(player: Player): boolean
 	return (player:GetAttribute("Earned") or 0) == 0 and (player:GetAttribute("Rebirths") or 0) == 0
 end
+
+-- Precio de un explosivo: sube con tu contrato y tus rebirths, igual que lo que ganas
+function Config.ItemPrice(item, level: number, rebirths: number): number
+	local contract = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
+	return math.max(Config.MinItemPrice, nice(contract.reward * item.priceShare * Config.MoneyMultiplier(rebirths)))
+end
+Config.MinItemPrice = 15
+Config.MaxItems = 10 -- de cada explosivo. Los premios sí pueden pasar de aquí
 
 -- Tienda física
 Config.Shop = {
