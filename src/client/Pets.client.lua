@@ -62,35 +62,110 @@ local function piece(model: Model, size: Vector3, cf: CFrame, color: Color3, sha
 	return p
 end
 
+-- Cada especie tiene orejas, alas, cuernos... encima de un cuerpo mono
+local EARS = {
+	perro = "caidas", gato = "punta", zorro = "punta", conejo = "largas",
+	osito = "redondas", panda = "redondas", cerdito = "punta", murcielago = "punta",
+}
+local ROUND = { slime = true, pollito = true, buho = true, rana = true, pinguino = true }
+
 local function buildPet(cfg): Model
 	local m = Instance.new("Model")
 	m.Name = cfg.id
 	local o = CFrame.new()
+	local mat = cfg.material
+	local shape = cfg.shape
 	local body
-	if cfg.shape == "bola" then
-		body = piece(m, Vector3.new(1.8, 1.8, 1.8), o, cfg.body, Enum.PartType.Ball)
-	elseif cfg.shape == "robot" then
-		body = piece(m, Vector3.new(1.6, 1.4, 1.4), o, cfg.body)
-		piece(m, Vector3.new(0.15, 0.6, 0.15), o * CFrame.new(0, 1, 0), cfg.accent)
-		piece(m, Vector3.new(0.35, 0.35, 0.35), o * CFrame.new(0, 1.4, 0), cfg.accent, Enum.PartType.Ball, Enum.Material.Neon)
-		piece(m, Vector3.new(0.4, 0.4, 1.5), o * CFrame.new(-1, -0.1, 0), cfg.accent)
-		piece(m, Vector3.new(0.4, 0.4, 1.5), o * CFrame.new(1, -0.1, 0), cfg.accent)
-	elseif cfg.shape == "casco" then
-		body = piece(m, Vector3.new(1.7, 1.2, 1.7), o, cfg.body)
-		piece(m, Vector3.new(2.2, 0.2, 2.2), o * CFrame.new(0, -0.5, -0.1), cfg.body)
-		piece(m, Vector3.new(0.3, 0.9, 1.75), o * CFrame.new(0, 0.2, 0), cfg.accent)
+	if ROUND[shape] then
+		body = piece(m, Vector3.new(1.8, 1.7, 1.7), o, cfg.body, Enum.PartType.Ball, mat)
+		if shape == "slime" then
+			body.Transparency = 0.25
+		end
 	else
-		body = piece(m, Vector3.new(1.8, 1.3, 1.3), o, cfg.body)
-		piece(m, Vector3.new(1.9, 0.15, 1.4), o * CFrame.new(0, 0.1, 0), cfg.accent)
+		body = piece(m, Vector3.new(1.7, 1.4, 1.5), o, cfg.body, nil, mat)
+	end
+	local function add(size, cf, color, kind, material)
+		return piece(m, size, o * cf, color or cfg.accent, kind, material or mat)
+	end
+	local top = body.Size.Y / 2
+	-- Orejas
+	local ears = EARS[shape]
+	for _, x in ipairs({ -0.5, 0.5 }) do
+		local side = x > 0 and 1 or -1
+		if ears == "punta" then
+			add(Vector3.new(0.4, 0.5, 0.2), CFrame.new(x, top + 0.2, 0) * CFrame.Angles(0, 0, math.rad(-20 * side)), shape == "cerdito" and cfg.body or cfg.accent)
+		elseif ears == "caidas" then
+			add(Vector3.new(0.3, 0.8, 0.5), CFrame.new(x * 2, 0.1, 0) * CFrame.Angles(0, 0, math.rad(15 * side)))
+		elseif ears == "largas" then
+			add(Vector3.new(0.3, 1.1, 0.2), CFrame.new(x * 0.7, top + 0.5, 0), cfg.body)
+		elseif ears == "redondas" then
+			add(Vector3.new(0.5, 0.5, 0.5), CFrame.new(x * 1.3, top, 0), shape == "panda" and Color3.fromRGB(25, 25, 30) or cfg.accent, Enum.PartType.Ball)
+		end
+	end
+	-- Detalles de cada especie
+	if shape == "pollito" or shape == "pinguino" or shape == "buho" or shape == "fenix" then
+		add(Vector3.new(0.35, 0.25, 0.4), CFrame.new(0, -0.15, -0.95), Color3.fromRGB(255, 170, 40), nil, Enum.Material.SmoothPlastic)
+	end
+	if shape == "pinguino" then
+		add(Vector3.new(1.2, 1.2, 0.2), CFrame.new(0, -0.2, -0.78), Color3.new(1, 1, 1), Enum.PartType.Ball, Enum.Material.SmoothPlastic)
+	end
+	if shape == "cerdito" then
+		add(Vector3.new(0.6, 0.4, 0.2), CFrame.new(0, -0.25, -0.8), cfg.accent)
+	end
+	if shape == "buho" then
+		for _, x in ipairs({ -0.55, 0.55 }) do
+			add(Vector3.new(0.25, 0.5, 0.25), CFrame.new(x, top + 0.15, 0) * CFrame.Angles(0, 0, math.rad(x * -30)))
+		end
+	end
+	if shape == "rana" then
+		for _, x in ipairs({ -0.45, 0.45 }) do
+			add(Vector3.new(0.5, 0.5, 0.5), CFrame.new(x, top, -0.3), cfg.body, Enum.PartType.Ball)
+		end
+	end
+	if shape == "robot" then
+		add(Vector3.new(0.15, 0.6, 0.15), CFrame.new(0, top + 0.3, 0))
+		add(Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, top + 0.65, 0), nil, Enum.PartType.Ball, Enum.Material.Neon)
+	end
+	if shape == "zorro" or shape == "gato" or shape == "perro" or shape == "dino" or shape == "dragon" then
+		add(Vector3.new(0.35, 0.35, 1), CFrame.new(0, -0.1, 1.1) * CFrame.Angles(math.rad(25), 0, 0))
+	end
+	if shape == "dino" or shape == "dragon" then
+		for i = 0, 2 do
+			add(Vector3.new(0.15, 0.4, 0.35), CFrame.new(0, top + 0.1, -0.4 + i * 0.4))
+		end
+	end
+	if shape == "dragon" or shape == "unicornio" then
+		add(Vector3.new(0.2, 0.7, 0.2), CFrame.new(0, top + 0.35, -0.45) * CFrame.Angles(math.rad(-20), 0, 0), shape == "unicornio" and Color3.fromRGB(255, 220, 90) or cfg.accent, nil, Enum.Material.Neon)
+	end
+	if shape == "unicornio" then
+		add(Vector3.new(0.3, 0.5, 1.2), CFrame.new(0, top + 0.1, 0.2))
+	end
+	if shape == "fenix" then
+		add(Vector3.new(0.2, 0.6, 0.6), CFrame.new(0, top + 0.3, 0), nil, nil, Enum.Material.Neon)
+	end
+	-- Alas
+	if shape == "murcielago" or shape == "dragon" or shape == "fenix" or shape == "pollito" or shape == "buho" then
+		local big = (shape == "pollito" or shape == "buho") and 0.6 or 1.2
+		for _, x in ipairs({ -1, 1 }) do
+			add(Vector3.new(big, 0.15, 0.8), CFrame.new(x * (0.85 + big / 2), 0.2, 0.1) * CFrame.Angles(0, 0, math.rad(20 * x)), nil, nil, shape == "fenix" and Enum.Material.Neon or mat)
+		end
+	end
+	if shape == "panda" then
+		for _, x in ipairs({ -0.35, 0.35 }) do
+			add(Vector3.new(0.55, 0.55, 0.08), CFrame.new(x, 0.15, -body.Size.Z / 2 + 0.01), Color3.fromRGB(25, 25, 30), nil, Enum.Material.SmoothPlastic)
+		end
 	end
 	body.Name = "Cuerpo"
 	-- Ojos grandes y sonrisa: así se ve mono, no realista
 	local front = -body.Size.Z / 2 - 0.02
-	for _, x in ipairs({ -0.35, 0.35 }) do
-		piece(m, Vector3.new(0.42, 0.42, 0.1), o * CFrame.new(x, 0.15, front), Color3.new(1, 1, 1), Enum.PartType.Block)
-		piece(m, Vector3.new(0.22, 0.22, 0.1), o * CFrame.new(x, 0.12, front - 0.04), Color3.fromRGB(20, 20, 25))
+	if ROUND[shape] then
+		front += 0.15
 	end
-	piece(m, Vector3.new(0.5, 0.1, 0.1), o * CFrame.new(0, -0.3, front), Color3.fromRGB(20, 20, 25))
+	for _, x in ipairs({ -0.35, 0.35 }) do
+		piece(m, Vector3.new(0.42, 0.42, 0.1), o * CFrame.new(x, 0.15, front - 0.03), Color3.new(1, 1, 1), Enum.PartType.Block)
+		piece(m, Vector3.new(0.22, 0.22, 0.1), o * CFrame.new(x, 0.12, front - 0.07), Color3.fromRGB(20, 20, 25))
+	end
+	piece(m, Vector3.new(0.5, 0.1, 0.1), o * CFrame.new(0, -0.3, front - 0.03), Color3.fromRGB(20, 20, 25))
 	m.PrimaryPart = body
 	return m
 end

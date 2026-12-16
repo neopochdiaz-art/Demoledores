@@ -11,7 +11,8 @@ local Pets = {}
 
 Pets.MaxEquipped = 3 -- mascotas que te siguen a la vez
 Pets.MaxInventory = 60 -- mascotas guardadas como máximo
-Pets.StandPosition = Vector3.new(0, 0, -34) -- dónde están los huevos (delante del punto de aparición)
+Pets.StandPosition = Vector3.new(0, 0, -40) -- centro del parque de huevos (delante del punto de aparición)
+Pets.PerRow = 8 -- huevos por fila en el parque (5 filas de 8)
 
 -- Rarezas: color del nombre y del brillo
 Pets.Rarities = {
@@ -22,50 +23,124 @@ Pets.Rarities = {
 	Mitico = { name = "Mítico", color = Color3.fromRGB(255, 70, 120), order = 5 },
 }
 
--- Mascotas. look: colores del cuerpo para dibujarla (body, accent) y forma
---   shape: "cubo" (ladrillo con ojos), "casco" (casco con patas), "robot", "bola"
-Pets.List = {
-	-- Huevo de ladrillo
-	{ id = "Ladrillito", name = "Ladrillito", rarity = "Comun", bonus = 0.05, shape = "cubo", body = Color3.fromRGB(190, 90, 60), accent = Color3.fromRGB(230, 230, 230) },
-	{ id = "Cementito", name = "Cementito", rarity = "Comun", bonus = 0.06, shape = "bola", body = Color3.fromRGB(160, 160, 165), accent = Color3.fromRGB(90, 90, 95) },
-	{ id = "Cascote", name = "Cascote", rarity = "Raro", bonus = 0.1, shape = "casco", body = Color3.fromRGB(255, 200, 40), accent = Color3.fromRGB(60, 60, 70) },
-	{ id = "Martillin", name = "Martillín", rarity = "Epico", bonus = 0.18, shape = "robot", body = Color3.fromRGB(240, 120, 40), accent = Color3.fromRGB(60, 60, 70) },
-	-- Huevo de acero
-	{ id = "Tornillo", name = "Tornillo", rarity = "Comun", bonus = 0.12, shape = "bola", body = Color3.fromRGB(170, 175, 185), accent = Color3.fromRGB(70, 70, 80) },
-	{ id = "Grua", name = "Grúa bebé", rarity = "Raro", bonus = 0.2, shape = "robot", body = Color3.fromRGB(255, 180, 30), accent = Color3.fromRGB(40, 40, 45) },
-	{ id = "Excavadorita", name = "Excavadorita", rarity = "Epico", bonus = 0.35, shape = "cubo", body = Color3.fromRGB(250, 200, 30), accent = Color3.fromRGB(30, 30, 35) },
-	{ id = "Taladro", name = "Taladro loco", rarity = "Legendario", bonus = 0.6, shape = "robot", body = Color3.fromRGB(40, 120, 220), accent = Color3.fromRGB(255, 220, 60) },
-	-- Huevo dorado
-	{ id = "Pepita", name = "Pepita de oro", rarity = "Raro", bonus = 0.45, shape = "bola", body = Color3.fromRGB(255, 205, 60), accent = Color3.fromRGB(255, 245, 200) },
-	{ id = "Demolebot", name = "Demolebot", rarity = "Epico", bonus = 0.75, shape = "robot", body = Color3.fromRGB(220, 50, 50), accent = Color3.fromRGB(255, 210, 60) },
-	{ id = "Dragon", name = "Dragón de hormigón", rarity = "Legendario", bonus = 1.2, shape = "casco", body = Color3.fromRGB(110, 200, 90), accent = Color3.fromRGB(255, 140, 40) },
-	{ id = "Rey", name = "Rey de la demolición", rarity = "Mitico", bonus = 2, shape = "cubo", body = Color3.fromRGB(255, 215, 80), accent = Color3.fromRGB(200, 40, 60) },
+-- Especies: forma de la mascota (la dibuja Pets.client.lua). Cada huevo tiene 5,
+-- de la más común a la más rara, así hay muchísima variedad como en los juegos grandes.
+Pets.Species = {
+	{ id = "perro", name = "Perrito" },
+	{ id = "gato", name = "Gatito" },
+	{ id = "pollito", name = "Pollito" },
+	{ id = "conejo", name = "Conejito" },
+	{ id = "osito", name = "Osito" },
+	{ id = "cerdito", name = "Cerdito" },
+	{ id = "rana", name = "Ranita" },
+	{ id = "slime", name = "Slime" },
+	{ id = "buho", name = "Búho" },
+	{ id = "zorro", name = "Zorrito" },
+	{ id = "panda", name = "Panda" },
+	{ id = "robot", name = "Robot" },
+	{ id = "murcielago", name = "Murciélago" },
+	{ id = "pinguino", name = "Pingüino" },
+	{ id = "dino", name = "Dino" },
+	{ id = "dragon", name = "Dragón" },
+	{ id = "unicornio", name = "Unicornio" },
+	{ id = "fenix", name = "Fénix" },
+}
+local SPECIES_ORDER = { common = { 1, 2, 3, 4, 5, 6, 7, 8 }, rare = { 9, 10, 11, 12, 13, 14 }, top = { 15, 16, 17, 18 } }
+
+-- Los 40 huevos: nombre del material, color del cuerpo, color de detalles y material
+-- (los 10 últimos piden rebirths, como los mazos de rebirth)
+local C = Color3.fromRGB
+local M = Enum.Material
+local THEMES = {
+	{ "ladrillo", C(190, 90, 60), C(235, 230, 220), M.SmoothPlastic },
+	{ "arena", C(225, 200, 140), C(180, 140, 90), M.SmoothPlastic },
+	{ "madera", C(160, 110, 70), C(110, 70, 40), M.Wood },
+	{ "hormigón", C(150, 145, 140), C(200, 195, 185), M.Concrete },
+	{ "piedra", C(120, 120, 125), C(170, 170, 175), M.Slate },
+	{ "barro", C(130, 85, 55), C(90, 60, 40), M.SmoothPlastic },
+	{ "cobre", C(200, 110, 60), C(120, 210, 180), M.Metal },
+	{ "hierro", C(110, 110, 120), C(70, 70, 75), M.Metal },
+	{ "hierba", C(90, 180, 80), C(240, 220, 90), M.SmoothPlastic },
+	{ "acero", C(160, 170, 185), C(60, 60, 70), M.DiamondPlate },
+	{ "bronce", C(190, 130, 60), C(250, 220, 150), M.Metal },
+	{ "nieve", C(235, 245, 255), C(120, 180, 230), M.SmoothPlastic },
+	{ "hielo", C(140, 210, 240), C(255, 255, 255), M.Ice },
+	{ "plata", C(200, 205, 215), C(140, 150, 170), M.Foil },
+	{ "cristal", C(130, 210, 240), C(255, 255, 255), M.Glass },
+	{ "jade", C(70, 170, 120), C(230, 240, 220), M.Marble },
+	{ "caramelo", C(255, 140, 190), C(255, 240, 120), M.SmoothPlastic },
+	{ "chocolate", C(110, 65, 40), C(250, 230, 210), M.SmoothPlastic },
+	{ "lava", C(255, 100, 30), C(60, 40, 40), M.CrackedLava },
+	{ "esmeralda", C(40, 200, 110), C(200, 255, 220), M.Glass },
+	{ "zafiro", C(40, 90, 220), C(170, 210, 255), M.Glass },
+	{ "rubí", C(220, 30, 60), C(255, 190, 200), M.Glass },
+	{ "oro", C(255, 200, 50), C(255, 245, 200), M.Foil },
+	{ "neón", C(40, 255, 200), C(255, 40, 200), M.Neon },
+	{ "tóxico", C(140, 255, 60), C(60, 40, 80), M.Neon },
+	{ "trueno", C(255, 230, 60), C(80, 120, 255), M.Neon },
+	{ "obsidiana", C(35, 30, 45), C(170, 90, 255), M.Basalt },
+	{ "diamante", C(170, 240, 255), C(255, 255, 255), M.Glass },
+	{ "plasma", C(255, 90, 255), C(90, 200, 255), M.Neon },
+	{ "dragón", C(60, 170, 70), C(255, 140, 40), M.Slate },
+	-- Con rebirth
+	{ "fénix", C(255, 120, 30), C(255, 220, 80), M.Neon },
+	{ "kraken", C(30, 140, 150), C(200, 255, 240), M.Glass },
+	{ "titán", C(110, 110, 120), C(255, 170, 30), M.DiamondPlate },
+	{ "samurái", C(200, 30, 40), C(25, 25, 30), M.SmoothPlastic },
+	{ "cibernético", C(20, 20, 30), C(0, 255, 200), M.Metal },
+	{ "ángel", C(255, 255, 255), C(255, 215, 100), M.Marble },
+	{ "demonio", C(90, 0, 0), C(255, 40, 0), M.CrackedLava },
+	{ "rey dorado", C(255, 200, 40), C(220, 30, 60), M.Foil },
+	{ "galáctico", C(60, 30, 120), C(120, 220, 255), M.Neon },
+	{ "supernova", C(255, 160, 220), C(255, 255, 220), M.Neon },
 }
 
--- Huevos: price = dinero; pets = { id, chance } (las chances suman 100)
-Pets.Eggs = {
-	{
-		id = "HuevoLadrillo",
-		name = "Huevo de ladrillo",
-		price = 400,
-		color = Color3.fromRGB(190, 90, 60),
-		pets = { { "Ladrillito", 55 }, { "Cementito", 30 }, { "Cascote", 12 }, { "Martillin", 3 } },
-	},
-	{
-		id = "HuevoAcero",
-		name = "Huevo de acero",
-		price = 15000,
-		color = Color3.fromRGB(150, 160, 175),
-		pets = { { "Tornillo", 55 }, { "Grua", 30 }, { "Excavadorita", 13 }, { "Taladro", 2 } },
-	},
-	{
-		id = "HuevoDorado",
-		name = "Huevo dorado",
-		price = 250000,
-		color = Color3.fromRGB(255, 200, 50),
-		pets = { { "Pepita", 60 }, { "Demolebot", 30 }, { "Dragon", 9 }, { "Rey", 1 } },
-	},
-}
+local RARITY_ORDER = { "Comun", "Raro", "Epico", "Legendario", "Mitico" }
+local RARITY_POWER = { 1, 1.7, 2.8, 4.8, 9 } -- bonus de cada rareza × el del huevo
+local CHANCES = { 55, 30, 11.4, 3.2, 0.4 } -- suman 100
+local NORMAL_EGGS = 30
+
+local function nice(n: number): number
+	local digits = 10 ^ math.max(0, math.floor(math.log10(n)) - 1)
+	return math.floor(n / digits + 0.5) * digits
+end
+
+Pets.List = {}
+Pets.Eggs = {}
+for i, theme in ipairs(THEMES) do
+	local material, body, accent, partMaterial = theme[1], theme[2], theme[3], theme[4]
+	local Material = string.upper(string.sub(material, 1, 1)) .. string.sub(material, 2)
+	local egg = {
+		id = "Huevo" .. i,
+		name = "Huevo de " .. material,
+		price = i == 1 and 400 or nice(400 * 1.42 ^ (i - 1)),
+		rebirths = i > NORMAL_EGGS and math.ceil((i - NORMAL_EGGS) * 1.2) or 0,
+		color = body,
+		material = partMaterial,
+		pets = {},
+	}
+	local base = 0.05 * 1.085 ^ (i - 1)
+	for r, rarity in ipairs(RARITY_ORDER) do
+		-- Las comunes van rotando por los animales normales y las raras por los especiales
+		local pool = r <= 2 and SPECIES_ORDER.common or r <= 4 and SPECIES_ORDER.rare or SPECIES_ORDER.top
+		local species = Pets.Species[pool[(i * 3 + r * 5) % #pool + 1]]
+		local pet = {
+			id = "M" .. i .. "_" .. r,
+			name = species.name .. " de " .. material,
+			rarity = rarity,
+			bonus = math.floor(base * RARITY_POWER[r] * 100 + 0.5) / 100,
+			shape = species.id,
+			body = r == 5 and accent or body,
+			accent = r == 5 and body or accent,
+			material = r >= 4 and Enum.Material.Neon or partMaterial,
+			egg = i,
+		}
+		table.insert(Pets.List, pet)
+		table.insert(egg.pets, { pet.id, CHANCES[r] })
+	end
+	egg.title = Material
+	table.insert(Pets.Eggs, egg)
+end
 
 local byId = {}
 for _, pet in ipairs(Pets.List) do
