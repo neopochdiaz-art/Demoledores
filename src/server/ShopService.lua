@@ -1,7 +1,9 @@
 --[[
 	ShopService: la tienda física. Es un edificio al que vas andando.
-	Dentro hay un escaparate con todos los mazos girando y los explosivos.
-	Te acercas a uno y pulsas la tecla (o el botón en móvil) para comprarlo.
+	Dentro hay un escaparate con algunos mazos girando, los explosivos y el
+	mostrador de Paco. En el mostrador (o en cualquier mazo) se abre el catálogo
+	con los 40 mazos (src/client/Shop.client.lua).
+	Los explosivos se compran en su pedestal, por unidades.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -11,6 +13,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local ToolService = require(script.Parent.ToolService)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+-- Mazos del escaparate (el resto se ven en el catálogo)
+local SHOWCASE = { "MazoMadera", "MazoAcero", "MazoRubi", "MazoLava", "MazoDiamante", "MazoCosmico", "MazoOmega" }
 
 local ShopService = {}
 
@@ -85,7 +90,7 @@ local function pedestal(cfg, position: Vector3, raise: number?)
 	billboard.Adornee = base
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, height + 1.1 + (raise or 0), 0)
 	textLabel(billboard, cfg.name, { Name = "Nombre", Size = UDim2.fromScale(1, 0.4) })
-	local stats = cfg.kind == "hammer" and ("Daño " .. cfg.damage .. " · Radio " .. cfg.radius)
+	local stats = cfg.kind == "hammer" and ("Daño " .. cfg.damage .. " · Radio " .. cfg.radius .. (cfg.rebirths > 0 and (" · 🔁 " .. cfg.rebirths) or ""))
 		or (cfg.explosive and "Explota en un área grande" or "Atraviesa paredes")
 	textLabel(billboard, stats, {
 		Name = "Datos",
@@ -105,16 +110,15 @@ local function pedestal(cfg, position: Vector3, raise: number?)
 
 	-- Botones de compra
 	if cfg.kind == "hammer" then
+		-- Abre el catálogo en la pantalla del jugador (lo hace Shop.client.lua)
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Comprar"
-		prompt.ObjectText = cfg.name .. " · " .. priceText
-		prompt.HoldDuration = 0.3
+		prompt.ActionText = "Ver catálogo"
+		prompt.ObjectText = cfg.name
+		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = 8
 		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("OpenCatalog", true)
 		prompt.Parent = base
-		prompt.Triggered:Connect(function(player)
-			onBuy(player, cfg.id)
-		end)
 	else
 		for i, count in ipairs(Config.Shop.ConsumableBundles) do
 			local prompt = Instance.new("ProximityPrompt")
@@ -179,9 +183,9 @@ local function shopkeeper(position: Vector3, facing: Vector3)
 
 	local lines = {
 		"¡Bienvenido, demoledor!",
-		"Acércate a un mazo para comprarlo",
+		"¡Tengo 40 mazos! Mira el catálogo",
 		"La dinamita se compra por unidades",
-		"¿Has visto el Mazo cósmico? 🤩",
+		"Los mazos de rebirth no se pierden nunca",
 		"Cuanto mejor el mazo, más dinero",
 	}
 	task.spawn(function()
@@ -248,19 +252,54 @@ function ShopService.Start()
 	local doorX = c.X - W / 2
 	part({ Name = "Camino", Size = Vector3.new(doorX - 5, 0.2, 6), CFrame = CFrame.new((doorX + 5) / 2, 0.1, c.Z), Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(180, 170, 150), CanCollide = false })
 
-	-- Escaparate: los mazos en la pared del fondo, de barato a caro
-	local count = #Config.Hammers
-	for i, hammer in ipairs(Config.Hammers) do
+	-- Escaparate: algunos mazos en la pared del fondo, de flojo a fuerte
+	local count = #SHOWCASE
+	for i, id in ipairs(SHOWCASE) do
 		local z = (i - (count + 1) / 2) * 2.9
-		pedestal(hammer, c + Vector3.new(W / 2 - 3, 1, z), i % 2 == 0 and 1.9 or 0)
+		pedestal(Config.GetTool(id), c + Vector3.new(W / 2 - 3, 1, z), i % 2 == 0 and 1.9 or 0)
 	end
+
+	-- Mostrador de Paco: aquí se abre el catálogo con todos los mazos
+	local counter = part({
+		Name = "Mostrador",
+		Size = Vector3.new(3, 3.4, 6),
+		CFrame = CFrame.new(c + Vector3.new(-W / 2 + 5, 2.2, -D / 2 + 3.5)),
+		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(120, 80, 50),
+	})
+	part({
+		Name = "Encimera",
+		Size = Vector3.new(3.4, 0.3, 6.4),
+		CFrame = CFrame.new(c + Vector3.new(-W / 2 + 5, 4.05, -D / 2 + 3.5)),
+		Material = Enum.Material.Marble,
+		Color = Color3.fromRGB(235, 230, 220),
+	})
+	local catalogPrompt = Instance.new("ProximityPrompt")
+	catalogPrompt.ActionText = "Ver los " .. #Config.Hammers .. " mazos"
+	catalogPrompt.ObjectText = "Catálogo de Paco"
+	catalogPrompt.HoldDuration = 0
+	catalogPrompt.MaxActivationDistance = 10
+	catalogPrompt.RequiresLineOfSight = false
+	catalogPrompt:SetAttribute("OpenCatalog", true)
+	catalogPrompt.Parent = counter
+
+	-- Modelos de cada mazo para las fotos del catálogo
+	local previews = Instance.new("Folder")
+	previews.Name = "MazosVista"
+	for _, hammer in ipairs(Config.Hammers) do
+		local display = ToolService.BuildDisplay(hammer)
+		display.Name = hammer.id
+		display.Parent = previews
+	end
+	previews.Parent = ReplicatedStorage
 	-- Explosivos junto a la entrada
 	for i, item in ipairs(Config.Consumables) do
 		local side = i == 1 and -1 or 1
 		pedestal(item, c + Vector3.new(-3, 1, side * 6))
 	end
 
-	shopkeeper(c + Vector3.new(-W / 2 + 4, 1, -D / 2 + 3), Vector3.new(-1, 0, 0.6))
+	-- Paco, detrás del mostrador, mirando a la puerta
+	shopkeeper(c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3))
 
 	shopModel.Parent = workspace
 end

@@ -14,6 +14,7 @@ local ToolService = require(script.Parent.ToolService)
 local ShopService = require(script.Parent.ShopService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local WorldService = require(script.Parent.WorldService)
+local StatService = require(script.Parent.StatService)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
 local function setupWorld()
@@ -92,6 +93,10 @@ local function setupLeaderstats(player: Player, profile)
 	rank.Name = "Rango"
 	rank.Value = Config.GetRank(profile.level)
 	rank.Parent = leaderstats
+	local rebirths = Instance.new("IntValue")
+	rebirths.Name = "Rebirths"
+	rebirths.Value = profile.rebirths
+	rebirths.Parent = leaderstats
 	local best = Instance.new("IntValue")
 	best.Name = "Mejor combo"
 	best.Value = profile.bestCombo
@@ -106,6 +111,15 @@ local function syncPlayer(player: Player, profile)
 		leaderstats.Dinero.Value = profile.money
 		leaderstats.Rango.Value = Config.GetRank(profile.level)
 		leaderstats["Mejor combo"].Value = profile.bestCombo
+		leaderstats.Rebirths.Value = profile.rebirths
+	end
+	player:SetAttribute("Rebirths", profile.rebirths)
+	player:SetAttribute("MoneyMultiplier", Config.MoneyMultiplier(profile.rebirths))
+	player:SetAttribute("RebirthCost", Config.RebirthCost(profile.rebirths))
+	for _, name in ipairs(Config.Stats.Order) do
+		local stat = profile.stats[name]
+		player:SetAttribute("Stat_" .. name, stat.level)
+		player:SetAttribute("StatXp_" .. name, math.floor(stat.xp))
 	end
 	player:SetAttribute("Money", profile.money)
 	local owned = {}
@@ -176,6 +190,14 @@ BuildingService.Start()
 ToolService.Start()
 ShopService.Start()
 LeaderboardService.Start()
+StatService.Start()
+-- Tras un rebirth: obra nueva desde el primer contrato y mochila nueva
+StatService.OnRebirth(function(player: Player)
+	BuildingService.ReleasePlot(player)
+	BuildingService.AssignPlot(player)
+	BuildingService.SendProgressTo(player)
+	ToolService.RefreshTools(player)
+end)
 
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in ipairs(Players:GetPlayers()) do

@@ -252,7 +252,8 @@ local function travelButton(text: string, order: number, color: Color3, where: s
 	button.Size = UDim2.fromOffset(180, 50)
 	-- A la derecha, a media altura: arriba a la derecha está la lista de jugadores
 	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Position = UDim2.new(1, -12, 0.5, (order - 1.5) * 60)
+	-- Hay 4 botones en columna: estos 2 y STATS / REBIRTH (Progress.client.lua)
+	button.Position = UDim2.new(1, -12, 0.5, (order - 2.5) * 60)
 	button.BackgroundColor3 = Color3.new(1, 1, 1)
 	button.Text = ""
 	button.AutoButtonColor = true

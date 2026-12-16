@@ -17,7 +17,8 @@ local DataService = {}
 
 -- profiles[player] = {
 --   money, earned (dinero ganado en total), tools = { [mazoId] = true },
---   items = { [consumibleId] = unidades }, contracts, level, bestCombo, blocks
+--   items = { [consumibleId] = unidades }, contracts, level, bestCombo, blocks,
+--   rebirths, stats = { Fuerza = { level, xp }, ... }
 -- }
 local profiles = {}
 -- Jugadores cuyos datos no se pudieron cargar: no guardamos para no borrar sus datos reales
@@ -48,13 +49,26 @@ local function keyFor(player: Player): string
 	return "jugador_" .. player.UserId
 end
 
-local function defaultProfile()
+local function freeTools()
 	local tools = {}
 	for _, hammer in ipairs(Config.Hammers) do
 		if hammer.price == 0 then
 			tools[hammer.id] = true
 		end
 	end
+	return tools
+end
+
+local function defaultStats()
+	local stats = {}
+	for _, name in ipairs(Config.Stats.Order) do
+		stats[name] = { level = 1, xp = 0 }
+	end
+	return stats
+end
+
+local function defaultProfile()
+	local tools = freeTools()
 	return {
 		money = Config.StartingMoney,
 		earned = 0,
@@ -64,6 +78,8 @@ local function defaultProfile()
 		level = 1,
 		bestCombo = 0,
 		blocks = 0,
+		rebirths = 0,
+		stats = defaultStats(),
 	}
 end
 
@@ -93,7 +109,7 @@ local function fromSaved(saved)
 	if type(saved.contracts) == "number" then
 		profile.contracts = saved.contracts
 	end
-	for _, field in ipairs({ "bestCombo", "earned", "level", "blocks" }) do
+	for _, field in ipairs({ "bestCombo", "earned", "level", "blocks", "rebirths" }) do
 		if type(saved[field]) == "number" then
 			profile[field] = saved[field]
 		end
@@ -103,6 +119,17 @@ local function fromSaved(saved)
 			local cfg = Config.GetTool(id)
 			if cfg and cfg.kind == "consumable" and type(count) == "number" then
 				profile.items[id] = math.max(0, math.floor(count))
+			end
+		end
+	end
+	if type(saved.stats) == "table" then
+		for _, name in ipairs(Config.Stats.Order) do
+			local stat = saved.stats[name]
+			if type(stat) == "table" and type(stat.level) == "number" and type(stat.xp) == "number" then
+				profile.stats[name] = {
+					level = math.clamp(math.floor(stat.level), 1, Config.Stats.MaxLevel),
+					xp = math.max(0, stat.xp),
+				}
 			end
 		end
 	end
@@ -131,6 +158,8 @@ local function toSaved(profile)
 		level = profile.level,
 		bestCombo = profile.bestCombo,
 		blocks = profile.blocks,
+		rebirths = profile.rebirths,
+		stats = profile.stats,
 	}
 end
 
@@ -204,16 +233,91 @@ function DataService.Get(player: Player)
 	return profiles[player]
 end
 
-function DataService.AddMoney(player: Player, amount: number)
+-- Suma dinero ganado jugando. Los rebirths lo multiplican.
+-- Devuelve lo que se ha sumado de verdad.
+function DataService.AddMoney(player: Player, amount: number): number
 	local profile = profiles[player]
 	if not profile then
-		return
+		return 0
 	end
-	profile.money = math.max(0, profile.money + amount)
 	if amount > 0 then
+		amount = math.floor(amount * Config.MoneyMultiplier(profile.rebirths) + 0.5)
 		profile.earned += amount
 	end
+	profile.money = math.max(0, profile.money + amount)
 	notifyChanged(player)
+	return amount
+end
+
+-- Multiplicador de dinero del jugador (por sus rebirths)
+function DataService.GetMoneyMultiplier(player: Player): number
+	local profile = profiles[player]
+	return profile and Config.MoneyMultiplier(profile.rebirths) or 1
+end
+
+-- Suma experiencia a una estadística. Devuelve el nivel nuevo si ha subido.
+function DataService.AddXp(player: Player, statName: string, amount: number): number?
+	local profile = profiles[player]
+	local stat = profile and profile.stats[statName]
+	if not stat or stat.level >= Config.Stats.MaxLevel then
+		return nil
+	end
+	stat.xp += amount * (1 + profile.rebirths * Config.Rebirth.XpBonus)
+	local leveled = false
+	while stat.level < Config.Stats.MaxLevel and stat.xp >= Config.XpToNext(stat.level) do
+		stat.xp -= Config.XpToNext(stat.level)
+		stat.level += 1
+		leveled = true
+	end
+	if stat.level >= Config.Stats.MaxLevel then
+		stat.xp = 0
+	end
+	notifyChanged(player)
+	return if leveled then stat.level else nil
+end
+
+function DataService.GetStatLevel(player: Player, statName: string): number
+	local profile = profiles[player]
+	local stat = profile and profile.stats[statName]
+	return stat and stat.level or 1
+end
+
+-- ¿Puede hacer rebirth? Devuelve sí/no y el motivo si no puede.
+function DataService.CanRebirth(player: Player): (boolean, string?)
+	local profile = profiles[player]
+	if not profile then
+		return false, "Cargando tus datos..."
+	end
+	if profile.level <= #Config.Contracts then
+		return false, "Primero demuele el " .. Config.Contracts[#Config.Contracts].name
+	end
+	local cost = Config.RebirthCost(profile.rebirths)
+	if profile.money < cost then
+		return false, "Te faltan " .. (cost - profile.money) .. " $ para el rebirth"
+	end
+	return true, nil
+end
+
+-- Hace el rebirth: empieza de cero pero con más multiplicador.
+-- Se quedan los mazos de rebirth, las estadísticas, los explosivos y los récords.
+function DataService.Rebirth(player: Player): boolean
+	local profile = profiles[player]
+	if not profile or not DataService.CanRebirth(player) then
+		return false
+	end
+	local tools = freeTools()
+	for _, hammer in ipairs(Config.Hammers) do
+		if hammer.rebirths > 0 and profile.tools[hammer.id] then
+			tools[hammer.id] = true
+		end
+	end
+	profile.tools = tools
+	profile.money = 0
+	profile.level = 1
+	profile.rebirths += 1
+	notifyChanged(player)
+	task.spawn(DataService.Save, player)
+	return true
 end
 
 -- Intenta gastar dinero. Devuelve true si tenía suficiente.

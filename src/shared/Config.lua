@@ -9,158 +9,143 @@ local Config = {}
 Config.StartingMoney = 0
 
 -- Mazos (se compran una vez y son tuyos para siempre).
--- En la mochila solo llevas el MEJOR que tengas.
+-- En la mochila solo llevas el MEJOR que tengas (el que más daño hace).
 --   price    = precio en la tienda (0 = gratis, se da al empezar)
 --   damage   = vida que quita a cada bloque golpeado
 --   radius   = radio (en studs) del golpe: rompe varios bloques cerca del impacto
 --   range    = distancia máxima desde el jugador hasta el punto golpeado
 --   cooldown = segundos entre golpes
 --   force    = empuje que reciben los bloques que se sueltan
---   look     = aspecto: colores, materiales y efectos (brillo, destellos, estela)
-Config.Hammers = {
-	{
-		id = "MazoMadera",
-		name = "Mazo de madera",
-		price = 0,
-		damage = 1,
-		radius = 2.5,
-		range = 14,
-		cooldown = 0.6,
-		force = 40,
-		look = {
-			handle = Color3.fromRGB(120, 80, 45),
-			handleMaterial = Enum.Material.Wood,
-			head = Color3.fromRGB(170, 125, 80),
-			headMaterial = Enum.Material.WoodPlanks,
-			headSize = Vector3.new(1, 1, 1.8),
-		},
-	},
-	{
-		id = "MazoPiedra",
-		name = "Mazo de piedra",
-		price = 150,
-		damage = 2,
-		radius = 3,
-		range = 14,
-		cooldown = 0.6,
-		force = 50,
-		look = {
-			handle = Color3.fromRGB(110, 75, 45),
-			handleMaterial = Enum.Material.Wood,
-			head = Color3.fromRGB(120, 120, 115),
-			headMaterial = Enum.Material.Slate,
-			headSize = Vector3.new(1.2, 1.2, 2),
-			cap = Color3.fromRGB(90, 90, 85),
-		},
-	},
-	{
-		id = "MazoHierro",
-		name = "Mazo de hierro",
-		price = 600,
-		damage = 3,
-		radius = 3.5,
-		range = 15,
-		cooldown = 0.55,
-		force = 60,
-		look = {
-			handle = Color3.fromRGB(90, 60, 40),
-			handleMaterial = Enum.Material.Wood,
-			head = Color3.fromRGB(70, 70, 75),
-			headMaterial = Enum.Material.Metal,
-			headSize = Vector3.new(1.2, 1.2, 2.2),
-			cap = Color3.fromRGB(40, 40, 45),
-			grip = Color3.fromRGB(30, 30, 30),
-		},
-	},
-	{
-		id = "MazoAcero",
-		name = "Mazo de acero",
-		price = 1800,
-		damage = 5,
-		radius = 4,
-		range = 16,
-		cooldown = 0.5,
-		force = 75,
-		look = {
-			handle = Color3.fromRGB(35, 35, 40),
-			handleMaterial = Enum.Material.Metal,
-			head = Color3.fromRGB(90, 120, 160),
-			headMaterial = Enum.Material.DiamondPlate,
-			headSize = Vector3.new(1.3, 1.3, 2.4),
-			cap = Color3.fromRGB(255, 200, 40),
-			capMaterial = Enum.Material.Neon,
-			grip = Color3.fromRGB(255, 200, 40),
-		},
-	},
-	{
-		id = "MazoOro",
-		name = "Mazo de oro",
-		price = 5000,
-		damage = 8,
-		radius = 4.5,
-		range = 17,
-		cooldown = 0.5,
-		force = 90,
-		look = {
-			handle = Color3.fromRGB(25, 25, 30),
-			handleMaterial = Enum.Material.SmoothPlastic,
-			head = Color3.fromRGB(255, 195, 50),
-			headMaterial = Enum.Material.Foil,
-			headSize = Vector3.new(1.4, 1.4, 2.6),
-			cap = Color3.fromRGB(255, 240, 180),
-			grip = Color3.fromRGB(255, 195, 50),
-			glow = Color3.fromRGB(255, 210, 100),
-			sparkles = Color3.fromRGB(255, 230, 120),
-		},
-	},
-	{
-		id = "MazoRubi",
-		name = "Mazo de rubí",
-		price = 14000,
-		damage = 13,
-		radius = 5.5,
-		range = 18,
-		cooldown = 0.45,
-		force = 110,
-		look = {
-			handle = Color3.fromRGB(20, 20, 25),
-			handleMaterial = Enum.Material.Metal,
-			head = Color3.fromRGB(220, 20, 60),
-			headMaterial = Enum.Material.Glass,
-			headSize = Vector3.new(1.5, 1.5, 2.8),
-			cap = Color3.fromRGB(255, 80, 110),
-			capMaterial = Enum.Material.Neon,
-			grip = Color3.fromRGB(200, 200, 210),
-			glow = Color3.fromRGB(255, 60, 90),
-			sparkles = Color3.fromRGB(255, 120, 150),
-			trail = Color3.fromRGB(255, 60, 90),
-		},
-	},
-	{
-		id = "MazoCosmico",
-		name = "Mazo cósmico",
-		price = 40000,
-		damage = 22,
-		radius = 7,
-		range = 20,
-		cooldown = 0.4,
-		force = 150,
-		look = {
-			handle = Color3.fromRGB(30, 10, 50),
-			handleMaterial = Enum.Material.Neon,
-			head = Color3.fromRGB(130, 60, 255),
-			headMaterial = Enum.Material.Neon,
-			headSize = Vector3.new(1.7, 1.7, 3.2),
-			cap = Color3.fromRGB(80, 220, 255),
-			capMaterial = Enum.Material.Neon,
-			grip = Color3.fromRGB(255, 255, 255),
-			glow = Color3.fromRGB(150, 100, 255),
-			sparkles = Color3.fromRGB(180, 220, 255),
-			trail = Color3.fromRGB(80, 220, 255),
-			rainbow = true,
-		},
-	},
+--   rebirths = rebirths que necesitas para poder comprarlo (los mazos de rebirth
+--              no se pierden al hacer rebirth)
+--   look     = aspecto: colores, materiales, forma y efectos
+--     shape = "block" (normal), "round" (cabeza redonda) o "double" (cabeza enorme)
+--     cap = remates en los extremos, grip = empuñadura, ring = aro en el centro,
+--     spike = pincho por detrás, orb = bola en la punta del mango,
+--     glow = luz, sparkles = destellos, trail = estela, rainbow = arcoíris
+--
+-- Los números de daño, radio, precio... salen de una fórmula según el puesto del
+-- mazo en la lista. Para cambiar la dificultad, toca HAMMER_CURVE.
+local C = Color3.fromRGB
+local Mat = Enum.Material
+
+local HAMMER_CURVE = {
+	firstPrice = 150, -- precio del segundo mazo
+	priceGrowth = 1.45, -- cada mazo cuesta esto × el anterior
+	damageGrowth = 1.21, -- cada mazo hace esto × el daño del anterior
+	firstRadius = 2.5,
+	radiusStep = 0.22,
+	firstCooldown = 0.6,
+	lastCooldown = 0.35,
 }
+
+-- Redondea a 2 cifras significativas: 12345 → 12000
+local function nice(n: number): number
+	if n < 100 then
+		return math.floor(n + 0.5)
+	end
+	local magnitude = 10 ^ (math.floor(math.log10(n)) - 1)
+	return math.floor(n / magnitude + 0.5) * magnitude
+end
+
+local function round1(n: number): number
+	return math.floor(n * 10 + 0.5) / 10
+end
+
+-- 30 mazos normales, de más flojo a más fuerte
+local NORMAL_HAMMERS = {
+	{ "MazoMadera", "Mazo de madera", { handle = C(120, 80, 45), handleMaterial = Mat.Wood, head = C(170, 125, 80), headMaterial = Mat.WoodPlanks } },
+	{ "MazoPiedra", "Mazo de piedra", { handle = C(110, 75, 45), handleMaterial = Mat.Wood, head = C(120, 120, 115), headMaterial = Mat.Slate, cap = C(90, 90, 85) } },
+	{ "MazoCobre", "Mazo de cobre", { handle = C(100, 70, 45), handleMaterial = Mat.Wood, head = C(190, 110, 70), headMaterial = Mat.Metal, shape = "round" } },
+	{ "MazoHierro", "Mazo de hierro", { handle = C(90, 60, 40), handleMaterial = Mat.Wood, head = C(70, 70, 75), headMaterial = Mat.Metal, cap = C(40, 40, 45), grip = C(30, 30, 30) } },
+	{ "MazoBronce", "Mazo de bronce", { handle = C(80, 55, 35), handleMaterial = Mat.Wood, head = C(175, 130, 70), headMaterial = Mat.Metal, ring = C(120, 85, 45), grip = C(60, 40, 25) } },
+	{ "MazoAcero", "Mazo de acero", { handle = C(35, 35, 40), handleMaterial = Mat.Metal, head = C(90, 120, 160), headMaterial = Mat.DiamondPlate, cap = C(255, 200, 40), capMaterial = Mat.Neon, grip = C(255, 200, 40) } },
+	{ "MazoObra", "Mazo de obra", { handle = C(30, 30, 30), handleMaterial = Mat.Metal, head = C(255, 190, 30), headMaterial = Mat.SmoothPlastic, cap = C(30, 30, 30), grip = C(30, 30, 30), spike = C(60, 60, 65) } },
+	{ "MazoPlata", "Mazo de plata", { handle = C(40, 40, 50), handleMaterial = Mat.Metal, head = C(210, 215, 225), headMaterial = Mat.Foil, cap = C(160, 170, 190), grip = C(90, 30, 40), shape = "round" } },
+	{ "MazoOro", "Mazo de oro", { handle = C(25, 25, 30), handleMaterial = Mat.SmoothPlastic, head = C(255, 195, 50), headMaterial = Mat.Foil, cap = C(255, 240, 180), grip = C(255, 195, 50), glow = C(255, 210, 100), sparkles = C(255, 230, 120) } },
+	{ "MazoJade", "Mazo de jade", { handle = C(60, 40, 30), handleMaterial = Mat.Wood, head = C(60, 170, 110), headMaterial = Mat.Marble, ring = C(255, 200, 60), orb = C(255, 200, 60), grip = C(150, 40, 40) } },
+	{ "MazoRubi", "Mazo de rubí", { handle = C(20, 20, 25), handleMaterial = Mat.Metal, head = C(220, 20, 60), headMaterial = Mat.Glass, cap = C(255, 80, 110), capMaterial = Mat.Neon, grip = C(200, 200, 210), glow = C(255, 60, 90), sparkles = C(255, 120, 150) } },
+	{ "MazoZafiro", "Mazo de zafiro", { handle = C(20, 25, 40), handleMaterial = Mat.Metal, head = C(30, 80, 220), headMaterial = Mat.Glass, cap = C(220, 225, 235), capMaterial = Mat.Foil, grip = C(220, 225, 235), glow = C(80, 130, 255), shape = "round" } },
+	{ "MazoEsmeralda", "Mazo de esmeralda", { handle = C(25, 35, 25), handleMaterial = Mat.Metal, head = C(20, 200, 90), headMaterial = Mat.Glass, cap = C(255, 210, 80), capMaterial = Mat.Foil, grip = C(255, 210, 80), glow = C(60, 255, 140), sparkles = C(160, 255, 190) } },
+	{ "MazoAmatista", "Mazo de amatista", { handle = C(35, 20, 45), handleMaterial = Mat.Metal, head = C(150, 70, 220), headMaterial = Mat.Glass, spike = C(220, 180, 255), orb = C(200, 140, 255), glow = C(170, 90, 255) } },
+	{ "MazoObsidiana", "Mazo de obsidiana", { handle = C(20, 20, 22), handleMaterial = Mat.Basalt, head = C(25, 20, 35), headMaterial = Mat.Glass, cap = C(150, 60, 255), capMaterial = Mat.Neon, grip = C(150, 60, 255), shape = "double" } },
+	{ "MazoHielo", "Mazo de hielo", { handle = C(200, 230, 255), handleMaterial = Mat.Ice, head = C(170, 225, 255), headMaterial = Mat.Ice, spike = C(220, 245, 255), glow = C(150, 210, 255), sparkles = C(220, 245, 255), trail = C(170, 225, 255) } },
+	{ "MazoLava", "Mazo de lava", { handle = C(40, 25, 20), handleMaterial = Mat.Basalt, head = C(60, 30, 25), headMaterial = Mat.CrackedLava, cap = C(255, 110, 20), capMaterial = Mat.Neon, glow = C(255, 100, 20), sparkles = C(255, 150, 40), trail = C(255, 90, 20) } },
+	{ "MazoToxico", "Mazo tóxico", { handle = C(30, 35, 30), handleMaterial = Mat.Metal, head = C(110, 255, 60), headMaterial = Mat.Neon, ring = C(30, 30, 30), orb = C(160, 255, 90), glow = C(110, 255, 60), sparkles = C(160, 255, 90), shape = "round" } },
+	{ "MazoElectrico", "Mazo eléctrico", { handle = C(25, 25, 35), handleMaterial = Mat.Metal, head = C(60, 200, 255), headMaterial = Mat.ForceField, cap = C(255, 255, 120), capMaterial = Mat.Neon, glow = C(120, 220, 255), sparkles = C(255, 255, 160), trail = C(120, 220, 255) } },
+	{ "MazoDiamante", "Mazo de diamante", { handle = C(230, 235, 245), handleMaterial = Mat.Foil, head = C(185, 240, 255), headMaterial = Mat.Glass, cap = C(255, 255, 255), capMaterial = Mat.Neon, spike = C(220, 250, 255), glow = C(200, 245, 255), sparkles = C(255, 255, 255), shape = "double" } },
+	{ "MazoNeon", "Mazo de neón", { handle = C(20, 20, 25), handleMaterial = Mat.Metal, head = C(255, 40, 200), headMaterial = Mat.Neon, cap = C(40, 255, 240), capMaterial = Mat.Neon, ring = C(255, 255, 80), glow = C(255, 60, 220), trail = C(40, 255, 240) } },
+	{ "MazoPlasma", "Mazo de plasma", { handle = C(30, 20, 40), handleMaterial = Mat.Metal, head = C(255, 90, 255), headMaterial = Mat.ForceField, orb = C(255, 160, 255), glow = C(255, 90, 255), sparkles = C(255, 180, 255), trail = C(200, 80, 255), shape = "round" } },
+	{ "MazoSolar", "Mazo solar", { handle = C(255, 220, 120), handleMaterial = Mat.Foil, head = C(255, 170, 30), headMaterial = Mat.Neon, cap = C(255, 245, 200), capMaterial = Mat.Neon, ring = C(255, 120, 20), glow = C(255, 190, 60), sparkles = C(255, 230, 140), trail = C(255, 170, 30) } },
+	{ "MazoLunar", "Mazo lunar", { handle = C(60, 65, 90), handleMaterial = Mat.Metal, head = C(215, 220, 235), headMaterial = Mat.Slate, cap = C(140, 170, 255), capMaterial = Mat.Neon, orb = C(230, 235, 255), glow = C(170, 190, 255), sparkles = C(200, 215, 255), shape = "round" } },
+	{ "MazoTrueno", "Mazo del trueno", { handle = C(70, 50, 30), handleMaterial = Mat.Wood, head = C(150, 155, 170), headMaterial = Mat.Metal, cap = C(90, 200, 255), capMaterial = Mat.Neon, grip = C(120, 40, 30), spike = C(255, 255, 140), glow = C(120, 210, 255), trail = C(160, 230, 255), shape = "double" } },
+	{ "MazoDragon", "Mazo de dragón", { handle = C(60, 20, 20), handleMaterial = Mat.Slate, head = C(150, 20, 20), headMaterial = Mat.Slate, cap = C(255, 170, 40), capMaterial = Mat.Foil, spike = C(255, 200, 80), orb = C(255, 90, 20), glow = C(255, 80, 30), sparkles = C(255, 140, 40), trail = C(255, 60, 20) } },
+	{ "MazoGalactico", "Mazo galáctico", { handle = C(20, 15, 40), handleMaterial = Mat.Neon, head = C(60, 30, 140), headMaterial = Mat.Glass, cap = C(255, 120, 220), capMaterial = Mat.Neon, ring = C(120, 220, 255), glow = C(140, 90, 255), sparkles = C(200, 180, 255), trail = C(120, 90, 255), shape = "double" } },
+	{ "MazoCosmico", "Mazo cósmico", { handle = C(30, 10, 50), handleMaterial = Mat.Neon, head = C(130, 60, 255), headMaterial = Mat.Neon, cap = C(80, 220, 255), capMaterial = Mat.Neon, grip = C(255, 255, 255), glow = C(150, 100, 255), sparkles = C(180, 220, 255), trail = C(80, 220, 255), rainbow = true } },
+	{ "MazoVacio", "Mazo del vacío", { handle = C(10, 10, 12), handleMaterial = Mat.Neon, head = C(5, 5, 8), headMaterial = Mat.Glass, cap = C(170, 0, 255), capMaterial = Mat.Neon, ring = C(170, 0, 255), spike = C(20, 20, 25), orb = C(170, 0, 255), glow = C(140, 0, 255), sparkles = C(120, 40, 200), trail = C(90, 0, 180), shape = "double" } },
+	{ "MazoInfinito", "Mazo infinito", { handle = C(255, 255, 255), handleMaterial = Mat.Neon, head = C(255, 255, 255), headMaterial = Mat.Glass, cap = C(255, 220, 90), capMaterial = Mat.Neon, ring = C(255, 220, 90), orb = C(255, 255, 255), glow = C(255, 245, 200), sparkles = C(255, 255, 255), trail = C(255, 255, 255), rainbow = true, shape = "double" } },
+}
+
+-- 10 mazos de rebirth: solo se pueden comprar tras hacer rebirths y no se pierden.
+-- { id, nombre, rebirths necesarios, puesto de fuerza (como el mazo normal nº...), aspecto }
+local REBIRTH_HAMMERS = {
+	{ "MazoFenix", "Mazo del fénix", 1, 13, { handle = C(80, 30, 20), handleMaterial = Mat.Wood, head = C(255, 120, 30), headMaterial = Mat.Neon, cap = C(255, 220, 80), capMaterial = Mat.Neon, spike = C(255, 70, 30), glow = C(255, 130, 40), sparkles = C(255, 200, 80), trail = C(255, 90, 30) } },
+	{ "MazoKraken", "Mazo del kraken", 1, 15, { handle = C(20, 60, 70), handleMaterial = Mat.Slate, head = C(20, 140, 150), headMaterial = Mat.Glass, ring = C(240, 210, 130), orb = C(80, 255, 230), glow = C(60, 230, 220), sparkles = C(150, 255, 240), trail = C(40, 200, 220), shape = "round" } },
+	{ "MazoTitan", "Mazo del titán", 2, 17, { handle = C(70, 70, 75), handleMaterial = Mat.Metal, head = C(110, 110, 120), headMaterial = Mat.DiamondPlate, cap = C(255, 170, 30), capMaterial = Mat.Neon, ring = C(255, 170, 30), grip = C(40, 40, 40), glow = C(255, 170, 30), shape = "double" } },
+	{ "MazoSamurai", "Mazo samurái", 3, 19, { handle = C(25, 25, 30), handleMaterial = Mat.Fabric, head = C(200, 30, 40), headMaterial = Mat.SmoothPlastic, cap = C(240, 200, 90), capMaterial = Mat.Foil, grip = C(240, 240, 240), spike = C(230, 230, 235), sparkles = C(255, 180, 200), trail = C(255, 120, 160) } },
+	{ "MazoCyber", "Mazo cibernético", 4, 21, { handle = C(15, 15, 20), handleMaterial = Mat.Metal, head = C(25, 25, 35), headMaterial = Mat.Metal, cap = C(0, 255, 200), capMaterial = Mat.Neon, ring = C(255, 0, 140), orb = C(0, 255, 200), glow = C(0, 255, 200), trail = C(0, 255, 200), shape = "double" } },
+	{ "MazoAngel", "Mazo del ángel", 5, 23, { handle = C(250, 245, 230), handleMaterial = Mat.Marble, head = C(255, 255, 255), headMaterial = Mat.Marble, cap = C(255, 215, 100), capMaterial = Mat.Foil, ring = C(255, 230, 140), orb = C(255, 240, 180), glow = C(255, 240, 200), sparkles = C(255, 250, 220), trail = C(255, 245, 210), shape = "round" } },
+	{ "MazoDemonio", "Mazo del demonio", 6, 25, { handle = C(30, 5, 5), handleMaterial = Mat.Basalt, head = C(90, 0, 0), headMaterial = Mat.CrackedLava, cap = C(255, 30, 0), capMaterial = Mat.Neon, spike = C(20, 20, 20), orb = C(255, 30, 0), glow = C(255, 20, 0), sparkles = C(255, 80, 20), trail = C(200, 0, 0), shape = "double" } },
+	{ "MazoReyDorado", "Mazo del rey dorado", 8, 27, { handle = C(120, 20, 40), handleMaterial = Mat.Fabric, head = C(255, 200, 40), headMaterial = Mat.Foil, cap = C(255, 245, 200), capMaterial = Mat.Neon, ring = C(220, 30, 60), orb = C(255, 60, 90), grip = C(255, 200, 40), glow = C(255, 210, 90), sparkles = C(255, 235, 150), trail = C(255, 200, 40), shape = "double" } },
+	{ "MazoSupernova", "Mazo supernova", 10, 30, { handle = C(255, 200, 120), handleMaterial = Mat.Neon, head = C(255, 120, 40), headMaterial = Mat.ForceField, cap = C(255, 255, 220), capMaterial = Mat.Neon, ring = C(120, 200, 255), orb = C(255, 255, 255), spike = C(255, 230, 160), glow = C(255, 190, 120), sparkles = C(255, 240, 200), trail = C(255, 150, 60), rainbow = true, shape = "double" } },
+	{ "MazoOmega", "Mazo omega", 15, 33, { handle = C(5, 5, 5), handleMaterial = Mat.Neon, head = C(0, 0, 0), headMaterial = Mat.ForceField, cap = C(255, 255, 255), capMaterial = Mat.Neon, ring = C(255, 255, 255), orb = C(255, 255, 255), spike = C(255, 255, 255), glow = C(255, 255, 255), sparkles = C(255, 255, 255), trail = C(255, 255, 255), rainbow = true, shape = "double" } },
+}
+
+-- Daño, radio, etc. del mazo que estaría en el puesto "tier" de la lista
+local function tierStats(tier: number)
+	local K = HAMMER_CURVE
+	local t = math.clamp((tier - 1) / 29, 0, 1)
+	-- Al principio sube de medio en medio; luego crece cada vez más rápido
+	local damage = round1(math.max(0.5 + tier * 0.5, K.damageGrowth ^ (tier - 1)))
+	local radius = round1(K.firstRadius + (tier - 1) * K.radiusStep)
+	return {
+		damage = damage,
+		radius = radius,
+		range = math.floor(14 + radius * 0.8),
+		cooldown = round1((K.firstCooldown + (K.lastCooldown - K.firstCooldown) * t) * 100) / 100,
+		force = math.min(260, math.floor(40 + damage * 1.5 + tier * 3)),
+	}
+end
+
+local function headSizeFor(tier: number, shape: string?): Vector3
+	local s = 1 + math.min(tier, 33) * 0.025
+	if shape == "double" then
+		return Vector3.new(1.5 * s, 1.5 * s, 2.6 * s)
+	elseif shape == "round" then
+		return Vector3.new(1.3 * s, 1.3 * s, 2.3 * s)
+	end
+	return Vector3.new(1.2 * s, 1.2 * s, 2.1 * s)
+end
+
+Config.Hammers = {}
+for i, row in ipairs(NORMAL_HAMMERS) do
+	local hammer = tierStats(i)
+	hammer.id, hammer.name, hammer.look = row[1], row[2], row[3]
+	hammer.tier = i
+	hammer.rebirths = 0
+	hammer.price = i == 1 and 0 or nice(HAMMER_CURVE.firstPrice * HAMMER_CURVE.priceGrowth ^ (i - 2))
+	hammer.look.headSize = hammer.look.headSize or headSizeFor(i, hammer.look.shape)
+	table.insert(Config.Hammers, hammer)
+end
+for k, row in ipairs(REBIRTH_HAMMERS) do
+	local tier = row[4]
+	local hammer = tierStats(tier)
+	hammer.id, hammer.name, hammer.rebirths, hammer.look = row[1], row[2], row[3], row[5]
+	hammer.tier = tier
+	hammer.price = nice(2000 * 2.2 ^ (k - 1))
+	hammer.look.headSize = hammer.look.headSize or headSizeFor(tier, hammer.look.shape)
+	table.insert(Config.Hammers, hammer)
+end
 
 -- Consumibles: se compran por unidades y se gastan al usarlos.
 Config.Consumables = {
@@ -193,7 +178,16 @@ Config.Consumables = {
 	},
 }
 
--- Todas las herramientas juntas (mazos + consumibles)
+-- Pesa para entrenar la fuerza: todos la llevan siempre en la mochila
+Config.Training = {
+	id = "Pesa",
+	name = "Pesa",
+	cooldown = 0.7, -- segundos entre levantamientos
+	xp = 1, -- experiencia de Fuerza por levantamiento
+	range = 0,
+}
+
+-- Todas las herramientas juntas (mazos + consumibles + pesa)
 Config.Tools = {}
 for _, hammer in ipairs(Config.Hammers) do
 	hammer.kind = "hammer"
@@ -203,6 +197,17 @@ for _, item in ipairs(Config.Consumables) do
 	item.kind = "consumable"
 	table.insert(Config.Tools, item)
 end
+Config.Training.kind = "training"
+table.insert(Config.Tools, Config.Training)
+
+-- Mazos para el catálogo de la tienda, de más flojo a más fuerte
+Config.HammersByPower = table.clone(Config.Hammers)
+table.sort(Config.HammersByPower, function(a, b)
+	if a.tier ~= b.tier then
+		return a.tier < b.tier
+	end
+	return a.rebirths < b.rebirths
+end)
 
 -- Busca una herramienta por su id
 function Config.GetTool(id: string)
@@ -324,6 +329,64 @@ Config.Combo = {
 	BlocksPerLevel = 5, -- cada 5 bloques seguidos, +1 al multiplicador
 	MaxMultiplier = 5,
 }
+
+-- Estadísticas: suben de nivel con experiencia (XP) entrenando.
+--   Fuerza:      más daño con todo. Se entrena con la pesa y rompiendo bloques.
+--   Resistencia: más stamina para esprintar. Se entrena esprintando.
+--   Velocidad:   esprintas más rápido. Se entrena esprintando.
+Config.Stats = {
+	Order = { "Fuerza", "Resistencia", "Velocidad" },
+	MaxLevel = 100,
+	Info = {
+		Fuerza = { icon = "💪", how = "Levanta la pesa y rompe bloques" },
+		Resistencia = { icon = "🫁", how = "Esprinta (Shift o el botón de correr)" },
+		Velocidad = { icon = "⚡", how = "Esprinta (Shift o el botón de correr)" },
+	},
+	DamagePerStrength = 0.04, -- +4 % de daño por cada nivel de Fuerza
+	StaminaPerLevel = 5, -- +5 de stamina máxima por nivel de Resistencia
+	SpeedPerLevel = 0.2, -- +0.2 de velocidad al esprintar por nivel de Velocidad
+	XpPerBlock = 0.5, -- XP de Fuerza por bloque roto
+	XpPerSprintSecond = 1, -- XP de Resistencia y Velocidad por segundo esprintando
+}
+
+-- XP necesaria para pasar del nivel "level" al siguiente
+function Config.XpToNext(level: number): number
+	return math.floor(8 * level ^ 1.55)
+end
+
+-- Correr
+Config.Sprint = {
+	WalkSpeed = 16,
+	SprintSpeed = 24, -- con Velocidad nivel 1
+	MaxSprintSpeed = 44,
+	BaseStamina = 100,
+	Drain = 20, -- stamina por segundo esprintando
+	Regen = 18, -- stamina por segundo descansando
+	RegenDelay = 1, -- segundos sin correr antes de recuperar
+	MinToRestart = 20, -- si te quedas a 0, necesitas esto para volver a correr
+}
+
+-- Rebirth: vuelves a empezar (dinero, mazos normales y contratos) a cambio de
+-- ganar más dinero para siempre y poder comprar los mazos de rebirth.
+-- Se conservan: mazos de rebirth, estadísticas, explosivos y récords.
+Config.Rebirth = {
+	MoneyBonus = 0.5, -- +50 % de dinero por cada rebirth
+	XpBonus = 0.25, -- +25 % de XP de entrenamiento por cada rebirth
+	BaseCost = 100000, -- dinero que necesitas para el primer rebirth
+	CostGrowth = 1.6, -- cada rebirth cuesta esto × el anterior
+}
+
+-- Lo que cuesta hacer el rebirth número rebirths + 1
+function Config.RebirthCost(rebirths: number): number
+	local cost = Config.Rebirth.BaseCost * Config.Rebirth.CostGrowth ^ rebirths
+	local magnitude = 10 ^ (math.floor(math.log10(cost)) - 1)
+	return math.floor(cost / magnitude + 0.5) * magnitude
+end
+
+-- Multiplicador de dinero según los rebirths
+function Config.MoneyMultiplier(rebirths: number): number
+	return 1 + rebirths * Config.Rebirth.MoneyBonus
+end
 
 -- Volumen general de los efectos (1 = normal, 0.5 = la mitad)
 Config.SoundVolume = 0.35

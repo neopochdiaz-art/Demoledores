@@ -16,9 +16,10 @@ local mouse = player:GetMouse()
 
 local lastSwing = {} -- lastSwing[toolId]: cada herramienta tiene su propia espera
 
-local function playSwing(tool: Tool)
+local function playSwing(tool: Tool, lift: boolean?)
 	local base = tool.Grip
-	local down = base * CFrame.Angles(math.rad(-70), 0, 0)
+	-- El mazo baja de golpe; la pesa sube hasta el hombro
+	local down = if lift then base * CFrame.new(0, -1.2, 0.6) else base * CFrame.Angles(math.rad(-70), 0, 0)
 	local info = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local tween = TweenService:Create(tool, info, { Grip = down })
 	tween:Play()
@@ -46,7 +47,7 @@ local function setupTool(tool: Instance)
 		end
 		lastSwing[cfg.id] = now
 		Remotes.SwingTool:FireServer(mouse.Hit.Position)
-		task.spawn(playSwing, tool)
+		task.spawn(playSwing, tool, cfg.kind == "training")
 	end)
 end
 

@@ -517,5 +517,57 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		if root then
 			playSound(root, Config.Sounds.Hit, 0.6, 0.6)
 		end
+	elseif kind == "lift" then
+		-- "+1 💪" flotando al levantar la pesa
+		local float = makeLabel({
+			Size = UDim2.fromOffset(120, 36),
+			Position = UDim2.new(0.5 + (math.random() - 0.5) * 0.1, 0, 0.6, 0),
+			Text = "+1 💪",
+			TextColor3 = Color3.fromRGB(255, 150, 90),
+		})
+		TweenService:Create(float, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = float.Position - UDim2.fromScale(0, 0.1),
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		}):Play()
+		Debris:AddItem(float, 1)
+	elseif kind == "statup" or kind == "rebirth" then
+		local text
+		if kind == "statup" then
+			local statName, level = ...
+			local info = Config.Stats.Info[statName]
+			text = (info and info.icon or "⭐") .. " ¡" .. string.upper(statName) .. " NIVEL " .. level .. "!"
+		else
+			text = "🔁 ¡REBIRTH " .. (...) .. "!"
+		end
+		local banner = makeLabel({
+			Size = UDim2.fromOffset(520, 70),
+			Position = UDim2.new(0.5, 0, 0.32, 0),
+			Text = text,
+			TextColor3 = kind == "rebirth" and Color3.fromRGB(120, 230, 255) or Color3.fromRGB(255, 170, 60),
+		})
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.3
+		scale.Parent = banner
+		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		task.delay(1.8, function()
+			TweenService:Create(banner, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end)
+		Debris:AddItem(banner, 2.3)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local _, attachment = anchorAt(root.Position, 3)
+			burst(attachment, {
+				Texture = SPARK,
+				Color = ColorSequence.new(kind == "rebirth" and Color3.fromRGB(120, 230, 255) or Color3.fromRGB(255, 170, 60)),
+				LightEmission = 1,
+				Size = NumberSequence.new(0.7, 0),
+				Lifetime = NumberRange.new(0.6, 1.2),
+				Speed = NumberRange.new(10, 22),
+				SpreadAngle = Vector2.new(180, 180),
+			}, kind == "rebirth" and 120 or 50)
+			playSound(root, Config.Sounds.Glass, 0.7, kind == "rebirth" and 1.2 or 2.2)
+		end
 	end
 end)

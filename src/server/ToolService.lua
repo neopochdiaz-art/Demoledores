@@ -33,6 +33,11 @@ local function rewardBlocks(player: Player, broken: number, gold: number?)
 		DataService.AddMoney(player, gold * goldBonus)
 	end
 	DataService.AddBlocks(player, broken)
+	-- Romper también entrena la fuerza
+	local strengthUp = DataService.AddXp(player, "Fuerza", broken * Config.Stats.XpPerBlock)
+	if strengthUp then
+		Remotes.Effects:FireClient(player, "statup", "Fuerza", strengthUp)
+	end
 	local C = Config.Combo
 	local now = os.clock()
 	local combo = combos[player]
@@ -44,8 +49,7 @@ local function rewardBlocks(player: Player, broken: number, gold: number?)
 	end
 	combo.last = now
 	local multiplier = math.min(C.MaxMultiplier, 1 + math.floor(combo.count / C.BlocksPerLevel))
-	local money = broken * blockMoney * multiplier
-	DataService.AddMoney(player, money)
+	local money = DataService.AddMoney(player, broken * blockMoney * multiplier)
 	Remotes.Effects:FireClient(player, "combo", combo.count, multiplier, money)
 
 	-- ¿Nuevo récord de combo? Se avisa una vez por combo, a partir de 10
@@ -192,6 +196,37 @@ local function buildHammerParts(cfg)
 	handle.Massless = false
 	local headSize = look.headSize
 	local head = piece("Cabeza", headSize, CFrame.new(0, 2, 0), look.head, look.headMaterial)
+	if look.shape == "round" then
+		-- Cabeza redonda: un cilindro tumbado a lo largo del golpe
+		head.Shape = Enum.PartType.Cylinder
+		head.Size = Vector3.new(headSize.Z, headSize.Y, headSize.Y)
+		head:SetAttribute("Offset", CFrame.new(0, 2, 0) * CFrame.Angles(0, math.rad(90), 0))
+	elseif look.shape == "double" then
+		-- Cabeza enorme con dos bloques que sobresalen
+		for _, side in ipairs({ -1, 1 }) do
+			piece(
+				"Bloque",
+				Vector3.new(headSize.X * 1.2, headSize.Y * 1.2, headSize.Z * 0.28),
+				CFrame.new(0, 2, side * headSize.Z * 0.36),
+				look.head,
+				look.headMaterial
+			)
+		end
+	end
+	if look.ring then
+		piece("Aro", Vector3.new(headSize.X + 0.25, headSize.Y + 0.25, 0.35), CFrame.new(0, 2, 0), look.ring, Enum.Material.Neon)
+	end
+	if look.spike then
+		-- Pincho en un lado de la cabeza
+		local spike = piece("Pincho", Vector3.new(0.5, headSize.Y * 0.6, 1.2), CFrame.new(0, 2, -headSize.Z / 2 - 0.5) * CFrame.Angles(math.rad(-90), 0, 0), look.spike, Enum.Material.Metal)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Wedge
+		mesh.Parent = spike
+	end
+	if look.orb then
+		local orb = piece("Bola", Vector3.new(0.7, 0.7, 0.7), CFrame.new(0, -2.1, 0), look.orb, Enum.Material.Neon)
+		orb.Shape = Enum.PartType.Ball
+	end
 	if look.cap then
 		-- Remates en los dos extremos de la cabeza
 		for _, side in ipairs({ -1, 1 }) do
@@ -305,8 +340,41 @@ local function createBallTool(cfg)
 	return tool
 end
 
+-- Pesa: una barra con dos discos
+local function createTrainingTool(cfg)
+	local tool = newTool(cfg, "¡Haz clic para levantarla y ganar Fuerza!")
+	tool.Grip = CFrame.Angles(0, 0, math.rad(90))
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Shape = Enum.PartType.Cylinder
+	handle.Size = Vector3.new(3, 0.3, 0.3)
+	handle.Material = Enum.Material.Metal
+	handle.Color = Color3.fromRGB(190, 190, 200)
+	handle.CanCollide = false
+	handle.Parent = tool
+	for _, side in ipairs({ -1, 1 }) do
+		local plate = Instance.new("Part")
+		plate.Name = "Disco"
+		plate.Shape = Enum.PartType.Cylinder
+		plate.Size = Vector3.new(0.4, 1.4, 1.4)
+		plate.Material = Enum.Material.SmoothPlastic
+		plate.Color = Color3.fromRGB(35, 35, 40)
+		plate.CanCollide = false
+		plate.Massless = true
+		plate.CFrame = handle.CFrame * CFrame.new(side * 1.2, 0, 0)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = plate
+		weld.Parent = plate
+		plate.Parent = tool
+	end
+	return tool
+end
+
 local function createTool(cfg)
-	if cfg.explosive then
+	if cfg.kind == "training" then
+		return createTrainingTool(cfg)
+	elseif cfg.explosive then
 		return createDynamiteTool(cfg)
 	elseif cfg.projectile then
 		return createBallTool(cfg)
@@ -332,11 +400,11 @@ function ToolService.BuildDisplay(cfg): Model
 	return model
 end
 
--- El mejor mazo que tiene el jugador (el último de la lista que tenga)
+-- El mejor mazo que tiene el jugador (el que más daño hace)
 local function bestHammer(profile)
 	local best = nil
 	for _, hammer in ipairs(Config.Hammers) do
-		if profile.tools[hammer.id] then
+		if profile.tools[hammer.id] and (not best or hammer.damage > best.damage) then
 			best = hammer
 		end
 	end
@@ -359,6 +427,7 @@ function ToolService.RefreshTools(player: Player)
 	if best then
 		wanted[best.id] = best.name
 	end
+	wanted[Config.Training.id] = Config.Training.name
 	for _, item in ipairs(Config.Consumables) do
 		local count = profile.items[item.id] or 0
 		if count > 0 then
@@ -438,6 +507,20 @@ local function onSwing(player: Player, target)
 	end
 	swings[cfg.id] = now
 
+	if cfg.kind == "training" then
+		local level = DataService.AddXp(player, "Fuerza", cfg.xp)
+		Remotes.Effects:FireClient(player, "lift", level)
+		if level then
+			Remotes.Effects:FireClient(player, "statup", "Fuerza", level)
+		end
+		return
+	end
+
+	-- La Fuerza multiplica el daño de todo
+	local strength = DataService.GetStatLevel(player, "Fuerza")
+	cfg = table.clone(cfg)
+	cfg.damage *= 1 + (strength - 1) * Config.Stats.DamagePerStrength
+
 	local origin = head.Position
 	local offset = target - origin
 	local distance = offset.Magnitude
@@ -483,9 +566,21 @@ function ToolService.Buy(player: Player, toolId, count)
 	if not cfg or not profile then
 		return false, "Herramienta no encontrada"
 	end
+	if cfg.kind == "training" then
+		return false, "La pesa no se vende"
+	end
+	-- Hay que estar en la tienda para comprar
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or (root.Position - Config.Shop.Position).Magnitude > 45 then
+		return false, "Ve a la tienda para comprar"
+	end
 	if cfg.kind == "hammer" then
 		if profile.tools[cfg.id] then
 			return false, "Ya tienes el " .. cfg.name
+		end
+		if cfg.rebirths > profile.rebirths then
+			return false, "🔒 Necesitas " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 		end
 		if not DataService.SpendMoney(player, cfg.price) then
 			return false, "Te faltan " .. (cfg.price - profile.money) .. " $ para el " .. cfg.name
@@ -512,7 +607,12 @@ end
 function ToolService.Start()
 	Remotes.SwingTool.OnServerEvent:Connect(onSwing)
 	BuildingService.SetRewardHandler(rewardBlocks)
-	Remotes.BuyTool.OnServerInvoke = ToolService.Buy
+	Remotes.BuyTool.OnServerInvoke = function(player, toolId, count)
+		local ok, message = ToolService.Buy(player, toolId, count)
+		Remotes.Notify:FireClient(player, message)
+		Remotes.Effects:FireClient(player, ok and "buy" or "nobuy")
+		return ok, message
+	end
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastSwing[player] = nil
