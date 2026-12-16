@@ -109,7 +109,9 @@ uiScale.Parent = gui
 local function fitScreen()
 	local camera = workspace.CurrentCamera
 	if camera then
-		uiScale.Scale = math.clamp(camera.ViewportSize.Y / 720, 0.6, 1.15)
+		-- En pantallas táctiles, botones algo más grandes para los dedos
+		local smallest = game:GetService("UserInputService").TouchEnabled and 0.72 or 0.6
+		uiScale.Scale = math.clamp(camera.ViewportSize.Y / 720, smallest, 1.15)
 	end
 end
 fitScreen()
@@ -180,7 +182,8 @@ refreshMoney()
 -- Objetivo
 ------------------------------------------------------------------
 
-local goal = panel(gui, { Size = UDim2.fromOffset(250, 84), Position = UDim2.new(0, 12, 0.5, 6) })
+local isTouch = game:GetService("UserInputService").TouchEnabled and not game:GetService("UserInputService").KeyboardEnabled
+local goal = panel(gui, { Visible = not isTouch, Size = UDim2.fromOffset(250, 84), Position = UDim2.new(0, 12, 0.5, 6) })
 label(goal, "🎯 OBJETIVO", {
 	Size = UDim2.new(1, -24, 0, 22),
 	Position = UDim2.fromOffset(12, 6),
@@ -207,11 +210,17 @@ local function refreshLevel()
 	if contract then
 		goalLabel.Text = "Demuele: " .. contract.name .. " → serás " .. Config.GetRank(level + 1)
 	else
-		goalLabel.Text = "¡Eres DIOS DE LA DEMOLICIÓN! Sube en la clasificación 🏆"
+		local missing = (player:GetAttribute("RebirthCost") or 0) - (player:GetAttribute("Money") or 0)
+		goalLabel.Text = missing > 0 and "Te faltan " .. formatMoney(missing) .. " $ para hacer REBIRTH" or "¡Ya puedes hacer REBIRTH! Pulsa el botón azul 🔁"
 	end
 end
 player:GetAttributeChangedSignal("Level"):Connect(refreshLevel)
 player:GetAttributeChangedSignal("Rank"):Connect(refreshLevel)
+player:GetAttributeChangedSignal("Money"):Connect(function()
+	if (player:GetAttribute("Level") or 1) > #Config.Contracts then
+		refreshLevel()
+	end
+end)
 refreshLevel()
 
 ------------------------------------------------------------------
@@ -272,7 +281,7 @@ local function travelButton(text: string, order: number, color: Color3, where: s
 	-- A la derecha, a media altura: arriba a la derecha está la lista de jugadores
 	button.AnchorPoint = Vector2.new(1, 0.5)
 	-- Hay 4 botones en columna: estos 2 y STATS / REBIRTH (Progress.client.lua)
-	button.Position = UDim2.new(1, -12, 0.5, (order - 2.5) * 60)
+	button.Position = UDim2.new(1, -12, 0.5, (order - 2.5) * 60 - (isTouch and 45 or 0))
 	button.BackgroundColor3 = Color3.new(1, 1, 1)
 	button.Text = ""
 	button.AutoButtonColor = true

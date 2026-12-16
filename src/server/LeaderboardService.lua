@@ -54,42 +54,69 @@ function LeaderboardService.Start()
 		post.Parent = workspace
 	end
 
+	-- Marco dorado por detrás
+	local frame = Instance.new("Part")
+	frame.Anchored = true
+	frame.Size = Vector3.new(15, 18, 0.8)
+	frame.CFrame = board.CFrame * CFrame.new(0, 0, 0.2)
+	frame.Color = Color3.fromRGB(255, 196, 40)
+	frame.Material = Enum.Material.SmoothPlastic
+	frame.Parent = workspace
+
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 30
+	gui.PixelsPerStud = 40
 	gui.LightInfluence = 0
 	gui.Parent = board
 
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Parent = gui
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 16)
-	padding.Parent = gui
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(32, 38, 58)
+	back.BorderSizePixel = 0
+	back.Parent = gui
 
-	local function label(text, height, color, font)
+	local function label(parent, text, position, size, color, font)
 		local l = Instance.new("TextLabel")
-		l.Size = UDim2.new(0.92, 0, 0, height)
+		l.Position = position
+		l.Size = size
 		l.BackgroundTransparency = 1
-		l.Font = font or Enum.Font.GothamBold
+		l.Font = font or Enum.Font.FredokaOne
 		l.TextScaled = true
 		l.TextColor3 = color
-		l.TextXAlignment = Enum.TextXAlignment.Left
 		l.Text = text
-		l.Parent = gui
+		l.Parent = parent
 		return l
 	end
 
-	local title = label("🏆 MEJORES DEMOLEDORES", 60, Color3.fromRGB(255, 210, 60), Enum.Font.LuckiestGuy)
-	title.TextXAlignment = Enum.TextXAlignment.Center
-	local subtitle = label("Dinero ganado en total", 28, Color3.fromRGB(180, 180, 190), Enum.Font.Gotham)
-	subtitle.TextXAlignment = Enum.TextXAlignment.Center
-	local MEDALS = { Color3.fromRGB(255, 210, 60), Color3.fromRGB(210, 210, 220), Color3.fromRGB(220, 140, 80) }
+	local header = Instance.new("Frame")
+	header.Size = UDim2.fromScale(1, 0.17)
+	header.BackgroundColor3 = Color3.fromRGB(255, 196, 40)
+	header.BorderSizePixel = 0
+	header.Parent = back
+	label(header, "🏆 MEJORES DEMOLEDORES", UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.92, 0.5), Color3.fromRGB(40, 32, 20), Enum.Font.LuckiestGuy)
+	local subtitle = label(header, "", UDim2.fromScale(0.1, 0.64), UDim2.fromScale(0.8, 0.26), Color3.fromRGB(96, 70, 20))
+
+	-- Una fila por puesto: número, nombre y dinero
+	local MEDALS = { Color3.fromRGB(255, 205, 60), Color3.fromRGB(205, 212, 225), Color3.fromRGB(224, 146, 88) }
+	local WHITE = Color3.new(1, 1, 1)
 	local rows = {}
 	for i = 1, TOP do
-		rows[i] = label("", 34, MEDALS[i] or Color3.new(1, 1, 1))
+		local row = Instance.new("Frame")
+		row.Position = UDim2.fromScale(0.03, 0.185 + (i - 1) * 0.08)
+		row.Size = UDim2.fromScale(0.94, 0.072)
+		row.BackgroundColor3 = i % 2 == 1 and Color3.fromRGB(50, 58, 86) or Color3.fromRGB(42, 49, 73)
+		row.BorderSizePixel = 0
+		row.Parent = back
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.25, 0)
+		corner.Parent = row
+		label(row, tostring(i), UDim2.fromScale(0.01, 0.14), UDim2.fromScale(0.1, 0.72), MEDALS[i] or Color3.fromRGB(150, 160, 190))
+		local name = label(row, "", UDim2.fromScale(0.13, 0.16), UDim2.fromScale(0.53, 0.68), MEDALS[i] or WHITE)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		local score = label(row, "", UDim2.fromScale(0.67, 0.18), UDim2.fromScale(0.31, 0.64), Color3.fromRGB(130, 240, 140))
+		score.TextXAlignment = Enum.TextXAlignment.Right
+		rows[i] = { name = name, score = score }
 	end
 
 	local function refresh()
@@ -113,11 +140,17 @@ function LeaderboardService.Start()
 		end
 		for i = 1, TOP do
 			local entry = entries[i]
-			rows[i].Text = entry and (i .. ". " .. nameOf(entry.userId) .. "  —  " .. format(entry.score) .. " $") or ""
+			rows[i].name.Text = entry and nameOf(entry.userId) or "---"
+			rows[i].score.Text = entry and format(entry.score) .. " $" or ""
 		end
 	end
 
 	task.spawn(function()
+		-- Al empezar, varias pasadas seguidas para que el panel no salga vacío
+		for _ = 1, 4 do
+			pcall(refresh)
+			task.wait(4)
+		end
 		while true do
 			pcall(refresh)
 			task.wait(Config.LeaderboardRefresh)

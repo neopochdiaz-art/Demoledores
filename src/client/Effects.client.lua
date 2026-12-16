@@ -305,6 +305,7 @@ end
 local cinemaGui = Instance.new("ScreenGui")
 cinemaGui.Name = "DemoledoresCine"
 cinemaGui.IgnoreGuiInset = true
+local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMisiones" }
 cinemaGui.DisplayOrder = -1 -- por detrás de la interfaz, para no taparla
 cinemaGui.ResetOnSpawn = false
 cinemaGui.Parent = player:WaitForChild("PlayerGui")
@@ -347,6 +348,13 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 	cinemaToken += 1
 	local myToken = cinemaToken
 	camera.CameraType = Enum.CameraType.Scriptable
+	-- Sin la barra de stamina ni los botones, para que no pisen el título
+	for _, name in ipairs(HIDDEN_IN_CINEMA) do
+		local hidden = player.PlayerGui:FindFirstChild(name)
+		if hidden then
+			hidden.Enabled = false
+		end
+	end
 	for _, b in ipairs(bars) do
 		TweenService:Create(b, TweenInfo.new(0.4), { Size = UDim2.fromScale(1, 0.1) }):Play()
 	end
@@ -374,6 +382,12 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 		if t >= 1 then
 			connection:Disconnect()
 			camera.CameraType = Enum.CameraType.Custom
+			for _, name in ipairs(HIDDEN_IN_CINEMA) do
+				local hidden = player.PlayerGui:FindFirstChild(name)
+				if hidden then
+					hidden.Enabled = true
+				end
+			end
 			cinemaTitle.Visible = false
 			cinemaSub.Visible = false
 			for _, b in ipairs(bars) do

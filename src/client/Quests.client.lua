@@ -7,6 +7,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 
@@ -55,6 +56,7 @@ end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "DemoledoresMisiones"
+gui.DisplayOrder = 2
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 local uiScale = Instance.new("UIScale")
@@ -62,7 +64,9 @@ uiScale.Parent = gui
 local function fitScreen()
 	local camera = workspace.CurrentCamera
 	if camera then
-		uiScale.Scale = math.clamp(camera.ViewportSize.Y / 720, 0.6, 1.15)
+		-- En pantallas táctiles, botones algo más grandes para los dedos
+		local smallest = game:GetService("UserInputService").TouchEnabled and 0.72 or 0.6
+		uiScale.Scale = math.clamp(camera.ViewportSize.Y / 720, smallest, 1.15)
 	end
 end
 fitScreen()
@@ -70,18 +74,20 @@ if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitScreen)
 end
 
--- Botón (a la izquierda, debajo de AJUSTES)
+-- Botón: tercer icono de la fila de la izquierda (los otros están en Progress.client.lua)
+local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local button = Instance.new("TextButton")
 button.Name = "BotonMisiones"
-button.Size = UDim2.fromOffset(250, 40)
-button.Position = UDim2.new(0, 12, 0.5, 198)
+button.Size = UDim2.fromOffset(58, 60)
+button.Position = UDim2.new(0, 12 + 2 * 64, 0.5, isTouch and 8 or 100)
 button.BackgroundColor3 = Color3.new(1, 1, 1)
 button.Text = ""
 button.AutoButtonColor = true
 gradient(button, Color3.fromRGB(200, 150, 50), Color3.fromRGB(140, 100, 30))
 decorate(button, 10)
 button.Parent = gui
-local buttonText = label(button, "📜 MISIONES", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Font = TITLE_FONT })
+label(button, "📜", { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 4) })
+local buttonText = label(button, "MISIONES", { Size = UDim2.new(1, -6, 0, 15), Position = UDim2.new(0, 3, 1, -19), Font = TITLE_FONT })
 local buttonScale = Instance.new("UIScale")
 buttonScale.Parent = button
 
@@ -118,7 +124,7 @@ close.Text = ""
 gradient(close, Color3.fromRGB(220, 70, 70), Color3.fromRGB(150, 45, 45))
 decorate(close, 10)
 close.Parent = window
-label(close, "X", { Size = UDim2.fromScale(1, 1), Font = TITLE_FONT })
+label(close, "X", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.16), Font = TITLE_FONT })
 close.Activated:Connect(function()
 	window.Visible = false
 end)
@@ -188,7 +194,7 @@ local function refresh()
 			end
 		end
 	end
-	buttonText.Text = "📜 MISIONES " .. done .. "/" .. #quests
+	buttonText.Text = "HOY " .. done .. "/" .. #quests
 	-- Saltito del botón cuando algo avanza (no la primera vez)
 	if lastTotal >= 0 and (total > lastTotal + 0.001 or done ~= lastDone) then
 		buttonScale.Scale = 1.12
@@ -202,9 +208,16 @@ refresh()
 button.Activated:Connect(function()
 	window.Visible = not window.Visible
 	if window.Visible then
+		player:SetAttribute("Ventana", "misiones")
 		refresh()
 		windowScale.Scale = 0.7
 		TweenService:Create(windowScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+end)
+
+player:GetAttributeChangedSignal("Ventana"):Connect(function()
+	if player:GetAttribute("Ventana") ~= "misiones" then
+		window.Visible = false
 	end
 end)
 

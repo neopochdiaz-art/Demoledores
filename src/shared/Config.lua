@@ -152,12 +152,12 @@ Config.Consumables = {
 	{
 		id = "Dinamita",
 		name = "Dinamita",
-		price = 120, -- por unidad
-		damage = 6,
-		radius = 9,
-		range = 40,
+		price = 200, -- por unidad
+		damage = 14,
+		radius = 10,
+		range = 60,
 		cooldown = 1,
-		force = 110,
+		force = 130,
 		color = Color3.fromRGB(200, 40, 40),
 		explosive = true, -- se coloca donde apuntas y explota tras la mecha
 		fuse = 1.5, -- segundos de mecha
@@ -165,12 +165,12 @@ Config.Consumables = {
 	{
 		id = "Bola",
 		name = "Bola de demolición",
-		price = 350, -- por unidad
-		damage = 8,
-		radius = 4.5,
+		price = 450, -- por unidad
+		damage = 20,
+		radius = 6,
 		range = 0,
 		cooldown = 1.5,
-		force = 60,
+		force = 90,
 		color = Color3.fromRGB(45, 45, 50),
 		projectile = true, -- lanza una bola de hierro gigante con física real
 		speed = 130, -- velocidad de lanzamiento
@@ -339,7 +339,7 @@ Config.Stats = {
 	MaxLevel = 100,
 	Info = {
 		Fuerza = { icon = "💪", how = "Levanta la pesa y rompe bloques" },
-		Resistencia = { icon = "🫁", how = "Esprinta (Shift o el botón de correr)" },
+		Resistencia = { icon = "❤️", how = "Esprinta (Shift o el botón de correr)" },
 		Velocidad = { icon = "⚡", how = "Esprinta (Shift o el botón de correr)" },
 	},
 	DamagePerStrength = 0.04, -- +4 % de daño por cada nivel de Fuerza

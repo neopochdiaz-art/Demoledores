@@ -185,6 +185,10 @@ local function buildGround(world)
 		fill(center.X - 30, center.X + 30, center.Z - 30, center.Z + 30, -12, -0.1, M.Ground)
 	end
 
+	-- Ni debajo de la tienda
+	local shop = Config.Shop.Position
+	fill(shop.X - 16, shop.X + 15, shop.Z - 13, shop.Z + 13, -12, -0.1, M.Ground)
+
 	if not terrain:FindFirstChildOfClass("Clouds") then
 		local clouds = Instance.new("Clouds")
 		clouds.Cover = 0.58
@@ -264,7 +268,8 @@ local function buildPlaza(world)
 	for i, from in ipairs(poles) do
 		local to = poles[i % #poles + 1]
 		local last = from
-		for k = 1, 7 do
+		-- El tramo 3 pasaría por delante del panel de clasificación
+		for k = 1, i == 3 and 0 or 7 do
 			local t = k / 7
 			local at = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * 2.5, 0)
 			block(plaza, Vector3.new(0.12, 0.12, (at - last).Magnitude), CFrame.lookAt((at + last) / 2, at), Color3.fromRGB(30, 30, 35))
@@ -282,25 +287,51 @@ local function buildPlaza(world)
 		for _, x in ipairs({ -7, 7 }) do
 			block(arch, Vector3.new(2.4, 14, 2.4), CFrame.new(x, 7, z), Color3.fromRGB(255, 190, 40), M.Metal, true, true)
 			block(arch, Vector3.new(3.2, 1.2, 3.2), CFrame.new(x, 0.6, z), Color3.fromRGB(60, 60, 65), M.Concrete, true, true)
-			ball(arch, 2.2, Vector3.new(x, 15, z), Color3.fromRGB(255, 225, 150), M.Neon)
+			ball(arch, 2, Vector3.new(x, 17.4, z), Color3.fromRGB(255, 225, 150), M.Neon)
 		end
-		local banner = block(arch, Vector3.new(16, 4.5, 1), CFrame.new(0, 12.5, z), Color3.fromRGB(28, 28, 34), M.Metal, true, true)
+		-- El cartel sobresale por delante y por detrás de los postes, para que no lo tapen
+		block(arch, Vector3.new(21, 6, 2.8), CFrame.new(0, 13.5, z), Color3.fromRGB(255, 190, 40), M.SmoothPlastic, true, true)
+		local banner = block(arch, Vector3.new(20.2, 5.2, 3.2), CFrame.new(0, 13.5, z), Color3.fromRGB(26, 30, 40), M.SmoothPlastic, true, true)
 		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
 			local gui = Instance.new("SurfaceGui")
 			gui.Face = face
 			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			gui.PixelsPerStud = 30
+			gui.PixelsPerStud = 45
 			gui.LightInfluence = 0
 			gui.Parent = banner
+			-- Franjas de obra arriba y abajo
+			for _, y in ipairs({ 0, 0.87 }) do
+				local strip = Instance.new("Frame")
+				strip.Size = UDim2.fromScale(1, 0.13)
+				strip.Position = UDim2.fromScale(0, y)
+				strip.BackgroundColor3 = Color3.fromRGB(255, 190, 40)
+				strip.BorderSizePixel = 0
+				strip.ClipsDescendants = true
+				strip.Parent = gui
+				for i = 0, 15 do
+					local stripe = Instance.new("Frame")
+					stripe.AnchorPoint = Vector2.new(0.5, 0.5)
+					stripe.Position = UDim2.fromScale((i + 0.5) / 16, 0.5)
+					stripe.Size = UDim2.new(0, 26, 3, 0)
+					stripe.Rotation = 35
+					stripe.BackgroundColor3 = Color3.fromRGB(26, 30, 40)
+					stripe.BorderSizePixel = 0
+					stripe.Parent = strip
+				end
+			end
 			local text = Instance.new("TextLabel")
-			text.Size = UDim2.fromScale(0.94, 0.8)
-			text.Position = UDim2.fromScale(0.03, 0.1)
+			text.Size = UDim2.fromScale(0.92, 0.64)
+			text.Position = UDim2.fromScale(0.04, 0.18)
 			text.BackgroundTransparency = 1
 			text.Font = Enum.Font.LuckiestGuy
 			text.TextScaled = true
-			text.TextColor3 = Color3.fromRGB(255, 200, 40)
+			text.TextColor3 = Color3.fromRGB(255, 244, 220)
 			text.Text = "DEMOLEDORES"
 			text.Parent = gui
+			local outline = Instance.new("UIStroke")
+			outline.Color = Color3.fromRGB(224, 92, 30)
+			outline.Thickness = 5
+			outline.Parent = text
 		end
 	end
 

@@ -14,6 +14,28 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local mouse = player:GetMouse()
 
+-- Punto al que apuntas. mouse.Hit choca con tu propio personaje (y con lo que
+-- llevas en la mano), así que lanzamos un rayo que lo atraviesa.
+local aimParams = RaycastParams.new()
+aimParams.FilterType = Enum.RaycastFilterType.Exclude
+local function aimPoint(): Vector3
+	local ray = mouse.UnitRay
+	local ignore = { player.Character }
+	for _ = 1, 6 do
+		aimParams.FilterDescendantsInstances = ignore
+		local result = workspace:Raycast(ray.Origin, ray.Direction * 1000, aimParams)
+		if not result then
+			break
+		end
+		-- También atraviesa lo invisible y las bolas que ya has lanzado
+		if result.Instance.Name ~= "BolaDemolicion" and (result.Instance:IsA("Terrain") or result.Instance.Transparency < 0.95) then
+			return result.Position
+		end
+		table.insert(ignore, result.Instance)
+	end
+	return ray.Origin + ray.Direction * 300
+end
+
 local lastSwing = {} -- lastSwing[toolId]: cada herramienta tiene su propia espera
 
 local function playSwing(tool: Tool, lift: boolean?)
@@ -46,7 +68,7 @@ local function setupTool(tool: Instance)
 			return
 		end
 		lastSwing[cfg.id] = now
-		Remotes.SwingTool:FireServer(mouse.Hit.Position)
+		Remotes.SwingTool:FireServer(aimPoint())
 		task.spawn(playSwing, tool, cfg.kind == "training")
 	end)
 end

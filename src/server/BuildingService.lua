@@ -13,6 +13,8 @@
 	- Un trozo que cae rápido rompe lo que golpea (y se rompe él).
 	- Dentro hay escaleras, tabiques (habitaciones) y muebles soldados al suelo:
 	  caen con su planta y salen volando al golpearlos.
+	- Los adornos (ventanas, balcones, tejados...) van pegados a un bloque: no chocan,
+	  no cuentan para el porcentaje y desaparecen cuando se rompe su bloque.
 ]]
 
 local Players = game:GetService("Players")
@@ -20,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Adornos = require(script.Parent.Adornos)
 local DataService = require(script.Parent.DataService)
 local Furniture = require(script.Parent.Furniture)
 
@@ -30,13 +33,6 @@ local BuildingService = {}
 local B = Config.Building
 local D = Config.Demolition
 local P = Config.Physics
-
-local WALL_COLORS = {
-	Color3.fromRGB(196, 112, 82), -- ladrillo
-	Color3.fromRGB(214, 200, 170), -- beige
-	Color3.fromRGB(160, 170, 180), -- gris
-	Color3.fromRGB(120, 150, 110), -- verde
-}
 
 local INTERIOR_COLORS = {
 	Color3.fromRGB(240, 230, 200),
@@ -62,7 +58,7 @@ local plotFolder: Folder
 
 --[[
 	Parcelas: hasta 8 jugadores, cada uno con su propia obra.
-	plots[i] = { index, center, flip (1 o -1: hacia dónde mira la entrada), owner, building, signText }
+	plots[i] = { index, center, flip (1 o -1: hacia dónde mira la entrada), owner, building, signs }
 ]]
 local plots = {}
 -- Qué edificio es dueño de cada pieza (para saber a quién afecta un golpe)
@@ -97,14 +93,144 @@ end
 -- Elige qué contrato construir (lo pone Main según el nivel de los jugadores)
 local contractPicker: ((Player) -> number)? = nil
 
--- Estilos de edificio: tipo de pared, color y ventanas
+-- Estilos de edificio: de qué están hechas las paredes (peso y física)
 local STYLES = {
-	ladrillo = { kind = "wall" },
-	acero = { kind = "steel", color = Color3.fromRGB(120, 140, 160) },
-	cristal = { kind = "steel", color = Color3.fromRGB(200, 215, 230), windowChance = 0.75 },
-	piedra = { kind = "stone", color = Color3.fromRGB(130, 125, 115), windowChance = 0.1 },
-	oro = { kind = "goldwall", color = Color3.fromRGB(255, 200, 60), windowChance = 0.3 },
+	ladrillo = "wall",
+	acero = "steel",
+	cristal = "steel",
+	piedra = "stone",
+	oro = "goldwall",
 }
+
+local MAX_TRIMS = 320 -- límite de adornos por edificio (rendimiento en móvil)
+
+local M = Enum.Material
+local rgb = Color3.fromRGB
+--[[
+	Aspecto de cada contrato (si no está aquí, se usa el de su estilo).
+	walls = posibles fachadas { material, color }   corner = esquinas { material, color }
+	trim = marcos y cornisas   roof = "tejado", "azotea" o "almenas"
+	curtain = { color del cristal } para fachadas enteras de cristal
+	balcony, band, flowers, ac = balcones, franjas entre plantas, flores, aires de pared
+	shop = rótulo de la tienda de abajo   awning = toldo   top = aparatos de la azotea
+]]
+local LOOKS = {
+	["Caseta"] = {
+		walls = { { M.WoodPlanks, rgb(126, 160, 146) }, { M.WoodPlanks, rgb(176, 92, 74) }, { M.WoodPlanks, rgb(112, 146, 178) } },
+		trim = rgb(242, 238, 228),
+		roof = "tejado",
+		roofColor = rgb(98, 72, 62),
+		roofMaterial = M.RoofShingles,
+		flowers = true,
+		chimney = true,
+	},
+	["Casa"] = {
+		walls = { { M.Plaster, rgb(238, 222, 188) }, { M.Plaster, rgb(206, 220, 226) }, { M.Plaster, rgb(232, 196, 170) } },
+		corner = { M.Brick, rgb(172, 98, 76) },
+		trim = rgb(248, 246, 240),
+		roof = "tejado",
+		roofColor = rgb(178, 84, 58),
+		roofMaterial = M.ClayRoofTiles,
+		flowers = true,
+		balcony = true,
+		band = true,
+		chimney = true,
+	},
+	["Bloque de pisos"] = {
+		walls = { { M.Brick, rgb(168, 84, 64) }, { M.Brick, rgb(188, 140, 98) } },
+		corner = { M.Brick, rgb(128, 66, 54) },
+		trim = rgb(232, 222, 202),
+		roof = "azotea",
+		balcony = true,
+		band = true,
+		ac = true,
+		shop = "PANADERÍA",
+		awning = "ToldoRojo",
+		top = { "Deposito", "AireAzotea" },
+	},
+	["Torre"] = {
+		walls = { { M.Concrete, rgb(214, 206, 192) }, { M.Plaster, rgb(226, 204, 168) } },
+		corner = { M.Concrete, rgb(70, 110, 118) },
+		trim = rgb(58, 92, 100),
+		roof = "azotea",
+		balcony = true,
+		band = true,
+		ac = true,
+		shop = "CAFETERÍA",
+		awning = "ToldoVerde",
+		top = { "AireAzotea", "Antena", "AireAzotea" },
+	},
+	["Hotel"] = {
+		walls = { { M.Plaster, rgb(240, 214, 200) }, { M.Plaster, rgb(244, 232, 206) } },
+		corner = { M.Limestone, rgb(236, 226, 206) },
+		trim = rgb(214, 172, 92),
+		roof = "azotea",
+		balcony = true,
+		band = true,
+		flowers = true,
+		shop = "★ RECEPCIÓN ★",
+		awning = "ToldoAzul",
+		bigSign = "HOTEL",
+		top = { "AireAzotea", "Deposito" },
+	},
+	["Rascacielos de acero"] = {
+		walls = { { M.Metal, rgb(128, 138, 150) } },
+		corner = { M.Metal, rgb(122, 132, 146) },
+		trim = rgb(96, 104, 116),
+		curtain = { rgb(120, 164, 196), rgb(104, 148, 182) },
+		roof = "azotea",
+		band = true,
+		top = { "Antena", "AireAzotea", "AireAzotea" },
+	},
+	["Torre de cristal"] = {
+		walls = { { M.Metal, rgb(214, 222, 230) } },
+		corner = { M.Glass, rgb(74, 138, 172) },
+		trim = rgb(236, 240, 244),
+		curtain = { rgb(86, 160, 196), rgb(104, 178, 210) },
+		roof = "azotea",
+		band = true,
+		top = { "AireAzotea", "Antena" },
+	},
+	["Fortaleza"] = {
+		walls = { { M.Cobblestone, rgb(146, 140, 130) } },
+		corner = { M.Slate, rgb(112, 108, 102) },
+		trim = rgb(92, 86, 80),
+		roof = "almenas",
+		band = true,
+		flags = rgb(176, 40, 44),
+	},
+	["Megatorre"] = {
+		walls = { { M.Metal, rgb(52, 56, 68) } },
+		corner = { M.DiamondPlate, rgb(38, 42, 52) },
+		trim = rgb(28, 30, 38),
+		curtain = { rgb(40, 66, 96) },
+		roof = "azotea",
+		neon = rgb(60, 220, 255),
+		band = true,
+		top = { "Antena", "AireAzotea", "Antena" },
+	},
+	["Palacio dorado"] = {
+		walls = { { M.Marble, rgb(246, 238, 222) } },
+		corner = { M.Foil, rgb(255, 204, 72) },
+		trim = rgb(236, 182, 56),
+		roof = "almenas",
+		balcony = true,
+		band = true,
+		domes = rgb(255, 206, 80),
+		flags = rgb(120, 40, 150),
+	},
+}
+local STYLE_LOOKS = {
+	ladrillo = LOOKS["Bloque de pisos"],
+	acero = LOOKS["Rascacielos de acero"],
+	cristal = LOOKS["Torre de cristal"],
+	piedra = LOOKS["Fortaleza"],
+	oro = LOOKS["Palacio dorado"],
+}
+
+-- Cristales: casi todos reflejan el cielo y algunos tienen la luz encendida
+local GLASS_COLORS = { rgb(120, 170, 200), rgb(120, 170, 200), rgb(96, 146, 180), rgb(255, 214, 140) }
+
 -- Función que paga los bloques rotos (la pone ToolService). Se usa para la TNT en cadena.
 local rewardHandler: ((Player, number, number) -> ())? = nil
 local explodeTnt -- se define más abajo
@@ -155,8 +281,9 @@ local function applyGold(part: BasePart)
 	light.Parent = part
 end
 
-local function makePart(model, size: Vector3, cframe: CFrame, kind: string, color: Color3)
-	local part = Instance.new("Part")
+-- shell = pieza ya hecha (un muro con hueco); si no hay, se crea una Part
+local function makePart(model, size: Vector3, cframe: CFrame, kind: string, color: Color3, shell: BasePart?)
+	local part = shell or Instance.new("Part")
 	part.Size = size
 	part.CFrame = cframe
 	part.Anchored = false
@@ -395,6 +522,11 @@ local function removePart(part: BasePart)
 	end
 	part.CanCollide = false
 	part.Anchored = true
+	for _, trim in ipairs(part:GetChildren()) do
+		if trim:IsA("BasePart") then
+			TweenService:Create(trim, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+		end
+	end
 	local tween = TweenService:Create(part, TweenInfo.new(0.6), { Transparency = 1 })
 	tween.Completed:Connect(function()
 		part:Destroy()
@@ -414,10 +546,10 @@ local function build(contract, plot)
 		return Vector3.new(v.X * flip, v.Y, v.Z * flip)
 	end
 	local cell = B.CellSize
-	local style = STYLES[contract.style] or STYLES.ladrillo
-	local wallColor = style.color or WALL_COLORS[math.random(1, #WALL_COLORS)]
-	local wallKind = style.kind
-	local windowChance = style.windowChance or B.WindowChance
+	local wallKind = STYLES[contract.style] or "wall"
+	local look = LOOKS[contract.name] or STYLE_LOOKS[contract.style] or STYLE_LOOKS.ladrillo
+	local facade = look.walls[math.random(1, #look.walls)]
+	local wallColor = facade[2]
 	local toughness = contract.toughness or 1
 	local function hpOf(base: number): number
 		return math.ceil(base * toughness)
@@ -477,8 +609,65 @@ local function build(contract, plot)
 		end
 	end
 
+	-- Bloque de pared. out = hacia qué lado da (local). template = muro con hueco,
+	-- "Cortina" (todo cristal) o nil (macizo)
+	local inset = (cell - B.WallThickness) / 2
+	local facades = {} -- datos de cada bloque de pared, para ponerle adornos
+	local function addWall(x, y, z, worldY, out: Vector3, isCorner: boolean, template: string?)
+		if count >= B.MaxParts then
+			return nil
+		end
+		local cf = CFrame.lookAlong(cellPos(x, z) + Vector3.new(0, worldY + B.WallHeight / 2, 0), L(out))
+		local size = Vector3.new(cell, B.WallHeight, isCorner and cell or B.WallThickness)
+		if not isCorner then
+			cf *= CFrame.new(0, 0, -inset)
+		end
+		local curtain = template == "Cortina"
+		local shell = template and not curtain and Adornos.Block(template) or nil
+		local part = makePart(model, size, cf, curtain and "window" or wallKind, wallColor, shell)
+		if curtain then
+			part.Color = look.curtain[math.random(1, #look.curtain)]
+			part.Transparency = 0.12
+			part.Reflectance = 0.28
+		else
+			local paint = isCorner and look.corner or facade
+			part.Material = paint[1]
+			part.Color = paint[2]
+			part.Reflectance = paint[1] == M.Glass and 0.28 or 0
+			if shell then
+				part.Name = "window" -- suena a cristal al romperse
+			end
+		end
+		grid[key(x, y, z)] = part
+		register(part, hpOf(curtain and B.WindowHealth or B.WallHealth))
+		table.insert(facades, { part = part, cf = cf, x = x, z = z, out = out, corner = isCorner, template = template })
+		return part
+	end
+
+	-- ¿Qué ventana toca aquí? Las ventanas van en columnas simétricas
+	local function windowAt(floor, k, x, z, out: Vector3): string?
+		if out.Z == -1 and floor == 0 then
+			return nil -- la pared de atrás de la planta baja es maciza
+		end
+		if look.curtain then
+			return (floor > 0 or k > 0) and "Cortina" or nil
+		end
+		if look.shop and floor == 0 and out.Z == 1 then
+			return k == 0 and "MuroTienda" or nil
+		end
+		local along, size = x, contract.width
+		if out.X ~= 0 then
+			along, size = z, contract.depth
+		end
+		if math.min(along, size - 1 - along) % 2 == 1 then
+			return k == 0 and "MuroBajo" or "MuroAlto"
+		end
+		return nil
+	end
+
 	local groundWalls = {} -- paredes de la planta baja (candidatas a bloque dorado)
 	local upperWalls = {} -- paredes de otras plantas (candidatas a TNT)
+	local upperCorners = {} -- esquinas de otras plantas (TNT si todo lo demás es cristal)
 
 	-- Interior: escaleras si hay varias plantas y sitio, tabiques si es ancho
 	local interior = contract.width >= 4 and contract.depth >= 4
@@ -511,27 +700,21 @@ local function build(contract, plot)
 					-- La puerta mira hacia el punto de aparición y mide 2 bloques de alto
 					local isDoor = floor == 0 and k <= 1 and z == contract.depth - 1 and x == doorX
 					if isEdge and not isDoor then
-						local isWindow = k == B.WallBlocksPerFloor - 1
-							and not isCorner
-							and math.random() < windowChance
-						-- Paredes finas pegadas al borde: dejan sitio dentro para las habitaciones
-						local size, shift = Vector3.new(cell, B.WallHeight, cell), Vector3.zero
-						local inset = (cell - B.WallThickness) / 2
-						if not isCorner and (x == 0 or x == contract.width - 1) then
-							size = Vector3.new(B.WallThickness, B.WallHeight, cell)
-							shift = Vector3.new(x == 0 and -inset or inset, 0, 0)
-						elseif not isCorner then
-							size = Vector3.new(cell, B.WallHeight, B.WallThickness)
-							shift = Vector3.new(0, 0, z == 0 and -inset or inset)
+						local out = Vector3.new(x == 0 and -1 or 1, 0, 0)
+						if z == 0 or z == contract.depth - 1 then
+							out = Vector3.new(0, 0, z == 0 and -1 or 1)
 						end
-						if isWindow then
-							add(x, y, z, size, worldY, "window", hpOf(B.WindowHealth), shift)
-						else
-							local wall = add(x, y, z, size, worldY, wallKind, hpOf(B.WallHealth), shift)
-							if wall and floor == 0 and not isCorner then
-								table.insert(groundWalls, wall)
-							elseif wall and not isCorner then
-								table.insert(upperWalls, wall)
+						local template = not isCorner and windowAt(floor, k, x, z, out) or nil
+						local wall = addWall(x, y, z, worldY, out, isCorner, template)
+						if wall then
+							facades[#facades].floor = floor
+							facades[#facades].k = k
+							if isCorner then
+								if floor > 0 then
+									table.insert(upperCorners, wall)
+								end
+							elseif not template then
+								table.insert(floor == 0 and groundWalls or upperWalls, wall)
 							end
 						end
 					end
@@ -546,7 +729,10 @@ local function build(contract, plot)
 		for x = 0, contract.width - 1 do
 			for z = 0, contract.depth - 1 do
 				if isRoof or not isStairCell(floor, x, z) then
-					add(x, y, z, Vector3.new(cell, B.SlabHeight, cell), worldY, "slab", hpOf(B.SlabHealth))
+					local slab = add(x, y, z, Vector3.new(cell, B.SlabHeight, cell), worldY, "slab", hpOf(B.SlabHealth))
+					if slab then
+						slab.Color = isRoof and rgb(112, 112, 116) or rgb(206, 198, 184)
+					end
 				end
 			end
 		end
@@ -684,7 +870,7 @@ local function build(contract, plot)
 	end
 
 	-- Bloques de TNT: al romperse explotan (¡y pueden encadenarse!)
-	local tntCandidates = #upperWalls > 0 and upperWalls or groundWalls
+	local tntCandidates = #upperWalls > 0 and upperWalls or #upperCorners > 0 and upperCorners or groundWalls
 	for _ = 1, math.min(contract.tnt or 0, #tntCandidates) do
 		applyTnt(table.remove(tntCandidates, math.random(1, #tntCandidates)))
 	end
@@ -704,6 +890,228 @@ local function build(contract, plot)
 		end
 	end
 
+	-- ADORNOS: cada uno se pega a un bloque y cae (o desaparece) con él
+	local trims = 0
+	local function trim(host: BasePart?, name: string, cframe: CFrame, color: Color3?, material: Enum.Material?)
+		if host and trims < MAX_TRIMS and Adornos.Attach(host, name, cframe, color, material) then
+			trims += 1
+		end
+	end
+	local function trimBox(host: BasePart?, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?, class: string?)
+		if not host or trims >= MAX_TRIMS then
+			return nil
+		end
+		local p = Instance.new(class or "Part") :: BasePart
+		p.Size = size
+		p.CFrame = cframe
+		p.Color = color
+		p.Material = material or M.SmoothPlastic
+		trims += 1
+		return Adornos.Glue(host, p)
+	end
+	-- Rótulo: una tabla con texto por delante
+	local function trimSign(host: BasePart?, size: Vector3, cframe: CFrame, text: string, back: Color3, front: Color3)
+		local board = trimBox(host, size, cframe, back)
+		if not board then
+			return
+		end
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		gui.Parent = board
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(0.92, 0.76)
+		label.Position = UDim2.fromScale(0.04, 0.12)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextColor3 = front
+		label.Text = text
+		label.Parent = gui
+	end
+
+	local top = contract.floors - 1
+	local W, DEPTH = contract.width * cell, contract.depth * cell
+	local function slabAt(floor, x, z): BasePart?
+		return grid[key(x, slabY[floor], z)]
+	end
+	-- Bloques de suelo del borde, con su marco mirando a la calle (las esquinas, dos veces)
+	local function eachEdge(floor: number, callback: (BasePart, CFrame, number, number, Vector3) -> ())
+		for x = 0, contract.width - 1 do
+			for z = 0, contract.depth - 1 do
+				local slab = slabAt(floor, x, z)
+				if slab then
+					local function side(out: Vector3)
+						callback(slab, CFrame.lookAlong(slab.Position, L(out)), x, z, out)
+					end
+					if z == contract.depth - 1 then
+						side(Vector3.new(0, 0, 1))
+					end
+					if z == 0 then
+						side(Vector3.new(0, 0, -1))
+					end
+					if x == 0 then
+						side(Vector3.new(-1, 0, 0))
+					end
+					if x == contract.width - 1 then
+						side(Vector3.new(1, 0, 0))
+					end
+				end
+			end
+		end
+	end
+
+	-- Puerta, escalón y rótulo
+	local doorSlab = slabAt(0, doorX, contract.depth - 1)
+	if doorSlab then
+		local cf = CFrame.lookAlong(doorSlab.Position, L(Vector3.new(0, 0, 1)))
+		trim(doorSlab, "Puerta", cf)
+		if look.shop then
+			trimSign(doorSlab, Vector3.new(math.min(W * 0.55, 13), 1.7, 0.3), cf * CFrame.new(0, 1, -2.45), look.shop, rgb(34, 38, 46), rgb(255, 214, 120))
+		end
+		local step = makePart(model, Vector3.new(5, 0.5, 1.6), cf * CFrame.new(0, 0.25 - doorSlab.Position.Y, -3.8), "slab", wallColor)
+		step.Name = "Escalon"
+		step.Anchored = true
+	end
+
+	-- Tejado a dos aguas: una cuña por columna y lado
+	if look.roof == "tejado" then
+		local run = DEPTH / 2 + 1.2
+		local rise = run * 0.62
+		for x = 0, contract.width - 1 do
+			local first, last = x == 0, x == contract.width - 1
+			local wide = cell + ((first or last) and 1 or 0)
+			local shift = first and -0.5 or last and 0.5 or 0
+			for _, side in ipairs({ 1, -1 }) do
+				local host = slabAt(top, x, side == 1 and contract.depth - 2 or 1)
+				if host then
+					local base = Vector3.new(host.Position.X, host.Position.Y + 0.5, origin.Z) + L(Vector3.new(shift, 0, side * run / 2))
+					local cf = CFrame.lookAlong(base + Vector3.new(0, rise / 2, 0), L(Vector3.new(0, 0, side)))
+					trimBox(host, Vector3.new(wide, rise, run), cf, look.roofColor, look.roofMaterial, "WedgePart")
+					if side == 1 then
+						local ridge = Vector3.new(base.X, host.Position.Y + 0.5 + rise, origin.Z)
+						trimBox(host, Vector3.new(wide + 0.1, 0.5, 0.9), CFrame.new(ridge), look.roofColor:Lerp(Color3.new(0, 0, 0), 0.25), look.roofMaterial)
+					end
+					if first or last then
+						-- Triángulo de la fachada lateral
+						local edge = Vector3.new(origin.X, base.Y, origin.Z)
+							+ L(Vector3.new((first and -1 or 1) * (W / 2 + 1), 0, side * (run - 1.6) / 2))
+						local gable = CFrame.lookAlong(edge + Vector3.new(0, (rise - 1) / 2, 0), L(Vector3.new(0, 0, side)))
+						trimBox(host, Vector3.new(0.2, rise - 1, run - 1.6), gable, wallColor, facade[1], "WedgePart")
+					end
+				end
+			end
+		end
+		if look.chimney then
+			local host = slabAt(top, contract.width - 2, 1)
+			if host then
+				trim(host, "Chimenea", CFrame.new(host.Position + Vector3.new(0, rise * 0.35, 0)))
+			end
+		end
+	else
+		eachEdge(top, function(slab, cf)
+			trim(slab, look.roof == "almenas" and "Almena" or "Antepecho", cf, look.trim)
+		end)
+		-- Aparatos de la azotea, repartidos por el centro
+		local spots = {}
+		for x = 1, contract.width - 2 do
+			for z = 1, contract.depth - 2 do
+				table.insert(spots, { x, z })
+			end
+		end
+		for _, name in ipairs(look.top or {}) do
+			if #spots > 0 then
+				local spot = table.remove(spots, math.random(1, #spots))
+				local host = slabAt(top, spot[1], spot[2])
+				if host then
+					trim(host, name, CFrame.new(host.Position))
+				end
+			end
+		end
+		-- Banderas y cúpulas en las esquinas
+		for _, x in ipairs({ 0, contract.width - 1 }) do
+			for _, z in ipairs({ 0, contract.depth - 1 }) do
+				local host = slabAt(top, x, z)
+				if host then
+					local at = CFrame.new(host.Position)
+					if look.domes then
+						local dome = trimBox(host, Vector3.one * 4.4, at * CFrame.new(0, 2.6, 0), look.domes, M.Foil)
+						if dome then
+							(dome :: Part).Shape = Enum.PartType.Ball
+							dome.Reflectance = 0.2
+						end
+					end
+					if look.flags then
+						trimBox(host, Vector3.new(0.25, 9, 0.25), at * CFrame.new(0, 5, 0), rgb(90, 70, 50), M.Wood)
+						trimBox(host, Vector3.new(3.2, 1.9, 0.12), at * CFrame.new(1.7, 8.4, 0), look.flags, M.Fabric)
+					end
+				end
+			end
+		end
+		if look.bigSign then
+			local host = slabAt(top, doorX, contract.depth - 1)
+			if host then
+				local cf = CFrame.lookAlong(host.Position, L(Vector3.new(0, 0, 1)))
+				for _, x in ipairs({ -4, 4 }) do
+					trimBox(host, Vector3.new(0.35, 4, 0.35), cf * CFrame.new(x, 2.5, -0.6), rgb(50, 52, 58), M.Metal)
+				end
+				trimSign(host, Vector3.new(14, 4, 0.5), cf * CFrame.new(0, 5.6, -1), look.bigSign, rgb(150, 34, 48), rgb(255, 236, 190))
+			end
+		end
+	end
+
+	-- Ventanas, jardineras, toldos, aires y neones
+	for _, f in ipairs(facades) do
+		local glass = GLASS_COLORS[math.random(1, #GLASS_COLORS)]
+		local function pane(width, height, py)
+			local p = trimBox(f.part, Vector3.new(width, height, 0.14), f.cf * CFrame.new(0, py, 0), glass, M.Glass)
+			if p then
+				p.Transparency = 0.2
+				p.Reflectance = 0.2
+			end
+		end
+		if f.template == "MuroBajo" then
+			trim(f.part, "MarcoBajo", f.cf, look.trim)
+			pane(2.6, 2.2, 0.9)
+			if look.flowers then
+				trim(f.part, "Jardinera", f.cf)
+			end
+		elseif f.template == "MuroAlto" then
+			trim(f.part, "MarcoAlto", f.cf, look.trim)
+			pane(2.6, 2.4, -0.8)
+		elseif f.template == "MuroTienda" then
+			trim(f.part, "MarcoTienda", f.cf, look.trim)
+			pane(3.4, 3, 0.1)
+		elseif f.template == "Cortina" then
+			trim(f.part, "MarcoCortina", f.cf, look.trim)
+		elseif f.corner and look.neon then
+			local sx, sz = f.x == 0 and -1 or 1, f.z == 0 and -1 or 1
+			local at = f.part.Position + L(Vector3.new(sx, 0, sz) * (cell / 2))
+			trimBox(f.part, Vector3.new(0.5, B.WallHeight + 1, 0.5), CFrame.new(at), look.neon, M.Neon)
+		elseif not f.corner then
+			if look.awning and f.floor == 0 and f.k == 1 and f.out.Z == 1 then
+				trim(f.part, look.awning, f.cf)
+			elseif look.ac and f.floor > 0 and f.k == 1 and f.out.X ~= 0 and math.random() < 0.5 then
+				trim(f.part, "AirePared", f.cf)
+			end
+		end
+	end
+
+	-- Balcones y franjas entre plantas
+	for floor = 0, top - 1 do
+		eachEdge(floor, function(slab, cf, x, z, out)
+			if look.band then
+				trimBox(slab, Vector3.new(cell + 0.36, 0.8, 0.36), cf * CFrame.new(0, 0, -cell / 2), look.trim)
+			end
+			local isCorner = (x == 0 or x == contract.width - 1) and (z == 0 or z == contract.depth - 1)
+			local underSign = look.shop and floor == 0 and math.abs(x - doorX) <= 1
+			if look.balcony and out.Z ~= 0 and not isCorner and not underSign and windowAt(floor + 1, 0, x, z, out) then
+				trim(slab, "Balcon", cf)
+			end
+		end)
+	end
 	for part in pairs(parts) do
 		part.Touched:Connect(function(other)
 			onImpact(part, other)
@@ -788,14 +1196,17 @@ end
 local function complete()
 	current.completed = true
 	local contract = current.contract
+	local paidTo = {} -- [jugador] = lo que ha cobrado
 	for player in pairs(current.contributors) do
 		if player.Parent == Players then
-			DataService.AddMoney(player, contract.reward)
+			-- Lo que cobra de verdad (ya multiplicado por sus rebirths)
+			local paid = DataService.AddMoney(player, contract.reward)
+			paidTo[player] = paid
 			local index = current.index
 			if DataService.CompleteContract(player, index) then
 				local profile = DataService.Get(player)
 				local nextContract = Config.Contracts[index + 1]
-				local text = "⬆️ ¡Ahora eres " .. Config.GetRank(profile.level) .. "!"
+				local text = "⬆️ +" .. paid .. " $ · ¡Ahora eres " .. Config.GetRank(profile.level) .. "!"
 				if nextContract then
 					text ..= " Nuevo contrato: " .. nextContract.name
 				end
@@ -803,7 +1214,7 @@ local function complete()
 			else
 				Remotes.Notify:FireClient(
 					player,
-					"¡Contrato completado: " .. contract.name .. "! +" .. contract.reward .. " $"
+					"¡Contrato completado: " .. contract.name .. "! +" .. paid .. " $"
 				)
 			end
 		end
@@ -813,7 +1224,7 @@ local function complete()
 	local finished = current
 	local center = finished.model.PrimaryPart.Position
 	for _, player in ipairs(audience(finished)) do
-		Remotes.Effects:FireClient(player, "complete", center, contract.name, contract.reward)
+		Remotes.Effects:FireClient(player, "complete", center, contract.name, paidTo[player] or contract.reward)
 	end
 	for part in pairs(finished.parts) do
 		local outward = part.Position - center
@@ -1046,7 +1457,19 @@ function BuildingService.Explode(player: Player, position: Vector3, tool): (numb
 	return BuildingService.Damage(player, position, tool, Vector3.yAxis)
 end
 
--- Decoración de la obra: conos y vallas alrededor
+-- Escribe el cartel de la parcela: foto y nombre del dueño, o "libre"
+local function setSign(plot, player: Player?)
+	for _, sign in ipairs(plot.signs) do
+		sign.header.Text = player and "OBRA DE" or "PARCELA " .. plot.index
+		sign.name.Text = player and player.DisplayName or "LIBRE"
+		sign.photo.Visible = player ~= nil
+		sign.photo.Image = player and "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150" or ""
+		sign.name.Position = player and UDim2.fromScale(0.28, 0.38) or UDim2.fromScale(0.05, 0.38)
+		sign.name.Size = player and UDim2.fromScale(0.68, 0.54) or UDim2.fromScale(0.9, 0.54)
+	end
+end
+
+-- Decoración de la obra: conos, vallas y cartel
 local function buildSite(plot)
 	local deco = Instance.new("Model")
 	deco.Name = "Parcela" .. plot.index
@@ -1070,34 +1493,26 @@ local function buildSite(plot)
 		return p
 	end
 
-	-- Vallas amarillas y negras a los lados y detrás (delante queda abierto)
-	local fences = {
-		{ Vector3.new(-half, 0, 0), Vector3.new(1, 3, half * 2) },
-		{ Vector3.new(half, 0, 0), Vector3.new(1, 3, half * 2) },
-		{ Vector3.new(0, 0, -half), Vector3.new(half * 2, 3, 1) },
-	}
-	for _, f in ipairs(fences) do
-		anchoredPart(f[2], CFrame.new(center + L(f[1]) + Vector3.new(0, 1.5, 0)), Color3.fromRGB(255, 200, 40))
-		-- Franja negra encima
-		anchoredPart(
-			Vector3.new(f[2].X, 0.5, f[2].Z),
-			CFrame.new(center + L(f[1]) + Vector3.new(0, 3.25, 0)),
-			Color3.fromRGB(30, 30, 30)
-		)
+	-- Vallas de obra a los lados y detrás (delante queda abierto)
+	local function place(name: string, cframe: CFrame)
+		local p = Adornos.Place(deco, name, cframe)
+		if p then
+			p.Anchored = true
+		end
+	end
+	local sections = 8
+	local length = half * 2 / sections
+	for _, out in ipairs({ Vector3.new(-1, 0, 0), Vector3.new(1, 0, 0), Vector3.new(0, 0, -1) }) do
+		local side = CFrame.lookAlong(center + L(out * half), L(out))
+		for i = 0, sections - 1 do
+			place("Valla", side * CFrame.new((i + 0.5) * length - half, 0.2, 0))
+		end
 	end
 
 	-- Conos en la entrada
 	for i = -3, 3 do
 		if math.abs(i) >= 2 then
-			local pos = center + L(Vector3.new(i * 5, 0, half))
-			-- El cilindro de Roblox va a lo largo del eje X: lo giramos para ponerlo de pie
-			local cone = anchoredPart(
-				Vector3.new(2.5, 1.5, 1.5),
-				CFrame.new(pos + Vector3.new(0, 1.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-				Color3.fromRGB(255, 110, 20)
-			)
-			cone.Shape = Enum.PartType.Cylinder
-			anchoredPart(Vector3.new(0.6, 0.3, 1.6), CFrame.new(pos + Vector3.new(0, 1.6, 0)), Color3.new(1, 1, 1))
+			place("Cono", CFrame.new(center + L(Vector3.new(i * 5, 0, half)) + Vector3.new(0, 0.2, 0)))
 		end
 	end
 
@@ -1110,26 +1525,60 @@ local function buildSite(plot)
 	)
 	ground.CanCollide = false
 
-	-- Cartel de la obra, en la entrada mirando hacia la plaza
-	local signPos = center + L(Vector3.new(-14, 0, half + 2))
-	local sign = anchoredPart(Vector3.new(14, 4, 0.5), CFrame.new(signPos + Vector3.new(0, 7, 0)), Color3.fromRGB(30, 30, 35))
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = flip == 1 and Enum.NormalId.Back or Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 50
-	gui.Parent = sign
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.LuckiestGuy
-	text.TextScaled = true
-	text.TextColor3 = Color3.fromRGB(255, 200, 40)
-	text.Text = "PARCELA LIBRE"
-	text.Parent = gui
-	plot.signText = text
-	for _, x in ipairs({ -6, 6 }) do
-		anchoredPart(Vector3.new(0.6, 9, 0.6), CFrame.new(signPos + L(Vector3.new(x, 4.5, -0.6))), Color3.fromRGB(80, 80, 80), Enum.Material.Metal)
+	-- Cartel de la obra, en la entrada. Se lee por los dos lados.
+	local signFrame = CFrame.lookAlong(center + L(Vector3.new(-15, 0, half + 1)), L(Vector3.new(0, 0, 1)))
+	local metal = Color3.fromRGB(52, 56, 64)
+	for _, x in ipairs({ -6.6, 6.6 }) do
+		anchoredPart(Vector3.new(0.6, 10.4, 0.6), signFrame * CFrame.new(x, 5.2, 0), metal, Enum.Material.Metal)
+		anchoredPart(Vector3.new(1.6, 0.5, 1.6), signFrame * CFrame.new(x, 0.35, 0), metal, Enum.Material.Metal)
 	end
+	anchoredPart(Vector3.new(14.4, 5.4, 0.5), signFrame * CFrame.new(0, 7.6, 0), metal, Enum.Material.Metal)
+	local board = anchoredPart(Vector3.new(13.8, 4.8, 0.7), signFrame * CFrame.new(0, 7.6, 0), Color3.fromRGB(26, 30, 40))
+	plot.signs = {}
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 50
+		gui.LightInfluence = 0
+		gui.Parent = board
+
+		local header = Instance.new("TextLabel")
+		header.Size = UDim2.fromScale(1, 0.3)
+		header.BackgroundColor3 = Color3.fromRGB(255, 196, 40)
+		header.BorderSizePixel = 0
+		header.Font = Enum.Font.FredokaOne
+		header.TextSize = 50
+		header.TextColor3 = Color3.fromRGB(30, 30, 36)
+		header.Parent = gui
+
+		local photo = Instance.new("ImageLabel")
+		photo.AnchorPoint = Vector2.new(0, 0.5)
+		photo.Position = UDim2.fromScale(0.03, 0.65)
+		photo.Size = UDim2.fromOffset(146, 146)
+		photo.BackgroundColor3 = Color3.fromRGB(70, 84, 108)
+		photo.Parent = gui
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(1, 0)
+		round.Parent = photo
+		local ring = Instance.new("UIStroke")
+		ring.Color = Color3.fromRGB(255, 196, 40)
+		ring.Thickness = 5
+		ring.Parent = photo
+
+		local name = Instance.new("TextLabel")
+		name.BackgroundTransparency = 1
+		name.Font = Enum.Font.FredokaOne
+		name.TextScaled = true
+		name.TextColor3 = Color3.new(1, 1, 1)
+		name.Parent = gui
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = 96
+		limit.Parent = name
+
+		table.insert(plot.signs, { header = header, photo = photo, name = name })
+	end
+	setSign(plot, nil)
 
 	deco.Parent = workspace
 end
@@ -1191,7 +1640,7 @@ function BuildingService.AssignPlot(player: Player)
 	for _, plot in ipairs(plots) do
 		if not plot.owner then
 			plot.owner = player
-			plot.signText.Text = "OBRA DE " .. string.upper(player.DisplayName)
+			setSign(plot, player)
 			player:SetAttribute("Plot", plot.index)
 			player:SetAttribute("PlotCenter", plot.center)
 			spawnNext(plot)
@@ -1205,7 +1654,7 @@ function BuildingService.ReleasePlot(player: Player)
 	for _, plot in ipairs(plots) do
 		if plot.owner == player then
 			plot.owner = nil
-			plot.signText.Text = "PARCELA LIBRE"
+			setSign(plot, nil)
 			clearPlot(plot)
 		end
 	end
@@ -1238,6 +1687,7 @@ function BuildingService.SendProgressTo(player: Player)
 end
 
 function BuildingService.Start()
+	Adornos.Load()
 	plotFolder = Instance.new("Folder")
 	plotFolder.Name = "Obras"
 	plotFolder.Parent = workspace

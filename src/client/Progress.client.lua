@@ -96,6 +96,7 @@ end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "DemoledoresProgreso"
+gui.DisplayOrder = 1
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -104,7 +105,9 @@ uiScale.Parent = gui
 local function fitScreen()
 	local camera = workspace.CurrentCamera
 	if camera then
-		uiScale.Scale = math.clamp(camera.ViewportSize.Y / 720, 0.6, 1.15)
+		-- En pantallas táctiles, botones algo más grandes para los dedos
+		local smallest = game:GetService("UserInputService").TouchEnabled and 0.72 or 0.6
+		uiScale.Scale = math.clamp(camera.ViewportSize.Y / 720, smallest, 1.15)
 	end
 end
 fitScreen()
@@ -184,7 +187,7 @@ ContextActionService:BindAction("Correr", function(_, state)
 	return Enum.ContextActionResult.Sink
 end, true)
 ContextActionService:SetTitle("Correr", "🏃")
-ContextActionService:SetPosition("Correr", UDim2.new(1, -170, 1, -150))
+ContextActionService:SetPosition("Correr", UDim2.new(1, -165, 1, -95))
 -- Con el mando, L3 lo enciende y apaga; al parar de moverte se apaga solo
 task.spawn(function()
 	while true do
@@ -229,7 +232,7 @@ local function window(title: string, color: Color3, height: number)
 	gradient(close, Color3.fromRGB(220, 70, 70), Color3.fromRGB(150, 45, 45))
 	decorate(close, 10)
 	close.Parent = frame
-	label(close, "X", { Size = UDim2.fromScale(1, 1), Font = TITLE_FONT })
+	label(close, "X", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.16), Font = TITLE_FONT })
 	close.Activated:Connect(function()
 		frame.Visible = false
 	end)
@@ -245,12 +248,21 @@ local function toggle(frame: Frame, scale: UIScale, refresh: () -> ())
 		other.Visible = false
 	end
 	if show then
+		player:SetAttribute("Ventana", "progreso") -- cierra las ventanas de otros scripts
 		refresh()
 		frame.Visible = true
 		scale.Scale = 0.7
 		TweenService:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	end
 end
+
+player:GetAttributeChangedSignal("Ventana"):Connect(function()
+	if player:GetAttribute("Ventana") ~= "progreso" then
+		for _, frame in ipairs(windows) do
+			frame.Visible = false
+		end
+	end
+end)
 
 -- Estadísticas
 local statsFrame, statsScale = window("📊 ESTADÍSTICAS", ORANGE, 70 + #Config.Stats.Order * 96)
@@ -403,7 +415,9 @@ local function sideButton(text: string, order: number, color: Color3, onClick: (
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.fromOffset(180, 50)
 	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Position = UDim2.new(1, -12, 0.5, (order - 2.5) * 60)
+	-- En el móvil, un poco más arriba: abajo a la derecha está el botón de saltar
+	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	button.Position = UDim2.new(1, -12, 0.5, (order - 2.5) * 60 - (touch and 45 or 0))
 	button.BackgroundColor3 = Color3.new(1, 1, 1)
 	button.Text = ""
 	button.AutoButtonColor = true
@@ -447,21 +461,25 @@ end)
 -- Regalo diario y códigos (a la izquierda, debajo del objetivo)
 ------------------------------------------------------------------
 
-local function smallButton(text: string, x: number, color: Color3)
+-- Cuatro iconos en fila: REGALO, CÓDIGOS, MISIONES (Quests.client.lua) y AJUSTES.
+-- En el móvil no se ve el objetivo y los iconos suben, para dejar sitio al joystick.
+local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local function smallButton(icon: string, text: string, slot: number, color: Color3)
 	local button = Instance.new("TextButton")
-	button.Size = UDim2.fromOffset(121, 44)
-	button.Position = UDim2.new(0, 12 + x, 0.5, 100)
+	button.Size = UDim2.fromOffset(58, 60)
+	button.Position = UDim2.new(0, 12 + (slot - 1) * 64, 0.5, isTouch and 8 or 100)
 	button.BackgroundColor3 = Color3.new(1, 1, 1)
 	button.Text = ""
 	button.AutoButtonColor = true
 	gradient(button, color, color:Lerp(Color3.new(0, 0, 0), 0.3))
-	decorate(button, 10)
+	decorate(button, 12)
 	button.Parent = gui
-	local caption = label(button, text, { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Font = TITLE_FONT })
+	label(button, icon, { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 4) })
+	local caption = label(button, text, { Size = UDim2.new(1, -6, 0, 15), Position = UDim2.new(0, 3, 1, -19), Font = TITLE_FONT })
 	return button, caption
 end
 
-local giftButton, giftText = smallButton("🎁 REGALO", 0, Color3.fromRGB(220, 60, 120))
+local giftButton, giftText = smallButton("🎁", "REGALO", 1, Color3.fromRGB(220, 60, 120))
 local giftStroke = giftButton:FindFirstChildOfClass("UIStroke") :: UIStroke
 giftButton.Activated:Connect(function()
 	if player:GetAttribute("DailyReady") then
@@ -474,13 +492,13 @@ task.spawn(function()
 	while true do
 		local ready = player:GetAttribute("DailyReady")
 		if ready then
-			giftText.Text = "🎁 ¡REGALO!"
+			giftText.Text = "REGALO"
 			giftStroke.Color = YELLOW_GLOW
 			giftStroke.Thickness = 4 + math.sin(os.clock() * 6) * 2
 			task.wait(0.05)
 		else
 			local left = math.max(0, (player:GetAttribute("DailyNext") or 0) - os.time())
-			giftText.Text = string.format("🎁 %02d:%02d", math.floor(left / 3600), math.floor(left / 60) % 60)
+			giftText.Text = string.format("%02d:%02d", math.floor(left / 3600), math.floor(left / 60) % 60)
 			giftStroke.Color = Color3.fromRGB(10, 10, 14)
 			giftStroke.Thickness = 3
 			task.wait(1)
@@ -502,6 +520,12 @@ box.Font = BODY_FONT
 box.TextScaled = true
 box.TextColor3 = Color3.fromRGB(30, 30, 40)
 decorate(box, 10)
+local boxPadding = Instance.new("UIPadding")
+boxPadding.PaddingLeft = UDim.new(0, 14)
+boxPadding.PaddingRight = UDim.new(0, 14)
+boxPadding.PaddingTop = UDim.new(0, 9)
+boxPadding.PaddingBottom = UDim.new(0, 9)
+boxPadding.Parent = box
 box.Parent = codesFrame
 local codeButton = Instance.new("TextButton")
 codeButton.Size = UDim2.new(1, -40, 0, 54)
@@ -527,7 +551,7 @@ codeButton.Activated:Connect(function()
 		codesFrame.Visible = false
 	end
 end)
-local codesButton = smallButton("🎟️ CÓDIGOS", 129, Color3.fromRGB(130, 90, 220))
+local codesButton = smallButton("🎟️", "CÓDIGOS", 2, Color3.fromRGB(130, 90, 220))
 codesButton.Activated:Connect(function()
 	toggle(codesFrame, codesScale, function() end)
 end)
@@ -608,9 +632,7 @@ local selectLight = settingRow(136, "📱 Modo ligero", { "NO", "SÍ" }, functio
 end)
 selectLight(1)
 
-local settingsButton = smallButton("⚙️ AJUSTES", 0, Color3.fromRGB(90, 95, 115))
-settingsButton.Size = UDim2.fromOffset(250, 40)
-settingsButton.Position = UDim2.new(0, 12, 0.5, 152)
+local settingsButton = smallButton("⚙️", "AJUSTES", 4, Color3.fromRGB(90, 95, 115))
 settingsButton.Activated:Connect(function()
 	toggle(settingsFrame, settingsScale, function() end)
 end)

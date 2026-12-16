@@ -180,7 +180,8 @@ local function buildHammerParts(cfg)
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Size = size
-		p.Color = color
+		-- El neón puro se ve blanco con tanta luz: más oscuro se ve de su color
+		p.Color = material == Enum.Material.Neon and color:Lerp(Color3.new(0, 0, 0), 0.35) or color
 		p.Material = material
 		p.CanCollide = false
 		p.CanQuery = false
@@ -194,7 +195,28 @@ local function buildHammerParts(cfg)
 
 	local handle = piece("Handle", Vector3.new(0.35, 4, 0.35), CFrame.new(), look.handle, look.handleMaterial)
 	handle.Massless = false
+	handle.Transparency = 1 -- lo que se ve es el mango redondo de debajo
+
+	-- Pieza redonda: length = a lo largo de "axis" ("Y" = mango, "Z" = cabeza)
+	local function round(name, length: number, diameter: number, at: Vector3, axis: string, color, material)
+		local turn = axis == "Y" and CFrame.Angles(0, 0, math.rad(90)) or CFrame.Angles(0, math.rad(90), 0)
+		local p = piece(name, Vector3.new(length, diameter, diameter), CFrame.new(at) * turn, color, material)
+		p.Shape = Enum.PartType.Cylinder
+		return p
+	end
+
 	local headSize = look.headSize
+	local black = Color3.new(0, 0, 0)
+	local trimColor = look.cap or look.head:Lerp(black, 0.4)
+	local trimMaterial = look.cap and (look.capMaterial or look.headMaterial) or look.headMaterial
+	if trimMaterial == Enum.Material.Neon or trimMaterial == Enum.Material.ForceField then
+		trimMaterial = Enum.Material.SmoothPlastic -- con sombras se le nota la forma
+	end
+	round("Mango", 4, 0.4, Vector3.zero, "Y", look.handle, look.handleMaterial)
+	round("Virola", 0.45, 0.62, Vector3.new(0, 2 - headSize.Y / 2 - 0.15, 0), "Y", trimColor, trimMaterial)
+	if not look.orb then
+		round("Pomo", 0.28, 0.6, Vector3.new(0, -1.95, 0), "Y", trimColor, trimMaterial)
+	end
 	local head = piece("Cabeza", headSize, CFrame.new(0, 2, 0), look.head, look.headMaterial)
 	if look.shape == "round" then
 		-- Cabeza redonda: un cilindro tumbado a lo largo del golpe
@@ -213,8 +235,17 @@ local function buildHammerParts(cfg)
 			)
 		end
 	end
-	if look.ring then
-		piece("Aro", Vector3.new(headSize.X + 0.25, headSize.Y + 0.25, 0.35), CFrame.new(0, 2, 0), look.ring, Enum.Material.Neon)
+	if look.headMaterial == Enum.Material.ForceField then
+		-- El campo de fuerza casi no se ve: lleva un núcleo de color dentro
+		piece("Nucleo", headSize * 0.8, CFrame.new(0, 2, 0), look.head, Enum.Material.Neon)
+	end
+	-- Banda en el centro de la cabeza
+	local bandColor = look.ring or look.head:Lerp(black, 0.45)
+	local bandMaterial = look.ring and Enum.Material.Neon or Enum.Material.Metal
+	if look.shape == "round" then
+		round("Aro", 0.4, headSize.Y + 0.2, Vector3.new(0, 2, 0), "Z", bandColor, bandMaterial)
+	else
+		piece("Aro", Vector3.new(headSize.X + 0.2, headSize.Y + 0.2, 0.4), CFrame.new(0, 2, 0), bandColor, bandMaterial)
 	end
 	if look.spike then
 		-- Pincho en un lado de la cabeza
@@ -227,23 +258,23 @@ local function buildHammerParts(cfg)
 		local orb = piece("Bola", Vector3.new(0.7, 0.7, 0.7), CFrame.new(0, -2.1, 0), look.orb, Enum.Material.Neon)
 		orb.Shape = Enum.PartType.Ball
 	end
-	if look.cap then
-		-- Remates en los dos extremos de la cabeza
-		for _, side in ipairs({ -1, 1 }) do
-			piece(
-				"Remate",
-				Vector3.new(headSize.X + 0.15, headSize.Y + 0.15, 0.3),
-				CFrame.new(0, 2, side * (headSize.Z / 2 - 0.1)),
-				look.cap,
-				look.capMaterial or look.headMaterial
-			)
+	-- Placas de golpe en los dos extremos de la cabeza
+	for _, side in ipairs({ -1, 1 }) do
+		local at = Vector3.new(0, 2, side * (headSize.Z / 2 - 0.05))
+		if look.shape == "round" then
+			round("Remate", 0.35, headSize.Y * 1.22, at, "Z", trimColor, trimMaterial)
+		elseif look.shape ~= "double" or look.cap then
+			local grow = look.shape == "double" and 1.3 or 1.18
+			piece("Remate", Vector3.new(headSize.X * grow, headSize.Y * grow, 0.35), CFrame.new(at), trimColor, trimMaterial)
 		end
 	end
 	if look.grip then
-		-- Empuñadura
-		piece("Empunadura", Vector3.new(0.45, 1.2, 0.45), CFrame.new(0, -1.3, 0), look.grip, Enum.Material.Fabric)
+		-- Empuñadura con dos topes
+		round("Empunadura", 1.3, 0.5, Vector3.new(0, -1.15, 0), "Y", look.grip, Enum.Material.Fabric)
+		for _, y in ipairs({ -0.45, -1.8 }) do
+			round("Tope", 0.1, 0.58, Vector3.new(0, y, 0), "Y", look.grip:Lerp(black, 0.4), Enum.Material.SmoothPlastic)
+		end
 	end
-
 	-- Coloca y suelda todo al mango
 	for _, p in ipairs(parts) do
 		p.CFrame = handle.CFrame * p:GetAttribute("Offset")
@@ -261,7 +292,7 @@ local function buildHammerParts(cfg)
 		local light = Instance.new("PointLight")
 		light.Color = look.glow
 		light.Range = 8
-		light.Brightness = 2
+		light.Brightness = 0.6
 		light.Parent = head
 	end
 	if look.sparkles then
@@ -320,10 +351,34 @@ local function createDynamiteTool(cfg)
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
 	handle.Size = Vector3.new(0.6, 1.6, 0.6)
-	handle.Color = cfg.color
-	handle.Material = Enum.Material.SmoothPlastic
+	handle.Transparency = 1
 	handle.CanCollide = false
 	handle.Parent = tool
+	-- Tres cartuchos atados, con su mecha
+	local function extra(size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Size = size
+		p.Shape = shape or Enum.PartType.Block
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.Massless = true
+		p.CFrame = handle.CFrame * offset
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = p
+		weld.Parent = p
+		p.Parent = tool
+	end
+	local upright = CFrame.Angles(0, 0, math.rad(90))
+	for i = 0, 2 do
+		local angle = math.rad(i * 120)
+		local at = CFrame.new(math.cos(angle) * 0.32, 0, math.sin(angle) * 0.32)
+		extra(Vector3.new(1.8, 0.55, 0.55), at * upright, cfg.color, Enum.PartType.Cylinder)
+		extra(Vector3.new(0.08, 0.4, 0.4), at * CFrame.new(0, 0.92, 0) * upright, Color3.fromRGB(235, 215, 180), Enum.PartType.Cylinder)
+	end
+	extra(Vector3.new(0.3, 1.24, 1.24), upright, Color3.fromRGB(45, 45, 50), Enum.PartType.Cylinder)
+	extra(Vector3.new(0.1, 0.7, 0.1), CFrame.new(0.1, 1.2, 0) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(225, 215, 190))
 	return tool
 end
 
@@ -343,7 +398,7 @@ end
 -- Pesa: una barra con dos discos
 local function createTrainingTool(cfg)
 	local tool = newTool(cfg, "¡Haz clic para levantarla y ganar Fuerza!")
-	tool.Grip = CFrame.Angles(0, 0, math.rad(90))
+	tool.Grip = CFrame.new() -- la barra queda en horizontal
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
 	handle.Shape = Enum.PartType.Cylinder

@@ -84,7 +84,7 @@ local function fitScreen()
 	local camera = workspace.CurrentCamera
 	if camera then
 		local size = camera.ViewportSize
-		uiScale.Scale = math.clamp(math.min(size.Y / 560, size.X / 800), 0.5, 1.1)
+		uiScale.Scale = math.clamp(math.min((size.Y - 58) / 520, size.X / 800), 0.5, 1.1)
 	end
 end
 fitScreen()
@@ -125,7 +125,7 @@ close.Text = ""
 gradient(close, RED, RED:Lerp(Color3.new(0, 0, 0), 0.3))
 decorate(close, 10)
 close.Parent = window
-label(close, "X", { Size = UDim2.fromScale(1, 1), Font = TITLE_FONT })
+label(close, "X", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.16), Font = TITLE_FONT })
 
 local list = Instance.new("ScrollingFrame")
 list.Size = UDim2.new(1, -28, 1, -76)
@@ -160,7 +160,7 @@ local function preview(parent, cfg)
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Size = UDim2.new(1, -16, 0, 104)
 	viewport.Position = UDim2.fromOffset(8, 8)
-	viewport.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+	viewport.BackgroundColor3 = cfg.rebirths > 0 and Color3.fromRGB(66, 92, 150) or Color3.fromRGB(86, 98, 124)
 	viewport.Ambient = Color3.fromRGB(170, 170, 180)
 	viewport.LightColor = Color3.fromRGB(255, 245, 230)
 	viewport.LightDirection = Vector3.new(-1, -1, -0.6)
@@ -174,13 +174,14 @@ local function preview(parent, cfg)
 	end
 	local model = source:Clone()
 	-- Tumbado en diagonal, como en las tiendas de los simuladores
-	model:PivotTo(CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(0, 0, math.rad(-50)))
+	model:PivotTo(CFrame.Angles(0, 0, math.rad(-38)) * CFrame.Angles(0, math.rad(58), 0))
 	model.Parent = viewport
 	local center, size = model:GetBoundingBox()
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
-	local distance = math.max(size.X, size.Y, size.Z) * 1.55
-	camera.CFrame = CFrame.lookAt(center.Position + Vector3.new(0, 0.3, distance), center.Position)
+	local distance = math.max(size.X, size.Y, size.Z) * 1.42
+	local middle = center.Position + Vector3.new(0, 0.25, 0)
+	camera.CFrame = CFrame.lookAt(middle + Vector3.new(0, 0.3, distance), middle)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 end
@@ -265,7 +266,7 @@ for order, cfg in ipairs(Config.HammersByPower) do
 		Font = TITLE_FONT,
 		TextColor3 = cfg.rebirths > 0 and Color3.fromRGB(140, 220, 255) or Color3.new(1, 1, 1),
 	})
-	label(card, "💥 " .. cfg.damage .. "   ⭕ " .. cfg.radius .. "   ⏱ " .. cfg.cooldown .. "s", {
+	label(card, "💥 " .. cfg.damage .. "   ⭕ " .. cfg.radius .. "   ⏱ " .. string.format("%.2f", cfg.cooldown) .. "s", {
 		Size = UDim2.new(1, -12, 0, 18),
 		Position = UDim2.fromOffset(6, 140),
 		Font = Enum.Font.Gotham,
@@ -304,6 +305,7 @@ local function open()
 		return
 	end
 	refresh()
+	player:SetAttribute("Ventana", "catalogo")
 	gui.Enabled = true
 	windowScale.Scale = 0.7
 	TweenService:Create(windowScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -323,6 +325,11 @@ local function hide()
 end
 
 close.Activated:Connect(hide)
+player:GetAttributeChangedSignal("Ventana"):Connect(function()
+	if player:GetAttribute("Ventana") ~= "catalogo" then
+		hide()
+	end
+end)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt:GetAttribute("OpenCatalog") then
 		open()
