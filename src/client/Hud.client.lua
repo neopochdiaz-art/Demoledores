@@ -227,12 +227,46 @@ Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: n
 end)
 
 ------------------------------------------------------------------
+-- Hora dorada: cuenta atrás debajo del contrato (EventService)
+------------------------------------------------------------------
+
+local golden = panel(gui, { Size = UDim2.fromOffset(230, 30), Position = UDim2.new(0.5, -115, 0, 91) })
+local goldenLabel = label(golden, "", { Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4) })
+local goldenScale = Instance.new("UIScale")
+goldenScale.Parent = golden
+task.spawn(function()
+	while true do
+		local now = workspace:GetServerTimeNow()
+		local finish = workspace:GetAttribute("DoradaFin") or 0
+		local active = finish > now
+		local left = math.max(0, math.ceil((active and finish or workspace:GetAttribute("DoradaProxima") or now) - now))
+		local clock = string.format("%d:%02d", math.floor(left / 60), left % 60)
+		goldenLabel.Text = active and "🌟 ¡DINERO x" .. Config.GoldenHour.Multiplier .. "!  " .. clock or "🌟 Hora dorada en " .. clock
+		goldenLabel.TextColor3 = active and YELLOW or Color3.fromRGB(190, 190, 205)
+		goldenScale.Scale = active and 1 + (left % 2) * 0.08 or 0.85 -- late mientras dura
+		task.wait(0.5)
+	end
+end)
+
+------------------------------------------------------------------
 -- Avisos
 ------------------------------------------------------------------
 
-local toast = panel(gui, {
+-- Van en su propia capa: si no, una ventana abierta los taparía
+local toastGui = Instance.new("ScreenGui")
+toastGui.Name = "DemoledoresAvisos"
+toastGui.DisplayOrder = 10
+toastGui.ResetOnSpawn = false
+toastGui.Parent = gui.Parent
+local toastFit = Instance.new("UIScale")
+toastFit.Scale = uiScale.Scale
+toastFit.Parent = toastGui
+uiScale:GetPropertyChangedSignal("Scale"):Connect(function()
+	toastFit.Scale = uiScale.Scale
+end)
+local toast = panel(toastGui, {
 	Size = UDim2.fromOffset(560, 48),
-	Position = UDim2.new(0.5, -280, 0, 96),
+	Position = UDim2.new(0.5, -280, 0, 96), -- tapa la cuenta atrás un momento
 	Visible = false,
 })
 local toastLabel = label(toast, "", { Size = UDim2.new(1, -20, 1, -10), Position = UDim2.fromOffset(10, 5), TextColor3 = YELLOW })

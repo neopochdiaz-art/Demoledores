@@ -312,7 +312,7 @@ end
 local cinemaGui = Instance.new("ScreenGui")
 cinemaGui.Name = "DemoledoresCine"
 cinemaGui.IgnoreGuiInset = true
-local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMisiones" }
+local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMisiones", "DemoledoresLogros" }
 cinemaGui.DisplayOrder = -1 -- por detrás de la interfaz, para no taparla
 cinemaGui.ResetOnSpawn = false
 cinemaGui.Parent = player:WaitForChild("PlayerGui")
@@ -588,12 +588,17 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			TextStrokeTransparency = 1,
 		}):Play()
 		Debris:AddItem(float, 1)
-	elseif kind == "statup" or kind == "rebirth" then
+	elseif kind == "statup" or kind == "rebirth" or kind == "golden" or kind == "achievement" then
 		local turn = math.max(os.clock(), bannerFreeAt)
 		bannerFreeAt = turn + 2.2
 		task.wait(turn - os.clock())
 		local text
-		if kind == "statup" then
+		if kind == "golden" then
+			text = "🌟 ¡HORA DORADA! DINERO x" .. (...) .. " 🌟"
+		elseif kind == "achievement" then
+			local name, reward = ...
+			text = "🏆 " .. name .. "  +" .. Config.FormatMoney(reward) .. " $"
+		elseif kind == "statup" then
 			local statName, level = ...
 			local info = Config.Stats.Info[statName]
 			text = (info and info.icon or "⭐") .. " ¡" .. string.upper(statName) .. " NIVEL " .. level .. "!"
@@ -627,7 +632,7 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 				Speed = NumberRange.new(10, 22),
 				SpreadAngle = Vector2.new(180, 180),
 			}, kind == "rebirth" and 120 or 50)
-			playSound(root, kind == "rebirth" and Config.Sounds.LevelUp or Config.Sounds.Sparkle, 0.8, 1)
+			playSound(root, (kind == "rebirth" or kind == "golden") and Config.Sounds.LevelUp or Config.Sounds.Sparkle, 0.8, 1)
 		end
 	end
 end)

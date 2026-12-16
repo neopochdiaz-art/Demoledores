@@ -400,6 +400,28 @@ Config.Daily = {
 	{ money = 1000, items = { Dinamita = 5, Bola = 3 } }, -- día 7 y siguientes
 }
 
+-- Hora dorada: cada Every segundos de reloj, Duration segundos de dinero x Multiplier
+Config.GoldenHour = { Every = 15 * 60, Duration = 2 * 60, Multiplier = 2 }
+
+-- Logros: cada uno se cobra una vez. stat = lo que cuenta (ver AchievementService)
+Config.Achievements = {
+	{ id = "bloques1", stat = "bloques", goal = 100, reward = 100, icon = "🧱", name = "Rompe 100 bloques" },
+	{ id = "bloques2", stat = "bloques", goal = 1000, reward = 1500, icon = "🧱", name = "Rompe 1.000 bloques" },
+	{ id = "bloques3", stat = "bloques", goal = 10000, reward = 20000, icon = "🧱", name = "Rompe 10.000 bloques" },
+	{ id = "edificios1", stat = "edificios", goal = 3, reward = 200, icon = "🏠", name = "Demuele 3 edificios" },
+	{ id = "edificios2", stat = "edificios", goal = 15, reward = 3000, icon = "🏢", name = "Demuele 15 edificios" },
+	{ id = "edificios3", stat = "edificios", goal = 50, reward = 25000, icon = "🏰", name = "Demuele 50 edificios" },
+	{ id = "dinero1", stat = "dinero", goal = 1000, reward = 200, icon = "💰", name = "Gana 1.000 $ en total" },
+	{ id = "dinero2", stat = "dinero", goal = 100000, reward = 10000, icon = "💰", name = "Gana 100.000 $ en total" },
+	{ id = "dinero3", stat = "dinero", goal = 1000000, reward = 50000, icon = "💎", name = "Gana 1 millón de $ en total" },
+	{ id = "mazos1", stat = "mazos", goal = 3, reward = 300, icon = "🔨", name = "Ten 3 mazos" },
+	{ id = "mazos2", stat = "mazos", goal = 10, reward = 5000, icon = "🔨", name = "Ten 10 mazos" },
+	{ id = "fuerza1", stat = "fuerza", goal = 5, reward = 250, icon = "💪", name = "Llega a Fuerza 5" },
+	{ id = "fuerza2", stat = "fuerza", goal = 25, reward = 10000, icon = "💪", name = "Llega a Fuerza 25" },
+	{ id = "rebirths1", stat = "rebirths", goal = 1, reward = 5000, icon = "🔁", name = "Haz tu primer rebirth" },
+	{ id = "rebirths2", stat = "rebirths", goal = 5, reward = 50000, icon = "🔁", name = "Haz 5 rebirths" },
+}
+
 -- Códigos: se escriben en el botón 🎟️ CÓDIGOS. Cada uno se canjea una vez.
 -- Para añadir uno nuevo, copia una línea y cambia el texto (en MAYÚSCULAS).
 Config.Codes = {

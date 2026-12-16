@@ -24,6 +24,8 @@ local profiles = {}
 -- Jugadores cuyos datos no se pudieron cargar: no guardamos para no borrar sus datos reales
 local loadFailed = {}
 
+local moneyBoost = 1 -- multiplicador para todos (hora dorada)
+
 local changedCallbacks = {}
 local eventCallbacks = {}
 
@@ -91,6 +93,7 @@ local function defaultProfile()
 		dailyDay = 0, -- último día (desde 1970) en que recogió el regalo diario
 		dailyStreak = 0, -- días seguidos recogiéndolo
 		codes = {}, -- [CÓDIGO] = true si ya lo ha canjeado
+		achievements = {}, -- [id] = true si ya ha cobrado ese logro
 		quests = nil, -- misiones del día (las gestiona QuestService)
 	}
 end
@@ -137,6 +140,13 @@ local function fromSaved(saved)
 	if type(saved.quests) == "table" then
 		profile.quests = saved.quests -- QuestService lo comprueba al usarlo
 	end
+	if type(saved.achievements) == "table" then
+		for _, id in ipairs(saved.achievements) do
+			if type(id) == "string" then
+				profile.achievements[id] = true
+			end
+		end
+	end
 	if type(saved.codes) == "table" then
 		for _, code in ipairs(saved.codes) do
 			if type(code) == "string" then
@@ -175,6 +185,10 @@ local function toSaved(profile)
 	for code in pairs(profile.codes) do
 		table.insert(codeList, code)
 	end
+	local achievementList = {}
+	for id in pairs(profile.achievements) do
+		table.insert(achievementList, id)
+	end
 	return {
 		money = profile.money,
 		earned = profile.earned,
@@ -189,6 +203,7 @@ local function toSaved(profile)
 		dailyDay = profile.dailyDay,
 		dailyStreak = profile.dailyStreak,
 		codes = codeList,
+		achievements = achievementList,
 		quests = profile.quests,
 	}
 end
@@ -263,7 +278,12 @@ function DataService.Get(player: Player)
 	return profiles[player]
 end
 
--- Suma dinero ganado jugando. Los rebirths lo multiplican.
+-- Multiplicador de dinero para todo el servidor (lo usa EventService)
+function DataService.SetMoneyBoost(multiplier: number)
+	moneyBoost = multiplier
+end
+
+-- Suma dinero ganado jugando. Los rebirths y la hora dorada lo multiplican.
 -- Devuelve lo que se ha sumado de verdad.
 function DataService.AddMoney(player: Player, amount: number): number
 	local profile = profiles[player]
@@ -271,7 +291,7 @@ function DataService.AddMoney(player: Player, amount: number): number
 		return 0
 	end
 	if amount > 0 then
-		amount = math.floor(amount * Config.MoneyMultiplier(profile.rebirths) + 0.5)
+		amount = math.floor(amount * Config.MoneyMultiplier(profile.rebirths) * moneyBoost + 0.5)
 		profile.earned += amount
 		emit(player, "money", amount)
 	end
