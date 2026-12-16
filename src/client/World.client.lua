@@ -5,6 +5,9 @@
 	Se crea en la pantalla de cada jugador (no pasa por la red) y todas las piezas
 	se mueven juntas con una sola llamada a BulkMoveTo: muy barato en móvil.
 	El decorado fijo está en src/server/WorldService.lua.
+
+	Los coches son modelos de ReplicatedStorage.Modelos (cuerpo + 4 ruedas) y la gente
+	son avatares R15 de ReplicatedStorage.Personas. Las dos carpetas están en el sitio.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,6 +17,7 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local world = workspace:WaitForChild("Mundo")
 local models = ReplicatedStorage:WaitForChild("Modelos")
+local characters = ReplicatedStorage:WaitForChild("Personas")
 
 local HALF_X = world:GetAttribute("RoadHalfX")
 local Z_MIN = world:GetAttribute("RoadZMin")
@@ -103,28 +107,23 @@ end
 local BLACK = Color3.fromRGB(25, 25, 28)
 local GLASS = Color3.fromRGB(120, 165, 190)
 
--- Modelo y tamaño de cada vehículo. El morro mira hacia -Z
-local VEHICLES = {
-	coche = { "Coche", Vector3.new(6, 4.6, 10.5) },
-	furgoneta = { "Furgoneta", Vector3.new(6, 6.6, 11.5) },
-	taxi = { "Taxi", Vector3.new(6, 5.6, 10.5) },
-	policia = { "Policia", Vector3.new(6, 5.4, 10.5) },
-	bus = { "Autobus", Vector3.new(7, 9.4, 19) },
-	camion = { "Camion", Vector3.new(7, 8.6, 16) },
-}
-local function movingModel(name: string, size: Vector3): number
-	local m = models:WaitForChild(name):Clone()
-	m.Size = size
-	m.Anchored = true
-	m.CanCollide = false
-	m.CanTouch = false
-	m.CanQuery = false
-	m.Parent = folder
-	table.insert(parts, m)
-	table.insert(cframes, CFrame.new(0, -100, 0))
-	return #parts
+-- Copia un vehículo de ReplicatedStorage.Modelos. Su punto de apoyo está en el
+-- suelo, en el centro, y el morro mira hacia -Z.
+local function movingCar(name: string)
+	local car = { pieces = {}, length = 0 }
+	for _, part in ipairs(models:WaitForChild(name):Clone():GetChildren()) do
+		local wheel = part.Name == "rueda"
+		part.CastShadow = not wheel
+		part.Parent = folder
+		table.insert(parts, part)
+		table.insert(cframes, CFrame.new(0, -100, 0))
+		table.insert(car.pieces, { id = #parts, offset = part.CFrame, radius = wheel and part.Size.Y / 2 or nil })
+		if not wheel then
+			car.length = part.Size.Z
+		end
+	end
+	return car
 end
-
 -- Dos carriles, cada uno en un sentido (se conduce por la derecha)
 local LANE = ROAD_WIDTH / 4
 local lanes = {
@@ -132,24 +131,19 @@ local lanes = {
 	{ loop = makeLoop(HALF_X - LANE, Z_MIN + LANE, Z_MAX - LANE, 8), reverse = true, cars = {} },
 }
 local TRAFFIC = {
-	{ "coche", "taxi", "bus", "furgoneta", "camion", "coche", "taxi", "furgoneta" },
-	{ "furgoneta", "policia", "camion", "coche", "taxi", "furgoneta", "bus", "coche" },
+	{ "Coche", "Taxi", "Autobus", "Todoterreno", "Deportivo", "Camion", "Pickup", "Taxi" },
+	{ "Todoterreno", "Policia", "Camion", "Coche", "Taxi", "Autobus", "Deportivo", "Pickup" },
 }
 for laneIndex, lane in ipairs(lanes) do
 	local kinds = TRAFFIC[laneIndex]
 	for i, kind in ipairs(kinds) do
-		local vehicle = VEHICLES[kind]
-		table.insert(lane.cars, {
-			s = (i - 1) * lane.loop.length / #kinds,
-			speed = 0,
-			maxSpeed = random:NextNumber(24, 34),
-			length = vehicle[2].Z,
-			id = movingModel(vehicle[1], vehicle[2]),
-			offset = CFrame.new(0, vehicle[2].Y / 2 + 0.15, 0),
-		})
+		local car = movingCar(kind)
+		car.s = (i - 1) * lane.loop.length / #kinds
+		car.speed = 0
+		car.maxSpeed = random:NextNumber(24, 34)
+		table.insert(lane.cars, car)
 	end
 end
-
 local function updateCars(dt: number, characterPosition: Vector3?)
 	for _, lane in ipairs(lanes) do
 		for i, car in ipairs(lane.cars) do
@@ -168,7 +162,14 @@ local function updateCars(dt: number, characterPosition: Vector3?)
 			local change = (target < car.speed and 50 or 14) * dt
 			car.speed += math.clamp(target - car.speed, -change, change)
 			car.s += car.speed * dt
-			cframes[car.id] = lane.loop.at(car.s, lane.reverse) * car.offset
+			local base = lane.loop.at(car.s, lane.reverse) + Vector3.new(0, 0.15, 0)
+			for _, piece in ipairs(car.pieces) do
+				local cf = base * piece.offset
+				if piece.radius then
+					cf *= CFrame.Angles(-car.s / piece.radius, 0, 0) -- la rueda gira lo que avanza
+				end
+				cframes[piece.id] = cf
+			end
 		end
 	end
 end
@@ -177,15 +178,6 @@ end
 -- Personas: peatones por la acera y obreros alrededor de la obra
 ---------------------------------------------------------------------------
 
-local SKINS = { Color3.fromRGB(240, 200, 165), Color3.fromRGB(200, 150, 110), Color3.fromRGB(125, 85, 60) }
-local SHIRTS = {
-	Color3.fromRGB(220, 80, 80),
-	Color3.fromRGB(80, 140, 220),
-	Color3.fromRGB(245, 200, 80),
-	Color3.fromRGB(110, 180, 110),
-	Color3.fromRGB(190, 120, 200),
-}
-local HAIR = { Color3.fromRGB(50, 35, 25), Color3.fromRGB(130, 80, 40), Color3.fromRGB(225, 190, 110) }
 local PHRASES = {
 	"¡Dale duro!",
 	"¡Que se caiga todo!",
@@ -197,27 +189,51 @@ local PHRASES = {
 
 local people = {}
 
+-- Animaciones de Roblox para avatares R15
+local WALK = Instance.new("Animation")
+WALK.AnimationId = "rbxassetid://913402848"
+local WORK = Instance.new("Animation")
+WORK.AnimationId = "rbxassetid://522635514"
+local ANIMATION_DISTANCE = 170 -- más lejos, la gente no gasta en animarse
+
+-- Los avatares se reparten por orden: primero salen todos antes de repetir
+local walkers, workers = {}, {}
+for _, character in ipairs(characters:GetChildren()) do
+	table.insert(string.find(character.Name, "Obrero") and workers or walkers, character)
+end
+local nextWalker, nextWorker = 0, 0
+
 -- info: { loop, s, reverse, height } si pasea, o { place = CFrame } si trabaja quieto
 local function addPerson(worker: boolean, info)
-	local skin = SKINS[random:NextInteger(1, #SKINS)]
-	local shirt = worker and Color3.fromRGB(255, 125, 30) or SHIRTS[random:NextInteger(1, #SHIRTS)]
-	local trousers = worker and Color3.fromRGB(45, 65, 110) or Color3.fromRGB(70, 70, 85)
-	info.worker = worker
-	info.phase = random:NextNumber(0, 6)
-	info.speed = random:NextNumber(4.5, 6.5)
-	info.torso = moving(Vector3.new(2, 2, 1), shirt)
-	info.head = moving(Vector3.new(1.2, 1.2, 1.2), skin, nil, Enum.PartType.Ball)
-	info.hat = moving(Vector3.new(1.35, 0.6, 1.35), worker and Color3.fromRGB(255, 215, 40) or HAIR[random:NextInteger(1, #HAIR)])
-	info.legs = { moving(Vector3.new(0.9, 2, 0.9), trousers), moving(Vector3.new(0.9, 2, 0.9), trousers) }
-	info.arms = { moving(Vector3.new(0.8, 2, 0.8), skin), moving(Vector3.new(0.8, 2, 0.8), skin) }
+	local character
 	if worker then
-		info.vest = moving(Vector3.new(2.05, 0.35, 1.05), Color3.fromRGB(240, 255, 120), M.Neon)
+		nextWorker += 1
+		character = workers[(nextWorker - 1) % #workers + 1]:Clone()
+	else
+		nextWalker += 1
+		character = walkers[(nextWalker - 1) % #walkers + 1]:Clone()
+	end
+	local root = character.HumanoidRootPart
+	local humanoid = character.Humanoid
+	root.Anchored = true
+	character.Parent = folder
+	table.insert(parts, root)
+	table.insert(cframes, root.CFrame)
+	info.id = #parts
+	info.up = CFrame.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	info.speed = random:NextNumber(5, 7)
+	info.track = humanoid.Animator:LoadAnimation(info.loop and WALK or WORK)
+	info.track.Looped = true
+	info.track:Play(0, 1, 0)
+	info.track.TimePosition = random:NextNumber(0, 0.6)
+	info.animated = false
+	if worker then
 		-- Bocadillo: solo se enseña cuando el jugador está cerca
 		local gui = Instance.new("BillboardGui")
 		gui.Size = UDim2.fromOffset(200, 36)
 		gui.StudsOffset = Vector3.new(0, 2.2, 0)
 		gui.Enabled = false
-		gui.Parent = parts[info.head]
+		gui.Parent = character.Head
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -239,7 +255,6 @@ local function addPerson(worker: boolean, info)
 	end
 	table.insert(people, info)
 end
-
 -- Aceras: peatones en los dos sentidos
 local SIDEWALK = ROAD_WIDTH / 2 + 3
 local innerWalk = makeLoop(HALF_X - SIDEWALK, Z_MIN + SIDEWALK, Z_MAX - SIDEWALK, 3)
@@ -250,8 +265,8 @@ for i = 1, 6 do
 end
 -- Paseo de la plaza
 local plazaWalk = makeLoop(118, -32, 32, 4)
-for i = 1, 8 do
-	addPerson(false, { loop = plazaWalk, s = i * plazaWalk.length / 8, reverse = i % 2 == 0, height = 0.14 })
+for i = 1, 6 do
+	addPerson(false, { loop = plazaWalk, s = i * plazaWalk.length / 6, reverse = i % 2 == 0, height = 0.14 })
 end
 -- Obreros: tres dan vueltas al almacén de la grúa y dos trabajan con el material
 local CRANE_X, CRANE_Z = CRANE_TOP.X, CRANE_TOP.Z
@@ -262,36 +277,21 @@ end
 addPerson(true, { place = CFrame.lookAlong(Vector3.new(CRANE_X - 1, 0, CRANE_Z - 15.5), Vector3.new(0, 0, -1)) })
 addPerson(true, { place = CFrame.lookAlong(Vector3.new(CRANE_X + 9, 0, CRANE_Z + 13), Vector3.new(0, 0, 1)) })
 
-local function updatePeople(dt: number, now: number, characterPosition: Vector3?)
+local function updatePeople(dt: number, characterPosition: Vector3?)
+	local eye = workspace.CurrentCamera.CFrame.Position
 	for _, person in ipairs(people) do
-		local base, swing, work
+		local base
 		if person.loop then
 			person.s += person.speed * dt
 			base = person.loop.at(person.s, person.reverse) + Vector3.new(0, person.height, 0)
-			swing = math.sin(person.s * 1.1 + person.phase) * 0.65
 		else
-			-- Trabaja: sube y baja los brazos
 			base = person.place
-			swing = 0
-			work = 1.3 + math.sin(now * 5 + person.phase) * 0.7
 		end
-		local hop = math.abs(swing) * 0.15
-		base += Vector3.new(0, hop, 0)
-		cframes[person.torso] = base * CFrame.new(0, 3, 0)
-		cframes[person.head] = base * CFrame.new(0, 4.6, 0)
-		cframes[person.hat] = base * CFrame.new(0, 5.05, 0)
-		if person.vest then
-			cframes[person.vest] = base * CFrame.new(0, 3, 0)
-		end
-		for k, direction in ipairs({ 1, -1 }) do
-			cframes[person.legs[k]] = base
-				* CFrame.new(direction * 0.5, 2, 0)
-				* CFrame.Angles(swing * direction, 0, 0)
-				* CFrame.new(0, -1, 0)
-			cframes[person.arms[k]] = base
-				* CFrame.new(direction * 1.4, 3.8, 0)
-				* CFrame.Angles(work or -swing * direction, 0, 0)
-				* CFrame.new(0, -0.8, 0)
+		cframes[person.id] = base * person.up
+		local animated = (eye - base.Position).Magnitude < ANIMATION_DISTANCE
+		if animated ~= person.animated then
+			person.animated = animated
+			person.track:AdjustSpeed(if not animated then 0 elseif person.loop then person.speed / 7 else 0.8)
 		end
 		if person.bubble then
 			local near = characterPosition ~= nil and (characterPosition - base.Position).Magnitude < 16
@@ -482,7 +482,7 @@ RunService.PreRender:Connect(function(dt)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local characterPosition = root and root.Position
 	updateCars(dt, characterPosition)
-	updatePeople(dt, clock, characterPosition)
+	updatePeople(dt, characterPosition)
 	updateBirds(clock)
 	updateBlimp(clock)
 	updateCrane(clock)

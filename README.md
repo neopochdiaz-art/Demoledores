@@ -24,7 +24,7 @@ más fuertes.
 - **Física**: bloques que se parten, cristales que estallan, derrumbes en cascada.
 - **Interiores** con escaleras, habitaciones y muebles.
 - **Cinemáticas**: presentación de cada contrato nuevo y cámara alrededor del derrumbe.
-- **Ciudad viva**: carretera con coches y autobuses, peatones, obreros que hablan,
+- **Ciudad viva**: carretera con coches y autobuses, avatares de verdad por las aceras, obreros que hablan,
   playa con muelle y faro, barcos, globos, pájaros, dirigible y una grúa que se mueve.
 - Efectos, sonidos, temblor de cámara y ambiente de atardecer.
 - Se guarda todo con DataStore (dinero, mazos, explosivos, nivel, récords).
@@ -60,12 +60,17 @@ edificio? Empieza por `src/shared/Config.lua`.
 Algunas cosas no se pueden crear con código y están guardadas en el archivo del
 juego en Roblox Studio. Si empiezas un sitio nuevo, hay que volver a ponerlas:
 
-- **`ReplicatedStorage.Modelos`**: carpeta con 17 modelos 3D (MeshPart). Sin ella el
-  servidor se queda esperando y el juego no arranca. Son: Palmera, Edificio1,
-  Edificio2, Edificio3, Rascacielos, Coche, Taxi, Autobus, Camion, Policia,
-  Furgoneta, Arbol1, Arbol2, Fuente, Excavadora, Arbusto y Banco. Están subidos a
-  tu cuenta de Roblox: no los borres. Todos miran hacia -Z.
+- **`ReplicatedStorage.Modelos`**: carpeta con los modelos 3D. Sin ella el
+  servidor se queda esperando y el juego no arranca. Edificios: Edificio1-4,
+  Oficinas, RascacielosCristal y RascacielosPiedra. Naturaleza: Arbol1, Arbol2,
+  Arbusto y Palmera. Otros: Fuente, Excavadora y Banco. Vehículos (un Model con un
+  MeshPart "cuerpo" y 4 "rueda", apoyado en el suelo): Coche, Todoterreno, Taxi,
+  Policia, Deportivo, Pickup, Autobus y Camion. Están subidos a tu cuenta de Roblox:
+  no los borres. Todos miran hacia -Z.
+- **`ReplicatedStorage.Personas`**: 16 avatares R15 hechos con personajes gratuitos
+  de Roblox, más Obrero1-3 con casco y chaleco. Sin esta carpeta no hay gente por
+  la ciudad.
 - **Lighting**: LightingStyle = Realistic y PrioritizeLightingQuality activado.
-- **Terrain**: GrassLength = 0.2 y Decoration activado.
+- **Terrain**: GrassLength = 0.1 y Decoration activado.
 - **Jugadores por servidor**: al publicar, pon Max Players = 8 en la
   configuración del juego (una parcela por jugador).

@@ -129,7 +129,7 @@ local function setupLight()
 	})
 	effect("Sky", { SunAngularSize = 13 })
 	effect("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.6 })
-	effect("ColorCorrectionEffect", { Saturation = 0.16, Contrast = 0.1, TintColor = Color3.fromRGB(255, 250, 242) })
+	effect("ColorCorrectionEffect", { Saturation = 0.06, Contrast = 0.1, TintColor = Color3.fromRGB(255, 250, 242) })
 	effect("SunRaysEffect", { Intensity = 0.07, Spread = 0.7 })
 	-- Solo desenfoca un poco lo que está muy lejos
 	effect("DepthOfFieldEffect", { FarIntensity = 0.12, NearIntensity = 0, FocusDistance = 80, InFocusRadius = 160 })
@@ -168,7 +168,7 @@ local function buildGround(world)
 	terrain.WaterReflectance = 0.6
 	terrain.WaterWaveSize = 0.35
 	terrain.WaterWaveSpeed = 12
-	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(92, 138, 62))
+	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(78, 108, 58))
 	terrain:SetMaterialColor(M.Sand, Color3.fromRGB(225, 200, 150))
 	terrain:SetMaterialColor(M.Ground, Color3.fromRGB(125, 98, 72))
 
@@ -196,7 +196,7 @@ end
 
 -- Camino rectangular: baldosas con bordillo, y sin hierba debajo
 local function path(parent, x1: number, x2: number, z1: number, z2: number, top: number)
-	fill(x1 - 1, x2 + 1, z1 - 1, z2 + 1, -12, -0.1, M.Ground)
+	fill(x1 - 2, x2 + 2, z1 - 2, z2 + 2, -12, -0.1, M.Ground)
 	block(parent, Vector3.new(x2 - x1, 0.6, z2 - z1), CFrame.new((x1 + x2) / 2, top - 0.3, (z1 + z2) / 2), Color3.fromRGB(196, 184, 166), M.Pavement, true)
 	block(parent, Vector3.new(x2 - x1 + 1, 0.6, z2 - z1 + 1), CFrame.new((x1 + x2) / 2, top - 0.36, (z1 + z2) / 2), Color3.fromRGB(140, 130, 120), M.Concrete, true)
 end
@@ -403,26 +403,33 @@ local function buildRing(distance: number, spacing: number, build: (CFrame) -> (
 	end
 end
 
-local SKYSCRAPER_BASE = 18 -- studs de zócalo que se esconden bajo el suelo
+-- Casas de la primera fila, con su escala
+local HOUSES = {
+	{ "Edificio1", 1.2 },
+	{ "Edificio3", 1.3 },
+	{ "Edificio2", 1.2 },
+	{ "Edificio4", 1.3 },
+	{ "Oficinas", 1.15 },
+}
 
 local function buildCity(world)
 	local city = group(world, "Ciudad")
 	-- Primera fila: casas con tiendas, sin repetir la de al lado
 	local last = 0
 	buildRing(43, 39, function(base)
-		last = (last + random:NextInteger(0, 1)) % 3 + 1
-		local scale = random:NextNumber(1.15, 1.35)
-		model(city, "Edificio" .. last, base, last == 3 and scale * 1.2 or scale, true)
+		last = (last + random:NextInteger(0, #HOUSES - 2)) % #HOUSES + 1
+		model(city, HOUSES[last][1], base, HOUSES[last][2] * random:NextNumber(0.97, 1.05), true)
 	end)
-	-- Detrás: rascacielos y casas más altas
-	local tall = false
-	buildRing(98, 52, function(base)
-		tall = not tall
-		if tall then
-			local scale = random:NextNumber(0.9, 1.25)
-			model(city, "Rascacielos", base - Vector3.new(0, SKYSCRAPER_BASE * scale, 0), scale)
+	-- Detrás: rascacielos de cristal y de piedra, y edificios altos
+	local count = 0
+	buildRing(98, 54, function(base)
+		count += 1
+		if count % 3 == 0 then
+			model(city, "RascacielosPiedra", base, random:NextNumber(0.85, 1.1))
+		elseif count % 3 == 1 then
+			model(city, "RascacielosCristal", base, random:NextNumber(1.25, 1.6))
 		else
-			model(city, "Edificio" .. random:NextInteger(1, 3), base, random:NextNumber(1.7, 2))
+			model(city, count % 2 == 0 and "Edificio2" or "Edificio1", base, random:NextNumber(1.7, 2))
 		end
 	end)
 	-- Horizonte
@@ -433,12 +440,12 @@ local function buildCity(world)
 		if position.Z > 90 then
 			continue -- hacia el mar no hay rascacielos
 		end
-		local scale = random:NextNumber(1.5, 2.3)
+		local stone = i % 3 == 0
 		model(
 			city,
-			"Rascacielos",
-			CFrame.new(position - Vector3.new(0, SKYSCRAPER_BASE * scale, 0)) * CFrame.Angles(0, i % 4 * math.pi / 2, 0),
-			scale,
+			stone and "RascacielosPiedra" or "RascacielosCristal",
+			CFrame.new(position) * CFrame.Angles(0, i % 4 * math.pi / 2, 0),
+			stone and random:NextNumber(1.1, 1.5) or random:NextNumber(1.9, 3),
 			false,
 			false
 		)
