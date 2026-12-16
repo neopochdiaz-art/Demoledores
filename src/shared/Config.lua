@@ -424,6 +424,22 @@ Config.Chest = {
 	ItemChance = 0.35, -- probabilidad de que dé explosivos en vez de dinero
 }
 
+-- AUTO-GOLPE: el mazo golpea solo mientras miras tu obra, al mismo ritmo que a mano.
+-- Se desbloquea al llegar a este nivel o con el primer rebirth (así no se pierde al hacerlo).
+Config.AutoSwing = { Level = 5, Rebirths = 1 }
+
+function Config.HasAutoSwing(player: Player): boolean
+	return (player:GetAttribute("Level") or 1) >= Config.AutoSwing.Level
+		or (player:GetAttribute("Rebirths") or 0) >= Config.AutoSwing.Rebirths
+end
+
+-- Bonus de amigos: más dinero por cada amigo de Roblox en el mismo servidor
+Config.Friends = { Bonus = 0.1, Max = 0.3 }
+
+function Config.FriendBonus(friends: number): number
+	return math.min(friends * Config.Friends.Bonus, Config.Friends.Max)
+end
+
 -- Regalo diario: entra cada día para ganar más. Si fallas un día, vuelves al día 1.
 -- money = dinero de cada día (se multiplica por tu nivel y tus rebirths)
 Config.Daily = {

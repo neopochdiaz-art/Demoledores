@@ -20,6 +20,7 @@ local QuestService = require(script.Parent.QuestService)
 local EventService = require(script.Parent.EventService)
 local AchievementService = require(script.Parent.AchievementService)
 local WorkerService = require(script.Parent.WorkerService)
+local FriendService = require(script.Parent.FriendService)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
 local function setupWorld()
@@ -251,6 +252,7 @@ QuestService.Start(ToolService.RefreshTools)
 AchievementService.Start()
 EventService.Start()
 WorkerService.Start()
+FriendService.Start(BuildingService.SendProgressTo) -- la paga que se ve cambia con el bonus
 -- Tras un rebirth: obra nueva desde el primer contrato y mochila nueva
 StatService.OnRebirth(function(player: Player)
 	BuildingService.ReleasePlot(player)

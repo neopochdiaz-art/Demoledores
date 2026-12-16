@@ -2,6 +2,8 @@
 	ToolController: cuando usas un mazo (clic o toque), hace la animación
 	del golpe y le dice al servidor hacia dónde has golpeado.
 	El servidor es quien decide si el golpe vale.
+	También lleva el AUTO-GOLPE: si el atributo "Auto" está encendido (botón del Hud),
+	golpea solo mientras apuntes o mires a tu obra.
 ]]
 
 local Players = game:GetService("Players")
@@ -64,6 +66,17 @@ local function playSwing(tool: Tool, lift: boolean?)
 	TweenService:Create(tool, TweenInfo.new(0.2), { Grip = base }):Play()
 end
 
+-- Da un golpe si ya ha pasado la espera de esa herramienta
+local function swingTool(tool: Tool, cfg, point: Vector3)
+	local now = os.clock()
+	if now - (lastSwing[cfg.id] or 0) < cfg.cooldown then
+		return
+	end
+	lastSwing[cfg.id] = now
+	Remotes.SwingTool:FireServer(point)
+	task.spawn(playSwing, tool, cfg.kind == "training")
+end
+
 local function setupTool(tool: Instance)
 	if not tool:IsA("Tool") or tool:GetAttribute("ToolId") == nil then
 		return
@@ -75,16 +88,9 @@ local function setupTool(tool: Instance)
 
 	tool.Activated:Connect(function()
 		local cfg = Config.GetTool(tool:GetAttribute("ToolId"))
-		if not cfg then
-			return
+		if cfg then
+			swingTool(tool, cfg, aimPoint())
 		end
-		local now = os.clock()
-		if now - (lastSwing[cfg.id] or 0) < cfg.cooldown then
-			return
-		end
-		lastSwing[cfg.id] = now
-		Remotes.SwingTool:FireServer(aimPoint())
-		task.spawn(playSwing, tool, cfg.kind == "training")
 	end)
 end
 
@@ -99,3 +105,58 @@ player.CharacterAdded:Connect(onCharacter)
 if player.Character then
 	onCharacter(player.Character)
 end
+
+------------------------------------------------------------------
+-- Auto-golpe
+------------------------------------------------------------------
+
+-- Punto de tu obra al alcance del mazo: donde apuntas o, si no, delante de ti
+local ownParams = RaycastParams.new()
+ownParams.FilterType = Enum.RaycastFilterType.Include
+local function autoTarget(character: Model, range: number): Vector3?
+	local head = character:FindFirstChild("Head") :: BasePart?
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local center = player:GetAttribute("PlotCenter")
+	local buildings = workspace:FindFirstChild("Obras")
+	if not head or not root or not buildings or typeof(center) ~= "Vector3" then
+		return nil
+	end
+	ownParams.FilterDescendantsInstances = { buildings }
+	local look = root.CFrame.LookVector
+	for _, direction in ipairs({ aimPoint() - head.Position, look, look - Vector3.new(0, 0.6, 0) }) do
+		local hit = workspace:Raycast(head.Position, direction.Unit * range, ownParams)
+		-- Lo anclado (los cimientos) no se rompe
+		if hit and not hit.Instance.Anchored then
+			local away = hit.Position - center
+			if math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize then
+				return hit.Position
+			end
+		end
+	end
+	return nil
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.05)
+		local character = player.Character
+		local tool = character and character:FindFirstChildOfClass("Tool")
+		local cfg = tool and Config.GetTool(tool:GetAttribute("ToolId"))
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if
+			player:GetAttribute("Auto")
+			and cfg
+			and cfg.kind == "hammer"
+			and humanoid
+			and humanoid.Health > 0
+			and os.clock() - (lastSwing[cfg.id] or 0) >= cfg.cooldown
+			and workspace.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable -- en las cinemáticas, no
+			and Config.HasAutoSwing(player)
+		then
+			local point = autoTarget(character, cfg.range)
+			if point then
+				swingTool(tool, cfg, point)
+			end
+		end
+	end
+end)

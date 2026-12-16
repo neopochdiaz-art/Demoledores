@@ -37,6 +37,8 @@ más fuertes.
   con 3 de lava y con 4 de oro (luego se repite), con estrellas en el cartel.
 - **Cofre de obra**: en 1 de cada 4 edificios hay un cofre brillante en la planta
   baja. Se abre con 3 golpes o una explosión y da dinero o explosivos.
+- **Auto-golpe** (nivel 5 o primer rebirth): botón AUTO o tecla Q, al mismo ritmo que a mano.
+- **Bonus de amigos**: +10 % de dinero por cada amigo de Roblox en tu servidor (máx. +30 %).
 - **Números de daño** al golpear, música suave y ajustes de volumen y modo ligero.
 - **Guía para nuevos**: una flecha de luz te lleva a tu obra y a la tienda.
 - **Dinamita** y **bola de demolición** por unidades.
@@ -71,6 +73,7 @@ src/
     AchievementService.lua  Logros
     EventService.lua     Hora dorada (dinero x2)
     WorkerService.lua    Obreros: contratar, buscar bloque y golpear
+    FriendService.lua    Bonus de dinero por jugar con amigos
     Adornos.lua          Molduras y detalles de los edificios
   client/              Scripts del jugador (StarterPlayerScripts)
     ToolController.client.lua  Golpear al hacer clic o tocar
@@ -84,6 +87,7 @@ src/
     Achievements.client.lua    Ventana de logros
     Workers.client.lua         Avatares de los obreros y ventana para contratarlos
     Sound.client.lua           Música y clics de los botones
+    Welcome.client.lua         Bienvenida para jugadores nuevos
 ```
 
 ¿Quieres cambiar algo del juego, como el precio de un mazo o la recompensa de un

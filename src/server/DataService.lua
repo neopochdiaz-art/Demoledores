@@ -25,6 +25,7 @@ local profiles = {}
 local loadFailed = {}
 
 local moneyBoost = 1 -- multiplicador para todos (hora dorada)
+local friendBonus = setmetatable({}, { __mode = "k" }) -- friendBonus[player] = 0.1, 0.2... (FriendService)
 
 local changedCallbacks = {}
 local eventCallbacks = {}
@@ -301,7 +302,12 @@ function DataService.SetMoneyBoost(multiplier: number)
 	moneyBoost = multiplier
 end
 
--- Suma dinero ganado jugando. Los rebirths y la hora dorada lo multiplican.
+-- Dinero extra por jugar con amigos: 0.1 = +10 % (lo usa FriendService)
+function DataService.SetFriendBonus(player: Player, bonus: number)
+	friendBonus[player] = bonus
+end
+
+-- Suma dinero ganado jugando. Lo multiplican los rebirths, los amigos y la hora dorada.
 -- Devuelve lo que se ha sumado de verdad.
 function DataService.AddMoney(player: Player, amount: number): number
 	local profile = profiles[player]
@@ -309,7 +315,7 @@ function DataService.AddMoney(player: Player, amount: number): number
 		return 0
 	end
 	if amount > 0 then
-		amount = math.floor(amount * Config.MoneyMultiplier(profile.rebirths) * moneyBoost + 0.5)
+		amount = math.floor(amount * DataService.GetMoneyMultiplier(player) * moneyBoost + 0.5)
 		profile.earned += amount
 		emit(player, "money", amount)
 	end
@@ -318,10 +324,10 @@ function DataService.AddMoney(player: Player, amount: number): number
 	return amount
 end
 
--- Multiplicador de dinero del jugador (por sus rebirths)
+-- Multiplicador de dinero del jugador (por sus rebirths y sus amigos)
 function DataService.GetMoneyMultiplier(player: Player): number
 	local profile = profiles[player]
-	return profile and Config.MoneyMultiplier(profile.rebirths) or 1
+	return profile and Config.MoneyMultiplier(profile.rebirths) * (1 + (friendBonus[player] or 0)) or 1
 end
 
 -- Suma experiencia a una estadística. Devuelve el nivel nuevo si ha subido.

@@ -330,6 +330,76 @@ end
 travelButton("🏗️ MI OBRA", 1, ORANGE, "plot")
 travelButton("🛒 TIENDA", 2, Color3.fromRGB(70, 170, 90), "shop")
 
+------------------------------------------------------------------
+-- Auto-golpe y bonus de amigos
+------------------------------------------------------------------
+
+-- En el ordenador, debajo de los iconos de la izquierda. En el móvil ahí va el
+-- joystick: el auto-golpe va encima de los iconos y los amigos, debajo de la hora dorada
+local GRAY = Color3.fromRGB(90, 95, 115)
+local GREEN = Color3.fromRGB(70, 170, 90)
+local autoButton = Instance.new("TextButton")
+autoButton.Size = UDim2.fromOffset(154, 38)
+autoButton.Position = UDim2.new(0, 12, 0.5, isTouch and -38 or 170)
+autoButton.BackgroundColor3 = Color3.new(1, 1, 1)
+autoButton.Text = ""
+gradient(autoButton, GRAY, GRAY)
+decorate(autoButton, 10)
+autoButton.Parent = gui
+local autoLabel = label(autoButton, "", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Font = TITLE_FONT })
+local hasAuto = Config.HasAutoSwing(player)
+local function refreshAuto()
+	local on = hasAuto and player:GetAttribute("Auto")
+	local color = on and GREEN or GRAY
+	autoButton:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new(color, color:Lerp(Color3.new(0, 0, 0), 0.35))
+	autoLabel.Text = not hasAuto and "🔒 AUTO · Nivel " .. Config.AutoSwing.Level
+		or (on and "🔨 AUTO: SÍ" or "🔨 AUTO: NO") .. (isTouch and "" or " (Q)")
+end
+local function toggleAuto()
+	if hasAuto then
+		player:SetAttribute("Auto", not player:GetAttribute("Auto")) -- lo mira ToolController
+		refreshAuto()
+	else
+		showToast("🔒 Auto-golpe: llega al nivel " .. Config.AutoSwing.Level .. " o haz un rebirth")
+	end
+end
+autoButton.Activated:Connect(toggleAuto)
+game:GetService("UserInputService").InputBegan:Connect(function(input, typing)
+	if input.KeyCode == Enum.KeyCode.Q and not typing then
+		toggleAuto()
+	end
+end)
+local loaded = player:GetAttribute("Level") ~= nil
+local function checkAuto()
+	local has = Config.HasAutoSwing(player)
+	-- Solo se celebra al ganarlo, no al entrar con él ya ganado
+	if has and not hasAuto and loaded then
+		showToast("🔨 ¡Auto-golpe desbloqueado! Pulsa AUTO y mira tu obra")
+	end
+	loaded = player:GetAttribute("Level") ~= nil
+	hasAuto = has
+	refreshAuto()
+end
+player:GetAttributeChangedSignal("Level"):Connect(checkAuto)
+player:GetAttributeChangedSignal("Rebirths"):Connect(checkAuto)
+refreshAuto()
+
+-- Amigos en el servidor (FriendService)
+local friendsPanel = panel(gui, {
+	Size = UDim2.fromOffset(190, 38),
+	Position = isTouch and topCenter(190, 124) or UDim2.new(0, 174, 0.5, 170),
+})
+local friendsLabel = label(friendsPanel, "", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6) })
+local function refreshFriends()
+	local count = player:GetAttribute("Amigos") or 0
+	friendsPanel.Visible = count > 0 or not isTouch -- en el móvil hay poco sitio
+	local bonus = math.floor(Config.FriendBonus(math.max(count, 1)) * 100 + 0.5)
+	friendsLabel.Text = count > 0 and "👥 Amigos: +" .. bonus .. " % 💰" or "👥 Con amigos +" .. bonus .. " %"
+	friendsLabel.TextColor3 = count > 0 and Color3.fromRGB(130, 255, 140) or Color3.fromRGB(190, 190, 205)
+end
+player:GetAttributeChangedSignal("Amigos"):Connect(refreshFriends)
+refreshFriends()
+
 -- Columna de luz sobre tu parcela (solo la ves tú)
 local beacon = Instance.new("Part")
 beacon.Name = "MiParcela"

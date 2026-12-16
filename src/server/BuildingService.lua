@@ -1274,7 +1274,7 @@ end
 
 local function broadcastProgress(percent: number)
 	for _, player in ipairs(audience(current)) do
-		-- La paga que se enseña es la de verdad: ya multiplicada por sus rebirths
+		-- La paga que se enseña es la de verdad: con sus rebirths y sus amigos
 		local reward = current.contract.reward * DataService.GetMoneyMultiplier(player)
 		Remotes.BuildingProgress:FireClient(player, current.contract.name, percent, reward, current.rebirths)
 	end
@@ -1300,7 +1300,7 @@ local function spawnNext(plot)
 	-- Cinemática de presentación del nuevo edificio (solo para el dueño)
 	local contract = current.contract
 	local height = contract.floors * (B.WallHeight * B.WallBlocksPerFloor + B.SlabHeight)
-	Remotes.Effects:FireClient(owner, "newcontract", plot.center, contract.name, contract.reward * Config.MoneyMultiplier(rebirths), height, rebirths)
+	Remotes.Effects:FireClient(owner, "newcontract", plot.center, contract.name, contract.reward * DataService.GetMoneyMultiplier(owner), height, rebirths)
 	if current.chest then
 		Remotes.Notify:FireClient(owner, "🎁 ¡Hay un COFRE escondido en la planta baja!")
 	end
