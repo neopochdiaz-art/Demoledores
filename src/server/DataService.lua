@@ -99,6 +99,7 @@ local function defaultProfile()
 		codes = {}, -- [CÓDIGO] = true si ya lo ha canjeado
 		achievements = {}, -- [id] = true si ya ha cobrado ese logro
 		workers = {}, -- niveles de sus obreros (Config.Workers), máximo Config.MaxWorkers
+		shopSeen = false, -- ya ha visto la cinemática de la tienda
 		quests = nil, -- misiones del día (las gestiona QuestService)
 	}
 end
@@ -142,6 +143,7 @@ local function fromSaved(saved)
 			end
 		end
 	end
+	profile.shopSeen = saved.shopSeen == true
 	if type(saved.quests) == "table" then
 		profile.quests = saved.quests -- QuestService lo comprueba al usarlo
 	end
@@ -218,6 +220,7 @@ local function toSaved(profile)
 		achievements = achievementList,
 		workers = profile.workers,
 		quests = profile.quests,
+		shopSeen = profile.shopSeen,
 	}
 end
 

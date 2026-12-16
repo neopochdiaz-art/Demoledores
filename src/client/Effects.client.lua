@@ -10,7 +10,9 @@
 ]]
 
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -352,18 +354,53 @@ local cinemaSub = makeLabel({
 })
 cinemaSub.Parent = cinemaGui
 
-local cinemaToken = 0
+-- Botón para saltarse la cinemática de la tienda
+local skipButton = Instance.new("TextButton")
+skipButton.AnchorPoint = Vector2.new(1, 0.5)
+skipButton.Position = UDim2.fromScale(0.96, 0.5)
+skipButton.Size = UDim2.fromOffset(130, 44)
+skipButton.BackgroundColor3 = Color3.fromRGB(38, 40, 52)
+skipButton.BackgroundTransparency = 0.15
+skipButton.Font = Enum.Font.LuckiestGuy
+skipButton.TextSize = 22
+skipButton.TextColor3 = Color3.new(1, 1, 1)
+skipButton.Text = "SALTAR ⏭"
+skipButton.Visible = false
+skipButton.Parent = cinemaGui
+local skipCorner = Instance.new("UICorner")
+skipCorner.CornerRadius = UDim.new(0, 12)
+skipCorner.Parent = skipButton
 
--- Mueve la cámara siguiendo path(t) (t de 0 a 1) durante duration segundos
-local function playCinematic(duration: number, path: (number) -> CFrame, title: string?, subtitle: string?)
+local function caption(title: string, subtitle: string?)
+	local size = fit()
+	cinemaTitle.Size = UDim2.fromOffset(700 * size, 80 * size)
+	cinemaSub.Size = UDim2.fromOffset(600 * size, 36 * size)
+	cinemaSub.Position = UDim2.new(0.5, 0, 0.82, 55 * size)
+	cinemaTitle.Text = title
+	cinemaSub.Text = subtitle or ""
+	for _, l in ipairs({ cinemaTitle, cinemaSub }) do
+		l.Visible = true
+		l.TextTransparency = 1
+		TweenService:Create(l, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
+	end
+end
+
+local cinemaToken = 0
+local cinemaSkip = false
+
+-- Mueve la cámara siguiendo path(t) (t de 0 a 1) durante duration segundos.
+-- path recibe el tiempo suavizado y, detrás, el tiempo tal cual.
+local function playCinematic(duration: number, path: (number, number) -> CFrame, title: string?, subtitle: string?)
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return
 	end
 	cinemaToken += 1
 	local myToken = cinemaToken
+	cinemaSkip = false
 	camera.CameraType = Enum.CameraType.Scriptable
 	player:SetAttribute("Cine", true) -- Hud esconde sus botones
+	GuiService.TouchControlsEnabled = false -- en el móvil, sin joystick encima del título
 	-- Sin la barra de stamina ni los botones, para que no pisen el título
 	for _, name in ipairs(HIDDEN_IN_CINEMA) do
 		local hidden = player.PlayerGui:FindFirstChild(name)
@@ -375,18 +412,10 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 		TweenService:Create(b, TweenInfo.new(0.4), { Size = UDim2.fromScale(1, 0.1) }):Play()
 	end
 	if title then
-		local size = fit()
-		cinemaTitle.Size = UDim2.fromOffset(700 * size, 80 * size)
-		cinemaSub.Size = UDim2.fromOffset(600 * size, 36 * size)
-		cinemaSub.Position = UDim2.new(0.5, 0, 0.82, 55 * size)
-		cinemaTitle.Text = title
-		cinemaSub.Text = subtitle or ""
-		cinemaTitle.Visible = true
-		cinemaSub.Visible = true
-		cinemaTitle.TextTransparency = 1
-		cinemaSub.TextTransparency = 1
-		TweenService:Create(cinemaTitle, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
-		TweenService:Create(cinemaSub, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
+		caption(title, subtitle)
+	else
+		cinemaTitle.Visible = false
+		cinemaSub.Visible = false
 	end
 	local start = os.clock()
 	local connection
@@ -395,10 +424,10 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 			connection:Disconnect()
 			return
 		end
-		local t = math.clamp((os.clock() - start) / duration, 0, 1)
+		local t = cinemaSkip and 1 or math.clamp((os.clock() - start) / duration, 0, 1)
 		-- Suavizado: arranca y frena despacio
 		local eased = t * t * (3 - 2 * t)
-		camera.CFrame = path(eased)
+		camera.CFrame = path(eased, t)
 		if t >= 1 then
 			connection:Disconnect()
 			camera.CameraType = Enum.CameraType.Custom
@@ -414,6 +443,7 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 				end
 			end
 			player:SetAttribute("Cine", nil)
+			GuiService.TouchControlsEnabled = true
 			cinemaTitle.Visible = false
 			cinemaSub.Visible = false
 			for _, b in ipairs(bars) do
@@ -445,6 +475,72 @@ local function shopOpen(): boolean
 	return false
 end
 
+-- La primera vez que entras en la tienda: qué se vende y dónde.
+-- Cada plano: de dónde a dónde va la cámara, qué mira, título y explicación
+-- (posiciones desde el centro de la tienda; la puerta está en -X)
+local SHOP_STEP = 3.4
+local SHOP_TOUR = {
+	{ Vector3.new(-19, 8, 0), Vector3.new(-11, 7.5, 0), Vector3.new(8, 5, 0), "¡BIENVENIDO A LA TIENDA!", "Aquí te haces más fuerte" },
+	{ Vector3.new(-3, 7.6, -4.5), Vector3.new(-3, 7.6, 4.5), Vector3.new(9, 4.6, 0), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
+	{ Vector3.new(-12, 6.6, -1), Vector3.new(-11, 6, -3), Vector3.new(-6, 4.2, -8), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
+	{ Vector3.new(-11.5, 6.8, 0), Vector3.new(-10, 6, 0), Vector3.new(-3, 2.6, 0), "EXPLOSIVOS", "Se compran por unidades y se gastan al usarlos" },
+	{ Vector3.new(-12, 6.6, 1), Vector3.new(-11, 6, 3), Vector3.new(-6, 4.2, 8), "LOS OBREROS DE ROSA", "Contrátalos y demolerán contigo" },
+}
+
+local function shopTour()
+	-- Si hay otra cinemática o la bienvenida, espera a que acabe
+	local limit = os.clock() + 20
+	while player:GetAttribute("Cine") or workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable do
+		if os.clock() > limit then
+			return
+		end
+		task.wait(0.2)
+	end
+	player:SetAttribute("Ventana", "cine") -- cierra las ventanas abiertas
+	local controls
+	pcall(function()
+		controls = require(player.PlayerScripts.PlayerModule):GetControls()
+		controls:Disable()
+	end)
+	ProximityPromptService.Enabled = false
+	skipButton.Visible = true
+	local center = Config.Shop.Position
+	local shown = 0
+	playCinematic(SHOP_STEP * #SHOP_TOUR, function(_, t)
+		local at = math.min(t * #SHOP_TOUR, #SHOP_TOUR - 0.001)
+		local i = math.floor(at) + 1
+		local shot = SHOP_TOUR[i]
+		if i ~= shown then
+			shown = i
+			caption(shot[4], shot[5])
+		end
+		-- Tu personaje no sale: taparía la cámara
+		for _, item in ipairs(player.Character and player.Character:GetDescendants() or {}) do
+			if item:IsA("BasePart") then
+				item.LocalTransparencyModifier = 1
+			end
+		end
+		return CFrame.lookAt(center + shot[1]:Lerp(shot[2], at % 1), center + shot[3])
+	end)
+	player:SetAttribute("Cine", "tienda") -- Hud esconde también el dinero y el contrato
+	local myToken = cinemaToken
+	while player:GetAttribute("Cine") and cinemaToken == myToken do
+		task.wait(0.1)
+	end
+	for _, item in ipairs(player.Character and player.Character:GetDescendants() or {}) do
+		if item:IsA("BasePart") then
+			item.LocalTransparencyModifier = 0
+		end
+	end
+	skipButton.Visible = false
+	ProximityPromptService.Enabled = true
+	if controls then
+		controls:Enable()
+	end
+end
+skipButton.Activated:Connect(function()
+	cinemaSkip = true
+end)
 -- Nuevo contrato: la cámara baja desde el cielo hasta el edificio nuevo
 local function newContractCinematic(center: Vector3, name: string, reward: number, height: number, rebirths: number?)
 	local theme = Config.RebirthTheme(rebirths or 0)
@@ -632,6 +728,8 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		if not Config.IsNewcomer(player) and not shopOpen() then
 			newContractCinematic(...)
 		end
+	elseif kind == "shoptour" then
+		shopTour()
 	elseif kind == "buy" then
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")

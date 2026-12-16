@@ -30,7 +30,9 @@ local C = Color3.fromRGB
 local Mat = Enum.Material
 
 local HAMMER_CURVE = {
-	firstPrice = 150, -- precio del segundo mazo
+	-- Los primeros mazos, muy baratos: que compres uno casi seguido del otro
+	startPrices = { 0, 30, 70, 130, 220, 360, 600 },
+	firstPrice = 150, -- desde ahí: firstPrice × priceGrowth ^ (puesto - 2)
 	priceGrowth = 1.38, -- cada mazo cuesta esto × el anterior
 	damageGrowth = 1.21, -- cada mazo hace esto × el daño del anterior
 	firstRadius = 2.5,
@@ -89,15 +91,15 @@ local NORMAL_HAMMERS = {
 -- 10 mazos de rebirth: solo se pueden comprar tras hacer rebirths y no se pierden.
 -- { id, nombre, rebirths necesarios, puesto de fuerza (como el mazo normal nº...), aspecto }
 local REBIRTH_HAMMERS = {
-	{ "MazoFenix", "Mazo del fénix", 1, 13, { handle = C(80, 30, 20), handleMaterial = Mat.Wood, head = C(255, 120, 30), headMaterial = Mat.Neon, cap = C(255, 220, 80), capMaterial = Mat.Neon, spike = C(255, 70, 30), glow = C(255, 130, 40), sparkles = C(255, 200, 80), trail = C(255, 90, 30) } },
-	{ "MazoKraken", "Mazo del kraken", 1, 15, { handle = C(20, 60, 70), handleMaterial = Mat.Slate, head = C(20, 140, 150), headMaterial = Mat.Glass, ring = C(240, 210, 130), orb = C(80, 255, 230), glow = C(60, 230, 220), sparkles = C(150, 255, 240), trail = C(40, 200, 220), shape = "round" } },
-	{ "MazoTitan", "Mazo del titán", 2, 17, { handle = C(70, 70, 75), handleMaterial = Mat.Metal, head = C(110, 110, 120), headMaterial = Mat.DiamondPlate, cap = C(255, 170, 30), capMaterial = Mat.Neon, ring = C(255, 170, 30), grip = C(40, 40, 40), glow = C(255, 170, 30), shape = "double" } },
-	{ "MazoSamurai", "Mazo samurái", 3, 19, { handle = C(25, 25, 30), handleMaterial = Mat.Fabric, head = C(200, 30, 40), headMaterial = Mat.SmoothPlastic, cap = C(240, 200, 90), capMaterial = Mat.Foil, grip = C(240, 240, 240), spike = C(230, 230, 235), sparkles = C(255, 180, 200), trail = C(255, 120, 160) } },
-	{ "MazoCyber", "Mazo cibernético", 4, 21, { handle = C(15, 15, 20), handleMaterial = Mat.Metal, head = C(25, 25, 35), headMaterial = Mat.Metal, cap = C(0, 255, 200), capMaterial = Mat.Neon, ring = C(255, 0, 140), orb = C(0, 255, 200), glow = C(0, 255, 200), trail = C(0, 255, 200), shape = "double" } },
-	{ "MazoAngel", "Mazo del ángel", 5, 23, { handle = C(250, 245, 230), handleMaterial = Mat.Marble, head = C(255, 255, 255), headMaterial = Mat.Marble, cap = C(255, 215, 100), capMaterial = Mat.Foil, ring = C(255, 230, 140), orb = C(255, 240, 180), glow = C(255, 240, 200), sparkles = C(255, 250, 220), trail = C(255, 245, 210), shape = "round" } },
-	{ "MazoDemonio", "Mazo del demonio", 6, 25, { handle = C(30, 5, 5), handleMaterial = Mat.Basalt, head = C(90, 0, 0), headMaterial = Mat.CrackedLava, cap = C(255, 30, 0), capMaterial = Mat.Neon, spike = C(20, 20, 20), orb = C(255, 30, 0), glow = C(255, 20, 0), sparkles = C(255, 80, 20), trail = C(200, 0, 0), shape = "double" } },
-	{ "MazoReyDorado", "Mazo del rey dorado", 8, 27, { handle = C(120, 20, 40), handleMaterial = Mat.Fabric, head = C(255, 200, 40), headMaterial = Mat.Foil, cap = C(255, 245, 200), capMaterial = Mat.Neon, ring = C(220, 30, 60), orb = C(255, 60, 90), grip = C(255, 200, 40), glow = C(255, 210, 90), sparkles = C(255, 235, 150), trail = C(255, 200, 40), shape = "double" } },
-	{ "MazoSupernova", "Mazo supernova", 10, 30, { handle = C(255, 200, 120), handleMaterial = Mat.Neon, head = C(255, 120, 40), headMaterial = Mat.ForceField, cap = C(255, 255, 220), capMaterial = Mat.Neon, ring = C(120, 200, 255), orb = C(255, 255, 255), spike = C(255, 230, 160), glow = C(255, 190, 120), sparkles = C(255, 240, 200), trail = C(255, 150, 60), rainbow = true, shape = "double" } },
+	{ "MazoFenix", "Mazo del fénix", 1, 14, { handle = C(80, 30, 20), handleMaterial = Mat.Wood, head = C(255, 120, 30), headMaterial = Mat.Neon, cap = C(255, 220, 80), capMaterial = Mat.Neon, spike = C(255, 70, 30), glow = C(255, 130, 40), sparkles = C(255, 200, 80), trail = C(255, 90, 30) } },
+	{ "MazoKraken", "Mazo del kraken", 1, 17, { handle = C(20, 60, 70), handleMaterial = Mat.Slate, head = C(20, 140, 150), headMaterial = Mat.Glass, ring = C(240, 210, 130), orb = C(80, 255, 230), glow = C(60, 230, 220), sparkles = C(150, 255, 240), trail = C(40, 200, 220), shape = "round" } },
+	{ "MazoTitan", "Mazo del titán", 2, 20, { handle = C(70, 70, 75), handleMaterial = Mat.Metal, head = C(110, 110, 120), headMaterial = Mat.DiamondPlate, cap = C(255, 170, 30), capMaterial = Mat.Neon, ring = C(255, 170, 30), grip = C(40, 40, 40), glow = C(255, 170, 30), shape = "double" } },
+	{ "MazoSamurai", "Mazo samurái", 3, 22, { handle = C(25, 25, 30), handleMaterial = Mat.Fabric, head = C(200, 30, 40), headMaterial = Mat.SmoothPlastic, cap = C(240, 200, 90), capMaterial = Mat.Foil, grip = C(240, 240, 240), spike = C(230, 230, 235), sparkles = C(255, 180, 200), trail = C(255, 120, 160) } },
+	{ "MazoCyber", "Mazo cibernético", 4, 24, { handle = C(15, 15, 20), handleMaterial = Mat.Metal, head = C(25, 25, 35), headMaterial = Mat.Metal, cap = C(0, 255, 200), capMaterial = Mat.Neon, ring = C(255, 0, 140), orb = C(0, 255, 200), glow = C(0, 255, 200), trail = C(0, 255, 200), shape = "double" } },
+	{ "MazoAngel", "Mazo del ángel", 5, 26, { handle = C(250, 245, 230), handleMaterial = Mat.Marble, head = C(255, 255, 255), headMaterial = Mat.Marble, cap = C(255, 215, 100), capMaterial = Mat.Foil, ring = C(255, 230, 140), orb = C(255, 240, 180), glow = C(255, 240, 200), sparkles = C(255, 250, 220), trail = C(255, 245, 210), shape = "round" } },
+	{ "MazoDemonio", "Mazo del demonio", 6, 28, { handle = C(30, 5, 5), handleMaterial = Mat.Basalt, head = C(90, 0, 0), headMaterial = Mat.CrackedLava, cap = C(255, 30, 0), capMaterial = Mat.Neon, spike = C(20, 20, 20), orb = C(255, 30, 0), glow = C(255, 20, 0), sparkles = C(255, 80, 20), trail = C(200, 0, 0), shape = "double" } },
+	{ "MazoReyDorado", "Mazo del rey dorado", 8, 29, { handle = C(120, 20, 40), handleMaterial = Mat.Fabric, head = C(255, 200, 40), headMaterial = Mat.Foil, cap = C(255, 245, 200), capMaterial = Mat.Neon, ring = C(220, 30, 60), orb = C(255, 60, 90), grip = C(255, 200, 40), glow = C(255, 210, 90), sparkles = C(255, 235, 150), trail = C(255, 200, 40), shape = "double" } },
+	{ "MazoSupernova", "Mazo supernova", 10, 31, { handle = C(255, 200, 120), handleMaterial = Mat.Neon, head = C(255, 120, 40), headMaterial = Mat.ForceField, cap = C(255, 255, 220), capMaterial = Mat.Neon, ring = C(120, 200, 255), orb = C(255, 255, 255), spike = C(255, 230, 160), glow = C(255, 190, 120), sparkles = C(255, 240, 200), trail = C(255, 150, 60), rainbow = true, shape = "double" } },
 	{ "MazoOmega", "Mazo omega", 15, 33, { handle = C(5, 5, 5), handleMaterial = Mat.Neon, head = C(0, 0, 0), headMaterial = Mat.ForceField, cap = C(255, 255, 255), capMaterial = Mat.Neon, ring = C(255, 255, 255), orb = C(255, 255, 255), spike = C(255, 255, 255), glow = C(255, 255, 255), sparkles = C(255, 255, 255), trail = C(255, 255, 255), rainbow = true, shape = "double" } },
 }
 
@@ -133,7 +135,7 @@ for i, row in ipairs(NORMAL_HAMMERS) do
 	hammer.id, hammer.name, hammer.look = row[1], row[2], row[3]
 	hammer.tier = i
 	hammer.rebirths = 0
-	hammer.price = i == 1 and 0 or nice(HAMMER_CURVE.firstPrice * HAMMER_CURVE.priceGrowth ^ (i - 2))
+	hammer.price = HAMMER_CURVE.startPrices[i] or nice(HAMMER_CURVE.firstPrice * HAMMER_CURVE.priceGrowth ^ (i - 2))
 	hammer.look.headSize = hammer.look.headSize or headSizeFor(i, hammer.look.shape)
 	table.insert(Config.Hammers, hammer)
 end
@@ -231,16 +233,16 @@ end
 --   tnt = bloques de TNT escondidos en las paredes
 --   style = ladrillo, acero, cristal, piedra u oro
 Config.Contracts = {
-	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 50, blockMoney = 2, toughness = 4, tnt = 0, style = "ladrillo" },
-	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 150, blockMoney = 2, toughness = 4, tnt = 1, style = "ladrillo" },
-	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 400, blockMoney = 4, toughness = 9, tnt = 2, style = "ladrillo" },
+	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 60, blockMoney = 4, toughness = 4, tnt = 0, style = "ladrillo" },
+	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 180, blockMoney = 4, toughness = 5, tnt = 1, style = "ladrillo" },
+	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 400, blockMoney = 5, toughness = 10, tnt = 2, style = "ladrillo" },
 	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 900, blockMoney = 6, toughness = 22, tnt = 2, style = "ladrillo" },
 	{ name = "Hotel", floors = 4, width = 6, depth = 5, reward = 1800, blockMoney = 10, toughness = 40, tnt = 2, style = "ladrillo" },
-	{ name = "Rascacielos de acero", floors = 5, width = 5, depth = 4, reward = 3500, blockMoney = 18, toughness = 110, tnt = 2, style = "acero" },
-	{ name = "Torre de cristal", floors = 6, width = 5, depth = 4, reward = 7000, blockMoney = 30, toughness = 150, tnt = 2, style = "cristal" },
-	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 12000, blockMoney = 45, toughness = 185, tnt = 3, style = "piedra" },
-	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 20000, blockMoney = 70, toughness = 380, tnt = 3, style = "acero" },
-	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 40000, blockMoney = 110, toughness = 500, tnt = 3, style = "oro" },
+	{ name = "Rascacielos de acero", floors = 5, width = 5, depth = 4, reward = 3500, blockMoney = 18, toughness = 125, tnt = 2, style = "acero" },
+	{ name = "Torre de cristal", floors = 6, width = 5, depth = 4, reward = 7000, blockMoney = 30, toughness = 200, tnt = 2, style = "cristal" },
+	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 12000, blockMoney = 45, toughness = 280, tnt = 3, style = "piedra" },
+	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 20000, blockMoney = 70, toughness = 560, tnt = 3, style = "acero" },
+	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 40000, blockMoney = 110, toughness = 720, tnt = 3, style = "oro" },
 }
 
 -- Rangos: tu nivel es el contrato más alto que tienes desbloqueado.
@@ -389,10 +391,10 @@ Config.Sprint = {
 -- ganar más dinero para siempre y poder comprar los mazos de rebirth.
 -- Se conservan: mazos de rebirth, obreros, estadísticas, explosivos y récords.
 Config.Rebirth = {
-	MoneyBonus = 0.5, -- +50 % de dinero por cada rebirth
+	MoneyBonus = 0.75, -- +75 % de dinero por cada rebirth
 	XpBonus = 0.25, -- +25 % de XP de entrenamiento por cada rebirth
-	BaseCost = 500000, -- dinero que necesitas para el primer rebirth
-	CostGrowth = 1.45, -- cada rebirth cuesta esto × el anterior
+	BaseCost = 300000, -- dinero que necesitas para el primer rebirth
+	CostGrowth = 1.25, -- cada rebirth cuesta esto × el anterior
 }
 
 -- Lo que cuesta hacer el rebirth número rebirths + 1

@@ -7,16 +7,20 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Config = require(ReplicatedStorage.Shared.Config)
+local DataService = require(script.Parent.DataService)
 local ToolService = require(script.Parent.ToolService)
-
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
--- Mazos del escaparate (el resto se ven en el catálogo)
-local SHOWCASE = { "MazoMadera", "MazoAcero", "MazoRubi", "MazoLava", "MazoDiamante", "MazoCosmico", "MazoOmega" }
-
+-- Mazos del escaparate, en dos filas (el resto se ven en el catálogo)
+local SHOWCASE = {
+	{ "MazoMadera", "MazoPiedra", "MazoHierro", "MazoAcero", "MazoOro", "MazoRubi" }, -- abajo
+	{ "MazoLava", "MazoDiamante", "MazoCosmico", "MazoInfinito", "MazoFenix", "MazoOmega" }, -- arriba
+}
+local GOLD = Color3.fromRGB(255, 196, 40)
+local PURPLE = Color3.fromRGB(160, 90, 255)
 local ShopService = {}
 
 local shopModel: Model
@@ -54,91 +58,122 @@ local function onBuy(player: Player, toolId: string, count: number?)
 	Remotes.Effects:FireClient(player, ok and "buy" or "nobuy")
 end
 
--- Un pedestal con la herramienta girando encima, su cartel y el botón de comprar
--- raise = cuánto se sube el cartel (para que no se pisen los de al lado)
-local function pedestal(cfg, position: Vector3, raise: number?)
-	local accent = cfg.kind == "hammer" and Color3.fromRGB(230, 170, 40) or Color3.fromRGB(205, 60, 45)
-	local base = part({
-		Name = "Pedestal",
-		Size = Vector3.new(2, 2.6, 2),
-		CFrame = CFrame.new(position + Vector3.new(0, 1.5, 0)),
-		Color = Color3.fromRGB(52, 58, 72),
-	})
-	part({ Name = "Zocalo", Size = Vector3.new(2.3, 0.35, 2.3), CFrame = CFrame.new(position + Vector3.new(0, 0.18, 0)), Color = accent })
-	part({ Name = "Borde", Size = Vector3.new(2.3, 0.25, 2.3), CFrame = CFrame.new(position + Vector3.new(0, 2.9, 0)), Color = accent })
-	part({ Name = "Tapa", Size = Vector3.new(1.9, 0.1, 1.9), CFrame = CFrame.new(position + Vector3.new(0, 3.06, 0)), Color = Color3.fromRGB(235, 235, 240) })
-
-	-- La herramienta, girando (el giro lo hace cada jugador en su pantalla)
-	local display = ToolService.BuildDisplay(cfg)
-	local height = cfg.kind == "hammer" and 5.2 or 4.5
-	display:PivotTo(CFrame.new(position + Vector3.new(0, height, 0)) * CFrame.Angles(0, 0, math.rad(25)))
-	if cfg.kind == "hammer" then
-		display:ScaleTo(0.72)
-	end
-	display.Parent = shopModel
-	CollectionService:AddTag(display, "ShopSpin")
-
-	-- Cartel con nombre, datos y precio
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Cartel"
-	billboard.Size = cfg.kind == "hammer" and UDim2.fromScale(3.2, 1.2) or UDim2.fromScale(4, 1.7)
-	billboard.MaxDistance = 26
-	billboard.AlwaysOnTop = false
-	billboard:SetAttribute("ToolId", cfg.id)
-	billboard.Parent = base
-	billboard.Adornee = base
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, height + (cfg.kind == "hammer" and 2.3 or 1.9) + (raise or 0), 0)
-	textLabel(billboard, cfg.name, { Name = "Nombre", Size = UDim2.fromScale(1, 0.4) })
-	local stats = cfg.kind == "hammer" and ("Daño " .. cfg.damage .. " · Alcance " .. cfg.radius .. (cfg.rebirths > 0 and (" · 🔁 " .. cfg.rebirths) or ""))
-		or (cfg.explosive and "Explota en un área grande" or "Atraviesa paredes")
-	textLabel(billboard, stats, {
-		Name = "Datos",
-		Size = UDim2.fromScale(1, 0.25),
-		Position = UDim2.fromScale(0, 0.4),
-		Font = Enum.Font.Gotham,
-		TextColor3 = Color3.fromRGB(220, 220, 220),
-	})
-	-- El precio de los explosivos depende de cada jugador: lo escribe Hud.client.lua
+-- Cartelito con el nombre y el precio, debajo de lo que se vende (mira a la puerta, -X).
+-- El precio lo actualiza Hud.client.lua según lo que tenga cada jugador.
+local function priceTag(cfg, position: Vector3, size: Vector2): Part
+	local accent = cfg.kind ~= "hammer" and Color3.fromRGB(225, 70, 50) or cfg.rebirths > 0 and PURPLE or GOLD
+	part({ Name = "MarcoPrecio", Size = Vector3.new(0.12, size.Y + 0.2, size.X + 0.2), CFrame = CFrame.new(position), Color = accent })
+	local plate = part({ Name = "Precio", Size = Vector3.new(0.2, size.Y, size.X), CFrame = CFrame.new(position), Color = Color3.fromRGB(26, 32, 52) })
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Cartel"
+	gui.Face = Enum.NormalId.Left
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.LightInfluence = 0
+	gui:SetAttribute("ToolId", cfg.id)
+	gui.Parent = plate
+	textLabel(gui, cfg.name, { Name = "Nombre", Size = UDim2.fromScale(0.94, 0.4), Position = UDim2.fromScale(0.03, 0.06), Font = Enum.Font.FredokaOne })
 	local priceText = cfg.price == 0 and "GRATIS" or cfg.price and Config.FormatMoney(cfg.price) .. " $" or ""
-	textLabel(billboard, priceText, {
+	textLabel(gui, priceText, {
 		Name = "Precio",
-		Size = UDim2.fromScale(1, 0.35),
-		Position = UDim2.fromScale(0, 0.65),
+		Size = UDim2.fromScale(0.94, 0.46),
+		Position = UDim2.fromScale(0.03, 0.48),
+		Font = Enum.Font.LuckiestGuy,
 		TextColor3 = Color3.fromRGB(255, 210, 60),
 	})
+	return plate
+end
 
-	-- Botones de compra
-	if cfg.kind == "hammer" then
-		-- Abre el catálogo en la pantalla del jugador (lo hace Shop.client.lua)
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Ver catálogo"
-		prompt.ObjectText = cfg.name
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 8
-		prompt.RequiresLineOfSight = false
-		prompt:SetAttribute("OpenCatalog", true)
-		prompt.Parent = base
-	else
-		for i, count in ipairs(Config.Shop.ConsumableBundles) do
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = "Comprar " .. count
-			prompt:SetAttribute("ToolId", cfg.id)
-			prompt:SetAttribute("Count", count)
-			prompt.ObjectText = cfg.name
-			prompt.KeyboardKeyCode = i == 1 and Enum.KeyCode.E or Enum.KeyCode.F
-			prompt.GamepadKeyCode = i == 1 and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
-			prompt.UIOffset = Vector2.new(0, (i - 1) * 75)
-			prompt.HoldDuration = 0.2
-			prompt.MaxActivationDistance = 8
-			prompt.RequiresLineOfSight = false
-			prompt.Parent = base
-			prompt.Triggered:Connect(function(player)
-				onBuy(player, cfg.id, count)
-			end)
+-- La herramienta expuesta, girando (el giro lo hace cada jugador en su pantalla).
+-- Se ajusta a un tamaño fijo: así ninguna tapa los carteles ni a la de al lado.
+local function exhibit(cfg, floor: Vector3, height: number, width: number)
+	local display = ToolService.BuildDisplay(cfg)
+	local _, size = display:GetBoundingBox()
+	display:ScaleTo(math.min(height / size.Y, width / math.max(size.X, size.Z)))
+	display:PivotTo(CFrame.new(floor))
+	local center, fitted = display:GetBoundingBox()
+	display:PivotTo(CFrame.new(floor + Vector3.new(0, floor.Y - (center.Position.Y - fitted.Y / 2) + 0.3, 0)))
+	display.Parent = shopModel
+	CollectionService:AddTag(display, "ShopSpin")
+end
+
+-- Escaparate: una grada con dos filas de mazos, cada uno con su cartel debajo
+local function showcase(c: Vector3, W: number, D: number)
+	local spacing = 3.35
+	local wide = D - 1.2
+	local rows = {
+		{ x = W / 2 - 5, top = 3.7, depth = 2.8, tagY = 2.75 }, -- abajo, delante
+		{ x = W / 2 - 2.1, top = 8, depth = 3, tagY = 7.2 }, -- arriba, detrás
+	}
+	for r, row in ipairs(rows) do
+		local front = row.x - row.depth / 2
+		part({ Name = "Grada", Size = Vector3.new(row.depth, row.top - 1, wide), CFrame = CFrame.new(c + Vector3.new(row.x, (row.top + 1) / 2, 0)), Color = Color3.fromRGB(44, 52, 78) })
+		part({ Name = "Tapa", Size = Vector3.new(row.depth, 0.15, wide), CFrame = CFrame.new(c + Vector3.new(row.x, row.top + 0.07, 0)), Color = Color3.fromRGB(225, 228, 238) })
+		part({ Name = "LuzGrada", Size = Vector3.new(0.15, 0.15, wide), CFrame = CFrame.new(c + Vector3.new(front - 0.05, row.top + 0.07, 0)), Color = r == 1 and GOLD or PURPLE, Material = Enum.Material.Neon })
+		for i, id in ipairs(SHOWCASE[r]) do
+			local cfg = Config.GetTool(id)
+			local z = (i - (#SHOWCASE[r] + 1) / 2) * spacing
+			exhibit(cfg, c + Vector3.new(row.x, row.top + 0.15, z), 2.4, 2.7)
+			local plate = priceTag(cfg, c + Vector3.new(front - 0.1, row.tagY, z), Vector2.new(3, 1.35))
+			if r == 1 then
+				-- Abre el catálogo en la pantalla del jugador (lo hace Shop.client.lua)
+				local prompt = Instance.new("ProximityPrompt")
+				prompt.ActionText = "Ver catálogo"
+				prompt.ObjectText = "Mazos"
+				prompt.HoldDuration = 0
+				prompt.MaxActivationDistance = 7
+				prompt.RequiresLineOfSight = false
+				prompt:SetAttribute("OpenCatalog", true)
+				prompt.Parent = plate
+			end
 		end
 	end
 end
 
+-- Un pedestal con un explosivo, su cartel y los botones de comprar
+local function pedestal(cfg, position: Vector3)
+	local accent = Color3.fromRGB(205, 60, 45)
+	local base = part({
+		Name = "Pedestal",
+		Size = Vector3.new(3, 2.6, 3.6),
+		CFrame = CFrame.new(position + Vector3.new(0, 1.3, 0)),
+		Color = Color3.fromRGB(44, 52, 78),
+	})
+	part({ Name = "Borde", Size = Vector3.new(3.3, 0.25, 3.9), CFrame = CFrame.new(position + Vector3.new(0, 2.7, 0)), Color = accent })
+	part({ Name = "Tapa", Size = Vector3.new(2.9, 0.1, 3.5), CFrame = CFrame.new(position + Vector3.new(0, 2.86, 0)), Color = Color3.fromRGB(235, 235, 240) })
+	exhibit(cfg, position + Vector3.new(0, 2.9, 0), 2.4, 2.6)
+	priceTag(cfg, position + Vector3.new(-1.6, 1.4, 0), Vector2.new(3.4, 1.7))
+
+	for i, count in ipairs(Config.Shop.ConsumableBundles) do
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Comprar " .. count
+		prompt:SetAttribute("ToolId", cfg.id)
+		prompt:SetAttribute("Count", count)
+		prompt.ObjectText = cfg.name
+		prompt.KeyboardKeyCode = i == 1 and Enum.KeyCode.E or Enum.KeyCode.F
+		prompt.GamepadKeyCode = i == 1 and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
+		prompt.UIOffset = Vector2.new(0, (i - 1) * 75)
+		prompt.HoldDuration = 0.2
+		prompt.MaxActivationDistance = 8
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = base
+		prompt.Triggered:Connect(function(player)
+			onBuy(player, cfg.id, count)
+		end)
+	end
+end
+
+-- Letrero en la parte de delante de un mostrador
+local function deskSign(desk: Part, title: string, subtitle: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Left
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 0.2
+	gui.Parent = desk
+	textLabel(gui, title, { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.12), Font = Enum.Font.LuckiestGuy })
+	textLabel(gui, subtitle, { Size = UDim2.fromScale(0.8, 0.24), Position = UDim2.fromScale(0.1, 0.66), Font = Enum.Font.FredokaOne })
+end
 -- Un tendero: avatar de verdad que saluda y va diciendo sus frases
 local function shopkeeper(name: string, avatar: string, position: Vector3, facing: Vector3, lines: { string })
 	local people = ReplicatedStorage:FindFirstChild("Personas")
@@ -179,23 +214,37 @@ local function shopkeeper(name: string, avatar: string, position: Vector3, facin
 		head = part({ Name = name, Size = Vector3.new(2, 5, 1), CFrame = CFrame.lookAt(position, position + facing) + Vector3.new(0, 2.5, 0), Color = Color3.fromRGB(255, 170, 30) })
 	end
 
+	-- Bocadillo en píxeles: con tamaño en studs, de lejos la letra encogía hasta
+	-- desaparecer y se veía un cartel en blanco
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromScale(5.4, 1)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.1, 0)
-	billboard.MaxDistance = 30
+	billboard.Name = "Bocadillo"
+	billboard.Size = UDim2.fromOffset(200, 62)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 0.6, 0)
+	billboard.SizeOffset = Vector2.new(0, 0.5)
+	billboard.StudsOffset = Vector3.new(0, 0, 2) -- hacia la cámara: si no, la pared de al lado lo corta
+	billboard.MaxDistance = 24
 	billboard.Parent = head
-	local bubble = textLabel(billboard, "", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 0.1,
+	local tail = Instance.new("Frame")
+	tail.AnchorPoint = Vector2.new(0.5, 0.5)
+	tail.Position = UDim2.new(0.5, 0, 1, -13)
+	tail.Size = UDim2.fromOffset(14, 14)
+	tail.Rotation = 45
+	tail.BorderSizePixel = 0
+	tail.BackgroundColor3 = Color3.new(1, 1, 1)
+	tail.Parent = billboard
+	local bubble = textLabel(billboard, lines[1], {
+		Size = UDim2.new(1, 0, 1, -12),
+		BackgroundTransparency = 0,
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		TextColor3 = Color3.fromRGB(30, 30, 35),
 		TextStrokeTransparency = 1,
+		TextScaled = false,
+		TextSize = 17,
+		TextWrapped = true,
 	})
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.3, 0)
+	corner.CornerRadius = UDim.new(0, 14)
 	corner.Parent = bubble
-
-
 	task.spawn(function()
 		local i = 0
 		while true do
@@ -323,13 +372,7 @@ function ShopService.Start()
 	local doorX = c.X - W / 2
 	part({ Name = "Camino", Size = Vector3.new(doorX - 5, 0.2, 6), CFrame = CFrame.new((doorX + 5) / 2, 0.1, c.Z), Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(180, 170, 150), CanCollide = false })
 
-	-- Escaparate: algunos mazos en la pared del fondo, de flojo a fuerte
-	local count = #SHOWCASE
-	for i, id in ipairs(SHOWCASE) do
-		local z = (i - (count + 1) / 2) * 2.9
-		pedestal(Config.GetTool(id), c + Vector3.new(W / 2 - 3, 1, z), i % 2 == 0 and 1.3 or 0)
-	end
-
+	showcase(c, W, D)
 	-- Mostrador de Paco: aquí se abre el catálogo con todos los mazos
 	local counter = part({
 		Name = "Mostrador",
@@ -345,7 +388,8 @@ function ShopService.Start()
 		Material = Enum.Material.Marble,
 		Color = Color3.fromRGB(235, 230, 220),
 	})
-	local register = CFrame.new(c + Vector3.new(-W / 2 + 5, 4.2, -D / 2 + 5)) * CFrame.Angles(0, math.rad(90), 0)
+	deskSign(counter, "📖 CATÁLOGO", "¡Los " .. #Config.Hammers .. " mazos!")
+	local register = CFrame.new(c + Vector3.new(-W / 2 + 5, 4.2, -D / 2 + 1.7)) * CFrame.Angles(0, math.rad(90), 0)
 	part({ Name = "Caja", Size = Vector3.new(1.5, 0.7, 1.3), CFrame = register * CFrame.new(0, 0.35, 0), Color = Color3.fromRGB(60, 64, 76) })
 	part({ Name = "Pantalla", Size = Vector3.new(1.1, 0.7, 0.12), CFrame = register * CFrame.new(0, 1.05, 0.2) * CFrame.Angles(math.rad(-15), 0, 0), Color = Color3.fromRGB(90, 200, 150), Material = Enum.Material.Neon })
 	local catalogPrompt = Instance.new("ProximityPrompt")
@@ -369,11 +413,11 @@ function ShopService.Start()
 	-- Explosivos junto a la entrada
 	for i, item in ipairs(Config.Consumables) do
 		local side = i == 1 and -1 or 1
-		pedestal(item, c + Vector3.new(-3, 1, side * 6))
+		pedestal(item, c + Vector3.new(-3, 1, side * 4.4))
 	end
 
 	-- Paco, detrás del mostrador, mirando a la puerta
-	shopkeeper("Paco", "Obrero1", c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3), {
+	shopkeeper("Paco", "Paco", c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3), {
 		"¡Bienvenido, demoledor!",
 		"¡Tengo 40 mazos! Mira el catálogo",
 		"La dinamita se compra por unidades",
@@ -385,14 +429,7 @@ function ShopService.Start()
 	local deskAt = c + Vector3.new(-W / 2 + 5, 0, D / 2 - 3.5)
 	local desk = part({ Name = "PuestoObreros", Size = Vector3.new(3, 3.4, 6), CFrame = CFrame.new(deskAt + Vector3.new(0, 2.2, 0)), Color = Color3.fromRGB(235, 170, 40) })
 	part({ Name = "Encimera", Size = Vector3.new(3.4, 0.3, 6.4), CFrame = CFrame.new(deskAt + Vector3.new(0, 4.05, 0)), Color = Color3.fromRGB(40, 44, 56) })
-	local deskGui = Instance.new("SurfaceGui")
-	deskGui.Face = Enum.NormalId.Left
-	deskGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	deskGui.PixelsPerStud = 50
-	deskGui.LightInfluence = 0.2
-	deskGui.Parent = desk
-	textLabel(deskGui, "👷 OBREROS", { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.12), Font = Enum.Font.LuckiestGuy })
-	textLabel(deskGui, "Trabajan para ti", { Size = UDim2.fromScale(0.8, 0.24), Position = UDim2.fromScale(0.1, 0.66), Font = Enum.Font.FredokaOne })
+	deskSign(desk, "👷 OBREROS", "Trabajan para ti")
 	local hirePrompt = Instance.new("ProximityPrompt")
 	hirePrompt.ActionText = "Contratar obreros"
 	hirePrompt.ObjectText = "Rosa, la capataz"
@@ -401,7 +438,7 @@ function ShopService.Start()
 	hirePrompt.RequiresLineOfSight = false
 	hirePrompt:SetAttribute("OpenWorkers", true)
 	hirePrompt.Parent = desk
-	shopkeeper("Rosa", "Obrero2", c + Vector3.new(-W / 2 + 8, 1, D / 2 - 2.5), Vector3.new(-1, 0, -0.3), {
+	shopkeeper("Rosa", "Rosa", c + Vector3.new(-W / 2 + 8, 1, D / 2 - 2.5), Vector3.new(-1, 0, -0.3), {
 		"¿Te echamos una mano?",
 		"Contrata hasta 3 obreros",
 		"¡Golpean tu obra ellos solos!",
@@ -409,6 +446,24 @@ function ShopService.Start()
 	})
 
 	shopModel.Parent = workspace
-end
 
+	-- La primera vez que entras: una cinemática te explica la tienda (Effects.client.lua)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, player in ipairs(Players:GetPlayers()) do
+				local profile = DataService.Get(player)
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if profile and not profile.shopSeen and root then
+					local offset = root.Position - c
+					if math.abs(offset.X) < W / 2 and math.abs(offset.Z) < D / 2 then
+						profile.shopSeen = true
+						DataService.MarkChanged(player)
+						Remotes.Effects:FireClient(player, "shoptour")
+					end
+				end
+			end
+		end
+	end)
+end
 return ShopService

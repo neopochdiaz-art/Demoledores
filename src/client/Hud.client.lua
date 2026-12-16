@@ -411,6 +411,11 @@ player:GetAttributeChangedSignal("Cine"):Connect(function()
 	shopButton.Visible = show
 	autoButton.Visible = show
 	goal.Visible = show and not isTouch
+	-- En la de la tienda, nada: taparía los mazos y a Paco
+	local tour = player:GetAttribute("Cine") == "tienda"
+	card.Visible = not tour
+	contractFrame.Visible = not tour
+	golden.Visible = not tour
 	refreshFriends()
 end)
 
@@ -484,7 +489,7 @@ local function refreshShopSigns()
 			local total = itemPrice(Config.GetTool(billboard:GetAttribute("ToolId"))) * count
 			billboard.ActionText = "Comprar " .. count .. " (" .. formatMoney(total) .. " $)"
 		end
-		if billboard:IsA("BillboardGui") and billboard:GetAttribute("ToolId") then
+		if billboard:IsA("SurfaceGui") and billboard:GetAttribute("ToolId") then
 			local id = billboard:GetAttribute("ToolId")
 			local cfg = Config.GetTool(id)
 			local price = billboard:FindFirstChild("Precio")
@@ -494,7 +499,7 @@ local function refreshShopSigns()
 					price.TextColor3 = Color3.fromRGB(120, 255, 120)
 				elseif cfg.kind == "consumable" then
 					local have = player:GetAttribute("Item_" .. id) or 0
-					price.Text = formatMoney(itemPrice(cfg)) .. " $ / unidad · tienes " .. have
+					price.Text = formatMoney(itemPrice(cfg)) .. " $ · tienes " .. have
 				elseif (cfg.rebirths or 0) > (player:GetAttribute("Rebirths") or 0) then
 					price.Text = "🔒 " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 					price.TextColor3 = Color3.fromRGB(150, 200, 255)
@@ -528,7 +533,7 @@ for _, model in ipairs(CollectionService:GetTagged("ShopSpin")) do
 end
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()
-	local bob = math.sin(t * 2) * 0.25
+	local bob = math.sin(t * 2) * 0.15
 	for model, pivot in pairs(spinning) do
 		if model.Parent then
 			model:PivotTo(CFrame.new(pivot.Position + Vector3.new(0, bob, 0)) * CFrame.Angles(0, t * 1.2, 0) * pivot.Rotation)
