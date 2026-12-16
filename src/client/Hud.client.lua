@@ -368,8 +368,11 @@ local function refreshShopSigns()
 				elseif cfg.kind == "consumable" then
 					local have = player:GetAttribute("Item_" .. id) or 0
 					price.Text = cfg.price .. " $ / unidad · tienes " .. have
+				elseif (cfg.rebirths or 0) > (player:GetAttribute("Rebirths") or 0) then
+					price.Text = "🔒 " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
+					price.TextColor3 = Color3.fromRGB(150, 200, 255)
 				else
-					price.Text = cfg.price .. " $"
+					price.Text = formatMoney(cfg.price) .. " $"
 					price.TextColor3 = money >= cfg.price and Color3.fromRGB(255, 210, 60) or Color3.fromRGB(255, 110, 110)
 				end
 			end
