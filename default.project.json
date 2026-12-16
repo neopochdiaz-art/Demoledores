@@ -8,16 +8,36 @@
       },
       "Remotes": {
         "$className": "Folder",
-        "SwingTool": { "$className": "RemoteEvent" },
-        "BuyTool": { "$className": "RemoteFunction" },
-        "BuildingProgress": { "$className": "RemoteEvent" },
-        "Notify": { "$className": "RemoteEvent" },
-        "Effects": { "$className": "RemoteEvent" },
-        "Teleport": { "$className": "RemoteEvent" },
-        "Sprint": { "$className": "RemoteEvent" },
-        "Rebirth": { "$className": "RemoteFunction" },
-        "ClaimDaily": { "$className": "RemoteFunction" },
-        "RedeemCode": { "$className": "RemoteFunction" }
+        "SwingTool": {
+          "$className": "RemoteEvent"
+        },
+        "BuyTool": {
+          "$className": "RemoteFunction"
+        },
+        "BuildingProgress": {
+          "$className": "RemoteEvent"
+        },
+        "Notify": {
+          "$className": "RemoteEvent"
+        },
+        "Effects": {
+          "$className": "RemoteEvent"
+        },
+        "Teleport": {
+          "$className": "RemoteEvent"
+        },
+        "Sprint": {
+          "$className": "RemoteEvent"
+        },
+        "Rebirth": {
+          "$className": "RemoteFunction"
+        },
+        "ClaimDaily": {
+          "$className": "RemoteFunction"
+        },
+        "RedeemCode": {
+          "$className": "RemoteFunction"
+        }
       }
     },
     "ServerScriptService": {
@@ -30,6 +50,11 @@
         "Client": {
           "$path": "src/client"
         }
+      }
+    },
+    "LocalizationService": {
+      "Textos": {
+        "$path": "src/localization/Textos.csv"
       }
     }
   }
