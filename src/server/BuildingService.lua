@@ -685,7 +685,7 @@ local function build(contract, plot)
 
 	-- Bloques de TNT: al romperse explotan (¡y pueden encadenarse!)
 	local tntCandidates = #upperWalls > 0 and upperWalls or groundWalls
-	for _ = 1, math.min(Config.TntPerBuilding, #tntCandidates) do
+	for _ = 1, math.min(contract.tnt or 0, #tntCandidates) do
 		applyTnt(table.remove(tntCandidates, math.random(1, #tntCandidates)))
 	end
 

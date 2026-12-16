@@ -301,7 +301,7 @@ end
 local cinemaGui = Instance.new("ScreenGui")
 cinemaGui.Name = "DemoledoresCine"
 cinemaGui.IgnoreGuiInset = true
-cinemaGui.DisplayOrder = 10
+cinemaGui.DisplayOrder = -1 -- por detrás de la interfaz, para no taparla
 cinemaGui.ResetOnSpawn = false
 cinemaGui.Parent = player:WaitForChild("PlayerGui")
 
@@ -380,14 +380,14 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 end
 
 -- Al derrumbarse: la cámara gira alrededor del edificio que se cae
-local function collapseCinematic(center: Vector3, name: string)
+local function collapseCinematic(center: Vector3)
 	local startAngle = math.random() * math.pi * 2
 	playCinematic(4, function(t)
 		local angle = startAngle + t * math.rad(120)
 		local radius = 70 - t * 15
 		local eye = center + Vector3.new(math.cos(angle) * radius, 28 - t * 12, math.sin(angle) * radius)
 		return CFrame.lookAt(eye, center + Vector3.new(0, 8, 0))
-	end, "¡" .. string.upper(name) .. " DEMOLIDO!", nil)
+	end) -- sin título: ya sale el cartel "¡DEMOLIDO!"
 end
 
 -- Nuevo contrato: la cámara baja desde el cielo hasta el edificio nuevo
@@ -490,9 +490,9 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	elseif kind == "combo" then
 		showCombo(...)
 	elseif kind == "complete" then
-		local center: Vector3, name: string = ...
+		local center: Vector3 = ...
 		celebrate(...)
-		collapseCinematic(center, name)
+		collapseCinematic(center)
 	elseif kind == "newcontract" then
 		newContractCinematic(...)
 	elseif kind == "buy" then

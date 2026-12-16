@@ -220,18 +220,19 @@ end
 --   reward = dinero para CADA jugador que haya ayudado a demolerlo
 --   blockMoney = dinero por cada bloque que rompes
 --   toughness = multiplica la vida de los bloques (edificios más duros)
+--   tnt = bloques de TNT escondidos en las paredes
 --   style = ladrillo, acero, cristal, piedra u oro
 Config.Contracts = {
-	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 50, blockMoney = 1, toughness = 1, style = "ladrillo" },
-	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 150, blockMoney = 1, toughness = 1.5, style = "ladrillo" },
-	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 400, blockMoney = 2, toughness = 2.5, style = "ladrillo" },
-	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 900, blockMoney = 3, toughness = 4, style = "ladrillo" },
-	{ name = "Hotel", floors = 4, width = 6, depth = 5, reward = 1800, blockMoney = 5, toughness = 6, style = "ladrillo" },
-	{ name = "Rascacielos de acero", floors = 6, width = 4, depth = 4, reward = 3500, blockMoney = 8, toughness = 9, style = "acero" },
-	{ name = "Torre de cristal", floors = 7, width = 4, depth = 4, reward = 7000, blockMoney = 12, toughness = 14, style = "cristal" },
-	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 12000, blockMoney = 18, toughness = 22, style = "piedra" },
-	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 20000, blockMoney = 25, toughness = 32, style = "acero" },
-	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 40000, blockMoney = 40, toughness = 45, style = "oro" },
+	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 50, blockMoney = 1, toughness = 2, tnt = 0, style = "ladrillo" },
+	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 150, blockMoney = 1, toughness = 3, tnt = 1, style = "ladrillo" },
+	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 400, blockMoney = 2, toughness = 5, tnt = 2, style = "ladrillo" },
+	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 900, blockMoney = 3, toughness = 8, tnt = 2, style = "ladrillo" },
+	{ name = "Hotel", floors = 4, width = 6, depth = 5, reward = 1800, blockMoney = 5, toughness = 12, tnt = 2, style = "ladrillo" },
+	{ name = "Rascacielos de acero", floors = 6, width = 4, depth = 4, reward = 3500, blockMoney = 8, toughness = 18, tnt = 2, style = "acero" },
+	{ name = "Torre de cristal", floors = 7, width = 4, depth = 4, reward = 7000, blockMoney = 12, toughness = 26, tnt = 2, style = "cristal" },
+	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 12000, blockMoney = 18, toughness = 38, tnt = 3, style = "piedra" },
+	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 20000, blockMoney = 25, toughness = 55, tnt = 3, style = "acero" },
+	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 40000, blockMoney = 40, toughness = 75, tnt = 3, style = "oro" },
 }
 
 -- Rangos: tu nivel es el contrato más alto que tienes desbloqueado.
@@ -267,9 +268,6 @@ Config.Shop = {
 -- Bloque dorado: uno por edificio, en la planta baja. ¡Rómpelo tú para ganar el premio!
 -- Premio = esta parte de la recompensa del contrato
 Config.GoldBonusShare = 0.25
-
--- Bloques de TNT por edificio: explotan al romperse
-Config.TntPerBuilding = 2
 
 -- Construcción
 Config.Building = {

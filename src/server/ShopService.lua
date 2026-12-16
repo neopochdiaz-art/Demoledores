@@ -50,7 +50,8 @@ local function onBuy(player: Player, toolId: string, count: number?)
 end
 
 -- Un pedestal con la herramienta girando encima, su cartel y el botón de comprar
-local function pedestal(cfg, position: Vector3)
+-- raise = cuánto se sube el cartel (para que no se pisen los de al lado)
+local function pedestal(cfg, position: Vector3, raise: number?)
 	local base = part({
 		Name = "Pedestal",
 		Size = Vector3.new(2.4, 3, 2.4),
@@ -76,13 +77,13 @@ local function pedestal(cfg, position: Vector3)
 	-- Cartel con nombre, datos y precio
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Cartel"
-	billboard.Size = UDim2.fromScale(6, 2.6)
+	billboard.Size = cfg.kind == "hammer" and UDim2.fromScale(5, 1.8) or UDim2.fromScale(6, 2.6)
 	billboard.MaxDistance = 45
 	billboard.AlwaysOnTop = false
 	billboard:SetAttribute("ToolId", cfg.id)
 	billboard.Parent = base
 	billboard.Adornee = base
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, height + 1.1, 0)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, height + 1.1 + (raise or 0), 0)
 	textLabel(billboard, cfg.name, { Name = "Nombre", Size = UDim2.fromScale(1, 0.4) })
 	local stats = cfg.kind == "hammer" and ("Daño " .. cfg.damage .. " · Radio " .. cfg.radius)
 		or (cfg.explosive and "Explota en un área grande" or "Atraviesa paredes")
@@ -201,7 +202,7 @@ function ShopService.Start()
 
 	-- Suelo, paredes y techo. La entrada mira hacia el punto de aparición (-X).
 	part({ Name = "Suelo", Size = Vector3.new(W, 1, D), CFrame = CFrame.new(c + Vector3.new(0, 0.5, 0)), Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(160, 115, 75) })
-	local wallColor = Color3.fromRGB(245, 235, 215)
+	local wallColor = Color3.fromRGB(175, 145, 110)
 	part({ Name = "Pared", Size = Vector3.new(1, H, D), CFrame = CFrame.new(c + Vector3.new(W / 2, H / 2, 0)), Color = wallColor, Material = Enum.Material.Plaster })
 	for _, side in ipairs({ -1, 1 }) do
 		part({ Name = "Pared", Size = Vector3.new(W, H, 1), CFrame = CFrame.new(c + Vector3.new(0, H / 2, side * D / 2)), Color = wallColor, Material = Enum.Material.Plaster })
@@ -237,7 +238,7 @@ function ShopService.Start()
 			local lamp = part({ Name = "Lampara", Size = Vector3.new(2, 0.3, 2), CFrame = CFrame.new(c + Vector3.new(x, H - 0.2, z)), Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 240, 210) })
 			local light = Instance.new("PointLight")
 			light.Range = 16
-			light.Brightness = 1.2
+			light.Brightness = 0.35
 			light.Color = Color3.fromRGB(255, 235, 200)
 			light.Parent = lamp
 		end
@@ -251,7 +252,7 @@ function ShopService.Start()
 	local count = #Config.Hammers
 	for i, hammer in ipairs(Config.Hammers) do
 		local z = (i - (count + 1) / 2) * 2.9
-		pedestal(hammer, c + Vector3.new(W / 2 - 3, 1, z))
+		pedestal(hammer, c + Vector3.new(W / 2 - 3, 1, z), i % 2 == 0 and 1.9 or 0)
 	end
 	-- Explosivos junto a la entrada
 	for i, item in ipairs(Config.Consumables) do
