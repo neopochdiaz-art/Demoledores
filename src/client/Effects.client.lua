@@ -82,9 +82,13 @@ local function playSound(parent: Instance, soundId: string, volume: number, spee
 	if parent:IsA("BasePart") and not inMyArea(parent.Position) then
 		return
 	end
+	if player:GetAttribute("Volumen") == 0 then
+		return
+	end
 	local s = Instance.new("Sound")
 	s.SoundId = soundId
-	s.Volume = volume * Config.SoundVolume
+	-- "Volumen" lo pone el menú de ajustes (Progress.client.lua), solo en este jugador
+	s.Volume = volume * Config.SoundVolume * (player:GetAttribute("Volumen") or 1)
 	s.PlaybackSpeed = speed or (0.9 + math.random() * 0.2)
 	s.RollOffMaxDistance = 250
 	s.Parent = parent

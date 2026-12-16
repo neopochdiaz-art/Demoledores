@@ -5,6 +5,7 @@
 	- Botón STATS: tus estadísticas y cómo entrenarlas.
 	- Botón REBIRTH: qué ganas y qué necesitas para hacerlo.
 	- Botones 🎁 REGALO (regalo diario) y 🎟️ CÓDIGOS, debajo del objetivo.
+	- Botón ⚙️ AJUSTES: sonido y modo ligero (para móviles y PCs lentos).
 	El servidor decide todo (src/server/StatService.lua); aquí solo se enseña.
 ]]
 
@@ -529,4 +530,87 @@ end)
 local codesButton = smallButton("🎟️ CÓDIGOS", 129, Color3.fromRGB(130, 90, 220))
 codesButton.Activated:Connect(function()
 	toggle(codesFrame, codesScale, function() end)
+end)
+
+------------------------------------------------------------------
+-- Ajustes: volumen y modo ligero (se guardan solo mientras juegas)
+------------------------------------------------------------------
+
+local Lighting = game:GetService("Lighting")
+
+local settingsFrame, settingsScale = window("⚙️ AJUSTES", Color3.fromRGB(200, 200, 215), 250)
+table.insert(windows, settingsFrame)
+
+local function settingRow(y: number, title: string, options: { string }, onPick: (number) -> ())
+	label(settingsFrame, title, {
+		Size = UDim2.new(0.42, -20, 0, 30),
+		Position = UDim2.fromOffset(20, y + 8),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local buttons = {}
+	local function select(index: number)
+		for i, b in ipairs(buttons) do
+			local color = i == index and Color3.fromRGB(90, 200, 100) or Color3.fromRGB(80, 80, 95)
+			b.gradient.Color = ColorSequence.new(color, color:Lerp(Color3.new(0, 0, 0), 0.3))
+		end
+		onPick(index)
+	end
+	local width = (440 * 0.58 - 20 - (#options - 1) * 8) / #options
+	for i, option in ipairs(options) do
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.fromOffset(width, 46)
+		button.Position = UDim2.new(0.42, (i - 1) * (width + 8), 0, y)
+		button.BackgroundColor3 = Color3.new(1, 1, 1)
+		button.Text = ""
+		local g = gradient(button, Color3.new(1, 1, 1), Color3.new(1, 1, 1))
+		decorate(button, 10)
+		button.Parent = settingsFrame
+		label(button, option, { Size = UDim2.new(1, -10, 1, -14), Position = UDim2.fromOffset(5, 7), Font = TITLE_FONT })
+		button.Activated:Connect(function()
+			select(i)
+		end)
+		buttons[i] = { gradient = g }
+	end
+	return select
+end
+
+local selectVolume = settingRow(66, "🔊 Sonido", { "NO", "BAJO", "ALTO" }, function(i)
+	player:SetAttribute("Volumen", ({ 0, 0.5, 1 })[i])
+end)
+selectVolume(3)
+
+-- Modo ligero: quita coches, gente y efectos caros. Ayuda en móviles y PCs lentos.
+local savedEffects = {}
+local selectLight = settingRow(136, "📱 Modo ligero", { "NO", "SÍ" }, function(i)
+	local light = i == 2
+	local alive = workspace:FindFirstChild("MundoVivo")
+	if light then
+		if alive then
+			alive.Parent = nil
+			savedEffects.alive = alive
+		end
+		for _, effect in ipairs(Lighting:GetChildren()) do
+			if effect:IsA("PostEffect") and effect.Enabled then
+				effect.Enabled = false
+				table.insert(savedEffects, effect)
+			end
+		end
+	else
+		if savedEffects.alive then
+			savedEffects.alive.Parent = workspace
+			savedEffects.alive = nil
+		end
+		for _, effect in ipairs(savedEffects) do
+			effect.Enabled = true
+		end
+		table.clear(savedEffects)
+	end
+end)
+selectLight(1)
+
+local settingsButton = smallButton("⚙️ AJUSTES", 0, Color3.fromRGB(90, 95, 115))
+settingsButton.Size = UDim2.fromOffset(250, 40)
+settingsButton.Position = UDim2.new(0, 12, 0.5, 152)
+settingsButton.Activated:Connect(function()
+	toggle(settingsFrame, settingsScale, function() end)
 end)
