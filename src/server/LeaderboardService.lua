@@ -1,6 +1,6 @@
 --[[
 	LeaderboardService: panel gigante con los mejores demoledores del mundo
-	(clasificación global por dinero ganado en total).
+	(clasificación global). Cambia solo entre dos vistas: dinero ganado y bloques rotos.
 	Si no hay DataStore (por ejemplo en Studio sin API Services), enseña a
 	los jugadores del servidor.
 ]]
@@ -94,10 +94,10 @@ function LeaderboardService.Start()
 	header.BackgroundColor3 = Color3.fromRGB(255, 196, 40)
 	header.BorderSizePixel = 0
 	header.Parent = back
-	label(header, "🏆 MEJORES DEMOLEDORES", UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.92, 0.5), Color3.fromRGB(40, 32, 20), Enum.Font.LuckiestGuy)
+	local title = label(header, "", UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.92, 0.5), Color3.fromRGB(40, 32, 20), Enum.Font.LuckiestGuy)
 	local subtitle = label(header, "", UDim2.fromScale(0.1, 0.64), UDim2.fromScale(0.8, 0.26), Color3.fromRGB(96, 70, 20))
 
-	-- Una fila por puesto: número, nombre y dinero
+	-- Una fila por puesto: número, nombre y puntos
 	local MEDALS = { Color3.fromRGB(255, 205, 60), Color3.fromRGB(205, 212, 225), Color3.fromRGB(224, 146, 88) }
 	local WHITE = Color3.new(1, 1, 1)
 	local rows = {}
@@ -119,41 +119,66 @@ function LeaderboardService.Start()
 		rows[i] = { name = name, score = score }
 	end
 
-	local function refresh()
-		local entries = DataService.GetTopPlayers(TOP)
-		if entries and #entries > 0 then
-			subtitle.Text = "Dinero ganado en total · todo el mundo"
-		else
+	-- Las dos vistas: field = campo del perfil que puntúa
+	local VIEWS = {
+		{ field = "earned", title = "🏆 MEJORES DEMOLEDORES", what = "Dinero ganado", unit = " $", color = Color3.fromRGB(130, 240, 140) },
+		{ field = "blocks", title = "🧱 ROMPEBLOQUES", what = "Bloques rotos", unit = "", color = Color3.fromRGB(255, 170, 110) },
+	}
+
+	local function load(view)
+		local entries = DataService.GetTopPlayers(view.field, TOP)
+		view.where = "todo el mundo"
+		if not entries or #entries == 0 then
 			-- Sin DataStore: los jugadores de este servidor
-			subtitle.Text = "Dinero ganado · este servidor"
+			view.where = "este servidor"
 			entries = {}
 			for _, player in ipairs(Players:GetPlayers()) do
 				local profile = DataService.Get(player)
 				if profile then
 					names[player.UserId] = player.Name
-					table.insert(entries, { userId = player.UserId, score = profile.earned })
+					table.insert(entries, { userId = player.UserId, score = profile[view.field] })
 				end
 			end
 			table.sort(entries, function(a, b)
 				return a.score > b.score
 			end)
 		end
+		for _, entry in ipairs(entries) do
+			nameOf(entry.userId) -- lo deja en la caché: al cambiar de vista no hay esperas
+		end
+		view.entries = entries
+	end
+
+	local function show(view)
+		title.Text = view.title
+		subtitle.Text = view.what .. " · " .. view.where
 		for i = 1, TOP do
-			local entry = entries[i]
+			local entry = view.entries[i]
 			rows[i].name.Text = entry and nameOf(entry.userId) or "---"
-			rows[i].score.Text = entry and format(entry.score) .. " $" or ""
+			rows[i].score.Text = entry and format(entry.score) .. view.unit or ""
+			rows[i].score.TextColor3 = view.color
 		end
 	end
 
 	task.spawn(function()
-		-- Al empezar, varias pasadas seguidas para que el panel no salga vacío
-		for _ = 1, 4 do
-			pcall(refresh)
-			task.wait(4)
-		end
+		local current = 1
+		local started, lastFlip = os.clock(), os.clock()
 		while true do
-			pcall(refresh)
-			task.wait(Config.LeaderboardRefresh)
+			for _, view in ipairs(VIEWS) do
+				pcall(load, view)
+			end
+			-- Al empezar se actualiza más a menudo, para que no salga vacío
+			local nextLoad = os.clock() + (os.clock() - started < 15 and 4 or Config.LeaderboardRefresh)
+			repeat
+				if os.clock() - lastFlip >= Config.LeaderboardFlip then
+					lastFlip = os.clock()
+					current = current % #VIEWS + 1
+				end
+				if VIEWS[current].entries then
+					show(VIEWS[current])
+				end
+				task.wait(1)
+			until os.clock() >= nextLoad
 		end
 	end)
 end

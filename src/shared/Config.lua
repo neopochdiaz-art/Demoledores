@@ -262,7 +262,15 @@ end
 
 -- Clasificación global (por dinero ganado en total)
 Config.LeaderboardName = "Demoledores_Ranking_v1"
+Config.BlocksLeaderboardName = "Demoledores_Bloques_v1" -- la otra vista: bloques rotos
+Config.LeaderboardFlip = 10 -- segundos que se ve cada vista
 Config.LeaderboardRefresh = 30 -- segundos entre actualizaciones del panel
+
+-- ¿Es su primera vez? Sale la bienvenida (Welcome.client.lua) en vez de la
+-- presentación del contrato (Effects.client.lua)
+function Config.IsNewcomer(player: Player): boolean
+	return (player:GetAttribute("Earned") or 0) == 0 and (player:GetAttribute("Rebirths") or 0) == 0
+end
 
 -- Tienda física
 Config.Shop = {
@@ -403,11 +411,11 @@ Config.Daily = {
 -- Obreros: se contratan en la tienda, te siguen y golpean solos tu obra.
 -- damage = daño a UN bloque por golpe (tu Fuerza también lo sube)
 Config.Workers = {
-	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2.5, cooldown = 1.6, price = 500, color = Color3.fromRGB(225, 225, 235) },
-	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 6, cooldown = 1.6, price = 2500, color = Color3.fromRGB(120, 225, 130) },
-	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 14, cooldown = 1.5, price = 12000, color = Color3.fromRGB(110, 185, 255) },
-	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 30, cooldown = 1.4, price = 55000, color = Color3.fromRGB(215, 140, 255) },
-	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 65, cooldown = 1.3, price = 250000, color = Color3.fromRGB(255, 205, 60) },
+	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2, cooldown = 1.6, price = 500, color = Color3.fromRGB(225, 225, 235) },
+	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 3, cooldown = 1.6, price = 2500, color = Color3.fromRGB(120, 225, 130) },
+	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, cooldown = 1.5, price = 12000, color = Color3.fromRGB(110, 185, 255) },
+	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, cooldown = 1.4, price = 55000, color = Color3.fromRGB(215, 140, 255) },
+	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, cooldown = 1.3, price = 250000, color = Color3.fromRGB(255, 205, 60) },
 }
 Config.WorkerRules = {
 	Max = 3, -- obreros a la vez

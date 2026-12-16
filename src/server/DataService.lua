@@ -37,7 +37,7 @@ local function emit(player: Player, kind: string, amount: number)
 end
 
 local store = nil
-local ranking = nil -- clasificación global (OrderedDataStore)
+local rankings = {} -- clasificaciones globales (OrderedDataStore): rankings.earned y rankings.blocks
 do
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(Config.DataStoreName)
@@ -47,11 +47,13 @@ do
 	else
 		warn("[Demoledores] DataStore no disponible, no se guardará el progreso:", result)
 	end
-	local okRanking, resultRanking = pcall(function()
-		return DataStoreService:GetOrderedDataStore(Config.LeaderboardName)
-	end)
-	if okRanking then
-		ranking = resultRanking
+	for field, name in pairs({ earned = Config.LeaderboardName, blocks = Config.BlocksLeaderboardName }) do
+		local okRanking, resultRanking = pcall(function()
+			return DataStoreService:GetOrderedDataStore(name)
+		end)
+		if okRanking then
+			rankings[field] = resultRanking
+		end
 	end
 end
 
@@ -257,16 +259,19 @@ function DataService.Save(player: Player)
 	if not ok then
 		warn("[Demoledores] No se pudieron guardar los datos de", player.Name, err)
 	end
-	-- Clasificación global: dinero ganado en total
-	if ranking and profile.earned > 0 then
-		pcall(function()
-			ranking:SetAsync(tostring(player.UserId), math.floor(profile.earned))
-		end)
+	-- Clasificaciones globales: dinero ganado en total y bloques rotos
+	for field, ranking in pairs(rankings) do
+		if profile[field] > 0 then
+			pcall(function()
+				ranking:SetAsync(tostring(player.UserId), math.floor(profile[field]))
+			end)
+		end
 	end
 end
 
--- Los 10 mejores de la clasificación global: { { userId, score }, ... }
-function DataService.GetTopPlayers(count: number)
+-- Los mejores de una clasificación global ("earned" o "blocks"): { { userId, score }, ... }
+function DataService.GetTopPlayers(field: string, count: number)
+	local ranking = rankings[field]
 	if not ranking then
 		return nil
 	end

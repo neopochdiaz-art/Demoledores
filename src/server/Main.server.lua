@@ -34,12 +34,58 @@ local function setupWorld()
 		base.TopSurface = Enum.SurfaceType.Smooth
 		base.Parent = workspace
 	end
-	if not workspace:FindFirstChildWhichIsA("SpawnLocation", true) then
-		local spawn = Instance.new("SpawnLocation")
+	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	if not spawn then
+		spawn = Instance.new("SpawnLocation")
 		spawn.Anchored = true
-		spawn.Size = Vector3.new(8, 1, 8)
+		spawn.Size = Vector3.new(12, 1, 12)
 		spawn.CFrame = CFrame.new(0, 0.5, 0)
 		spawn.Parent = workspace
+	end
+	-- En vez de la placa gris de Roblox, una plataforma redonda de obra
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	for _, decal in ipairs(spawn:GetChildren()) do
+		if decal:IsA("Decal") then
+			decal.Transparency = 1
+		end
+	end
+	local floor = spawn.Position.Y - spawn.Size.Y / 2
+	for i, disc in ipairs({ { 14, 0.4, Color3.fromRGB(255, 196, 40) }, { 12.6, 0.5, Color3.fromRGB(38, 44, 64) } }) do
+		local pad = Instance.new("Part")
+		pad.Name = "Plataforma" .. i
+		pad.Anchored = true
+		pad.Shape = Enum.PartType.Cylinder
+		pad.Size = Vector3.new(disc[2], disc[1], disc[1])
+		pad.CFrame = CFrame.new(spawn.Position.X, floor + disc[2] / 2, spawn.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
+		pad.Color = disc[3]
+		pad.Material = Enum.Material.SmoothPlastic
+		pad.Parent = workspace
+	end
+	local logo = Instance.new("Part")
+	logo.Name = "PlataformaLogo"
+	logo.Anchored = true
+	logo.CanCollide = false
+	logo.CanQuery = false
+	logo.Transparency = 1
+	logo.Size = Vector3.new(11, 0.1, 11)
+	logo.CFrame = CFrame.new(spawn.Position.X, floor + 0.5, spawn.Position.Z) * CFrame.Angles(0, math.rad(-90), 0)
+	logo.Parent = workspace
+	local logoGui = Instance.new("SurfaceGui")
+	logoGui.Face = Enum.NormalId.Top
+	logoGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	logoGui.PixelsPerStud = 40
+	logoGui.Parent = logo
+	for _, line in ipairs({ { "🔨", 0.12, 0.42 }, { "DEMOLEDORES", 0.56, 0.2 } }) do
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.Position = UDim2.fromScale(0.05, line[2])
+		text.Size = UDim2.fromScale(0.9, line[3])
+		text.Font = Enum.Font.LuckiestGuy
+		text.TextScaled = true
+		text.TextColor3 = Color3.fromRGB(255, 196, 40)
+		text.Text = line[1]
+		text.Parent = logoGui
 	end
 end
 

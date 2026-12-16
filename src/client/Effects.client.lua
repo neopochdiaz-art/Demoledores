@@ -562,7 +562,9 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		celebrate(...)
 		collapseCinematic(center)
 	elseif kind == "newcontract" then
-		newContractCinematic(...)
+		if not Config.IsNewcomer(player) then
+			newContractCinematic(...)
+		end
 	elseif kind == "buy" then
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
