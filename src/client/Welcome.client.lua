@@ -209,10 +209,19 @@ button.Activated:Connect(function()
 		return
 	end
 	started = true
+	-- Si se ha reiniciado con la bienvenida abierta, espera a que reaparezca
+	local limit = os.clock() + 10
+	local root
+	repeat
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		root = humanoid and humanoid.Health > 0 and player.Character:FindFirstChild("HumanoidRootPart")
+		if not root then
+			task.wait(0.1)
+		end
+	until root or os.clock() > limit
 	Remotes.Teleport:FireServer("plot")
 	-- Espera a que el servidor lo haya llevado a su obra
-	local limit = os.clock() + 2
-	local root
+	limit = os.clock() + 2
 	repeat
 		task.wait()
 		root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -223,6 +232,7 @@ button.Activated:Connect(function()
 		-- Detrás del jugador, mirando al edificio
 		local away = (root.Position - center) * Vector3.new(1, 0, 1)
 		local back = away.Magnitude > 0.1 and away.Unit or Vector3.zAxis
+		camera.CameraSubject = root.Parent:FindFirstChildOfClass("Humanoid") -- por si ha reaparecido
 		camera.CFrame = CFrame.lookAt(root.Position + back * 12 + Vector3.new(0, 6, 0), root.Position + Vector3.new(0, 2, 0))
 	end
 	camera.CameraType = Enum.CameraType.Custom

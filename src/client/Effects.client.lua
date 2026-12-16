@@ -53,7 +53,8 @@ local function burst(parent: Instance, props, count: number)
 		e[k] = v
 	end
 	e.Parent = parent
-	e:Emit(count)
+	-- Modo ligero (Ajustes): un tercio de las partículas
+	e:Emit(player:GetAttribute("Ligero") and math.ceil(count / 3) or count)
 	return e
 end
 
@@ -389,6 +390,11 @@ local function playCinematic(duration: number, path: (number) -> CFrame, title: 
 		if t >= 1 then
 			connection:Disconnect()
 			camera.CameraType = Enum.CameraType.Custom
+			-- Si ha reaparecido a mitad, la cámara seguía mirando al personaje viejo
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				camera.CameraSubject = humanoid
+			end
 			for _, name in ipairs(HIDDEN_IN_CINEMA) do
 				local hidden = player.PlayerGui:FindFirstChild(name)
 				if hidden then
@@ -413,6 +419,16 @@ local function collapseCinematic(center: Vector3)
 		local eye = center + Vector3.new(math.cos(angle) * radius, 28 - t * 12, math.sin(angle) * radius)
 		return CFrame.lookAt(eye, center + Vector3.new(0, 8, 0))
 	end) -- sin título: ya sale el cartel "¡DEMOLIDO!"
+end
+
+local function shopOpen(): boolean
+	for _, name in ipairs({ "DemoledoresCatalogo", "DemoledoresObreros" }) do
+		local window = player.PlayerGui:FindFirstChild(name)
+		if window and window.Enabled then
+			return true
+		end
+	end
+	return false
 end
 
 -- Nuevo contrato: la cámara baja desde el cielo hasta el edificio nuevo
@@ -487,8 +503,8 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		addShake(0.25 + broken * 0.12, position)
 	elseif kind == "worker" then
 		-- Golpe de un obrero: más flojo y bajito que el tuyo
-		local _, _, _, target, swinging = ...
-		if not swinging then
+		local userId, _, _, target, swinging = ...
+		if not swinging or (userId ~= player.UserId and player:GetAttribute("Ligero")) then
 			return
 		end
 		task.wait(Config.WorkerRules.SwingDelay)
@@ -562,7 +578,8 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		celebrate(...)
 		collapseCinematic(center)
 	elseif kind == "newcontract" then
-		if not Config.IsNewcomer(player) then
+		-- Ni en la bienvenida ni con la tienda abierta
+		if not Config.IsNewcomer(player) and not shopOpen() then
 			newContractCinematic(...)
 		end
 	elseif kind == "buy" then

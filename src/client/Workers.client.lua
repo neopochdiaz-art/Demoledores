@@ -255,7 +255,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 	for _, owner in ipairs(Players:GetPlayers()) do
 		local key = owner:GetAttribute("Workers") or ""
 		local root = owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
-		if key == "" or not root or (root.Position - camera.CFrame.Position).Magnitude > VIEW_DISTANCE then
+		-- En modo ligero solo se ven los tuyos
+		local hidden = owner ~= player and player:GetAttribute("Ligero")
+		if key == "" or hidden or not root or (root.Position - camera.CFrame.Position).Magnitude > VIEW_DISTANCE then
 			if crews[owner] then
 				removeCrew(owner)
 			end
@@ -430,6 +432,7 @@ local function hire(id: string)
 	pcall(function()
 		Remotes:WaitForChild("HireWorker"):InvokeServer(id)
 	end)
+	task.wait(0.4) -- un doble clic no sustituye a dos obreros
 	hiring = false
 end
 

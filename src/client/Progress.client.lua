@@ -613,6 +613,7 @@ selectMusic(2)
 local savedEffects = {}
 local selectLight = settingRow(206, "🍃 Modo ligero", { "NO", "SÍ" }, function(i)
 	local light = i == 2
+	player:SetAttribute("Ligero", light) -- lo miran Effects y Workers
 	local alive = workspace:FindFirstChild("MundoVivo")
 	if light then
 		if alive then

@@ -37,6 +37,7 @@ local function emit(player: Player, kind: string, amount: number)
 end
 
 local store = nil
+local leaving = {} -- [userId] = guardando al salir (si vuelve enseguida, espera a que acabe)
 local rankings = {} -- clasificaciones globales (OrderedDataStore): rankings.earned y rankings.blocks
 do
 	local ok, result = pcall(function()
@@ -226,6 +227,9 @@ local function notifyChanged(player)
 end
 
 function DataService.Load(player: Player)
+	while leaving[player.UserId] do
+		task.wait(0.1)
+	end
 	local saved = nil
 	if store then
 		local ok, result = withRetries(function()
@@ -250,10 +254,10 @@ function DataService.Save(player: Player)
 	if not store or not profile or loadFailed[player] then
 		return
 	end
-	local data = toSaved(profile)
 	local ok, err = withRetries(function()
 		store:UpdateAsync(keyFor(player), function()
-			return data
+			-- Se mira en el momento de guardar: un reintento viejo no pisa datos nuevos
+			return toSaved(profile)
 		end)
 	end)
 	if not ok then
@@ -482,7 +486,9 @@ function DataService.OnChanged(callback)
 end
 
 function DataService.Release(player: Player)
+	leaving[player.UserId] = true
 	DataService.Save(player)
+	leaving[player.UserId] = nil
 	profiles[player] = nil
 	loadFailed[player] = nil
 end
