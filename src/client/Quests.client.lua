@@ -5,9 +5,12 @@
 ]]
 
 local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local player = Players.LocalPlayer
 
@@ -184,7 +187,7 @@ local function refresh()
 		if q then
 			total += q.progress / q.goal
 			row.text.Text = (q.done and "✅ " or "") .. q.text
-			row.reward.Text = "+" .. q.reward .. " $"
+			row.reward.Text = "+" .. Config.FormatMoney(q.reward) .. " $"
 			row.count.Text = q.done and "¡HECHA!" or (q.progress .. " / " .. q.goal)
 			row.fill.Size = UDim2.fromScale(math.clamp(q.progress / q.goal, 0, 1), 1)
 			local color = q.done and GREEN or GOLD

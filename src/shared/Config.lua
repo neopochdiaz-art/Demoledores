@@ -409,8 +409,35 @@ Config.Codes = {
 	PALACIODORADO = { money = 2500 },
 }
 
+-- 1234567 → "1.23M", 45678 → "45.678": que se lea bien aunque sea mucho dinero
+function Config.FormatMoney(value: number): string
+	value = math.floor(value)
+	if value >= 1e9 then
+		return string.format("%.2fB", value / 1e9)
+	elseif value >= 1e6 then
+		return string.format("%.2fM", value / 1e6)
+	end
+	local text = tostring(value)
+	while true do
+		local replaced, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1.%2")
+		text = replaced
+		if count == 0 then
+			break
+		end
+	end
+	return text
+end
+
 -- Volumen general de los efectos (1 = normal, 0.5 = la mitad)
 Config.SoundVolume = 0.35
+
+-- Música de fondo (biblioteca APM, con licencia para juegos de Roblox)
+Config.Music = {
+	"rbxassetid://1837324424", -- Stepping Up
+	"rbxassetid://9038367768", -- Funky Disco Beats
+	"rbxassetid://1843404009", -- Happy Song
+	"rbxassetid://1837324500", -- Sunrise Workout
+}
 
 -- Sonidos (ids de la Creator Store de Roblox)
 Config.Sounds = {
@@ -419,6 +446,13 @@ Config.Sounds = {
 	Debris = "rbxassetid://9118691958",
 	Glass = "rbxassetid://9120369181",
 	Explosion = "rbxassetid://138533090376585",
+	-- Biblioteca oficial de Roblox (Pro Sound Effects y APM): se pueden usar en cualquier juego
+	Click = "rbxassetid://9119717523", -- botones
+	Cash = "rbxassetid://9113728049", -- comprar
+	Sparkle = "rbxassetid://9126073001", -- premios y bloques dorados
+	Swing = "rbxassetid://9120972444", -- mazo al aire
+	Win = "rbxassetid://1844584698", -- edificio demolido
+	LevelUp = "rbxassetid://1845411858", -- rebirth
 }
 
 -- Guardado

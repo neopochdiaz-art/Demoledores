@@ -1206,7 +1206,7 @@ local function complete()
 			if DataService.CompleteContract(player, index) then
 				local profile = DataService.Get(player)
 				local nextContract = Config.Contracts[index + 1]
-				local text = "⬆️ +" .. paid .. " $ · ¡Ahora eres " .. Config.GetRank(profile.level) .. "!"
+				local text = "⬆️ +" .. Config.FormatMoney(paid) .. " $ · ¡Ahora eres " .. Config.GetRank(profile.level) .. "!"
 				if nextContract then
 					text ..= " Nuevo contrato: " .. nextContract.name
 				end
@@ -1214,7 +1214,7 @@ local function complete()
 			else
 				Remotes.Notify:FireClient(
 					player,
-					"¡Contrato completado: " .. contract.name .. "! +" .. paid .. " $"
+					"¡Contrato completado: " .. contract.name .. "! +" .. Config.FormatMoney(paid) .. " $"
 				)
 			end
 		end

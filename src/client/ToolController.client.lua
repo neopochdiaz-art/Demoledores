@@ -38,7 +38,17 @@ end
 
 local lastSwing = {} -- lastSwing[toolId]: cada herramienta tiene su propia espera
 
+-- Silbido del mazo al aire (cada vez un poco distinto)
+local swing = Instance.new("Sound")
+swing.SoundId = Config.Sounds.Swing
+swing.Parent = game:GetService("SoundService")
+
 local function playSwing(tool: Tool, lift: boolean?)
+	if not lift then
+		swing.Volume = 0.35 * Config.SoundVolume * (player:GetAttribute("Volumen") or 1)
+		swing.PlaybackSpeed = 0.9 + math.random() * 0.25
+		swing:Play()
+	end
 	local base = tool.Grip
 	-- El mazo baja de golpe; la pesa sube hasta el hombro
 	local down = if lift then base * CFrame.new(0, -1.2, 0.6) else base * CFrame.Angles(math.rad(-70), 0, 0)

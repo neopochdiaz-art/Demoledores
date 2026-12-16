@@ -140,7 +140,7 @@ end
 local function fill(x1: number, x2: number, z1: number, z2: number, bottom: number, top: number, material)
 	local y = top - 2
 	local center, size = Vector3.new((x1 + x2) / 2, 0, (z1 + z2) / 2), Vector3.new(x2 - x1, 0, z2 - z1)
-	if material == M.Ground then
+	if material == M.Ground or material == M.LeafyGrass then
 		-- Primero se vacía: si no, el césped que ya había no se cambia por tierra
 		workspace.Terrain:FillBlock(CFrame.new(center + Vector3.new(0, bottom / 2 + 2, 0)), size + Vector3.new(0, 4 - bottom, 0), M.Air)
 	end
@@ -170,6 +170,7 @@ local function buildGround(world)
 	terrain.WaterWaveSpeed = 12
 	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(78, 108, 58))
 	terrain:SetMaterialColor(M.Sand, Color3.fromRGB(225, 200, 150))
+	terrain:SetMaterialColor(M.LeafyGrass, Color3.fromRGB(86, 118, 62)) -- césped corto, sin briznas
 	terrain:SetMaterialColor(M.Ground, Color3.fromRGB(125, 98, 72))
 
 	fill(-480, 480, SEA_Z, 640, -12, SEA_LEVEL, M.Water)
@@ -187,7 +188,7 @@ local function buildGround(world)
 
 	-- Ni debajo de la tienda
 	local shop = Config.Shop.Position
-	fill(shop.X - 16, shop.X + 15, shop.Z - 13, shop.Z + 13, -12, -0.1, M.Ground)
+	fill(shop.X - 16, shop.X + 15, shop.Z - 13, shop.Z + 13, -12, -0.1, M.LeafyGrass)
 
 	if not terrain:FindFirstChildOfClass("Clouds") then
 		local clouds = Instance.new("Clouds")
@@ -200,7 +201,7 @@ end
 
 -- Camino rectangular: baldosas con bordillo, y sin hierba debajo
 local function path(parent, x1: number, x2: number, z1: number, z2: number, top: number)
-	fill(x1 - 2, x2 + 2, z1 - 2, z2 + 2, -12, -0.1, M.Ground)
+	fill(x1 - 2, x2 + 2, z1 - 2, z2 + 2, -12, -0.1, M.LeafyGrass)
 	block(parent, Vector3.new(x2 - x1, 0.6, z2 - z1), CFrame.new((x1 + x2) / 2, top - 0.3, (z1 + z2) / 2), Color3.fromRGB(196, 184, 166), M.Pavement, true)
 	block(parent, Vector3.new(x2 - x1 + 1, 0.6, z2 - z1 + 1), CFrame.new((x1 + x2) / 2, top - 0.36, (z1 + z2) / 2), Color3.fromRGB(140, 130, 120), M.Concrete, true)
 end
@@ -240,7 +241,7 @@ local function buildPlaza(world)
 	path(plaza, -114, 27, -4, 4, 0.1)
 
 	-- Plaza redonda alrededor del punto de aparición
-	fill(-22, 22, -22, 22, -12, -0.1, M.Ground)
+	fill(-22, 22, -22, 22, -12, -0.1, M.LeafyGrass)
 	pillar(plaza, 0.6, 44, Vector3.new(0, -0.14, 0), Color3.fromRGB(150, 138, 125), M.Concrete, true)
 	pillar(plaza, 0.6, 41, Vector3.new(0, -0.08, 0), Color3.fromRGB(205, 192, 172), M.Cobblestone, true)
 	pillar(plaza, 0.6, 24, Vector3.new(0, -0.04, 0), Color3.fromRGB(240, 180, 60), M.Pavement, true)
@@ -259,8 +260,8 @@ local function buildPlaza(world)
 	-- Guirnaldas de bombillas sobre la plaza redonda
 	local bulbs = { Color3.fromRGB(255, 200, 90), Color3.fromRGB(255, 120, 90), Color3.fromRGB(120, 210, 255), Color3.fromRGB(160, 255, 140) }
 	local poles = {}
-	for i = 0, 5 do
-		local angle = math.rad(30 + i * 60)
+	for i = 0, 7 do
+		local angle = math.rad(22.5 + i * 45) -- dejan libres los cuatro caminos
 		local at = Vector3.new(math.cos(angle) * 20, 0, math.sin(angle) * 20)
 		pillar(plaza, 13, 0.5, at + Vector3.new(0, 6.5, 0), Color3.fromRGB(38, 44, 50), M.Metal, true, true)
 		table.insert(poles, at + Vector3.new(0, 13, 0))
@@ -268,12 +269,12 @@ local function buildPlaza(world)
 	for i, from in ipairs(poles) do
 		local to = poles[i % #poles + 1]
 		local last = from
-		-- El tramo 3 pasaría por delante del panel de clasificación
-		for k = 1, i == 3 and 0 or 7 do
-			local t = k / 7
-			local at = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * 2.5, 0)
+		-- El tramo 4 pasaría por delante del panel de clasificación
+		for k = 1, i == 4 and 0 or 5 do
+			local t = k / 5
+			local at = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * 2, 0)
 			block(plaza, Vector3.new(0.12, 0.12, (at - last).Magnitude), CFrame.lookAt((at + last) / 2, at), Color3.fromRGB(30, 30, 35))
-			if k < 7 then
+			if k < 5 then
 				ball(plaza, 0.8, at - Vector3.new(0, 0.5, 0), bulbs[(i + k) % #bulbs + 1], M.Neon)
 			end
 			last = at
@@ -357,8 +358,8 @@ local function buildRoad(world)
 
 	for _, side in ipairs({ -1, 1 }) do
 		local z = CENTER_Z + side * ROAD_HALF_Z
-		fill(-ROAD_HALF_X - 19, ROAD_HALF_X + 19, z - 19, z + 19, -12, -0.1, M.Ground)
-		fill(side * ROAD_HALF_X - 19, side * ROAD_HALF_X + 19, ROAD_Z_MIN, ROAD_Z_MAX, -12, -0.1, M.Ground)
+		fill(-ROAD_HALF_X - 19, ROAD_HALF_X + 19, z - 19, z + 19, -12, -0.1, M.LeafyGrass)
+		fill(side * ROAD_HALF_X - 19, side * ROAD_HALF_X + 19, ROAD_Z_MIN, ROAD_Z_MAX, -12, -0.1, M.LeafyGrass)
 		block(road, Vector3.new(ROAD_HALF_X * 2 + ROAD_WIDTH, 0.3, ROAD_WIDTH), CFrame.new(0, 0, z), asphalt, M.Asphalt)
 		block(
 			road,
@@ -608,7 +609,7 @@ end
 local function buildPark(world)
 	local park = group(world, "Parque")
 	local center = Vector3.new(-62, 0, 0)
-	fill(center.X - 19, center.X + 19, center.Z - 19, center.Z + 19, -12, -0.1, M.Ground)
+	fill(center.X - 19, center.X + 19, center.Z - 19, center.Z + 19, -12, -0.1, M.LeafyGrass)
 	pillar(park, 0.6, 38, center - Vector3.new(0, 0.12, 0), Color3.fromRGB(185, 178, 165), M.Cobblestone, true)
 	local bowl = model(park, "Fuente", CFrame.new(center), 1.5, true)
 	local jet = Instance.new("Attachment")

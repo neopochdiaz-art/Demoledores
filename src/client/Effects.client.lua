@@ -93,6 +93,8 @@ local function playSound(parent: Instance, soundId: string, volume: number, spee
 	s.RollOffMaxDistance = 250
 	s.Parent = parent
 	s:Play()
+	-- Se borra al acabar: los que suenan en tu personaje se iban acumulando
+	Debris:AddItem(s, 8)
 end
 
 local function dust(attachment: Attachment, size: number, count: number)
@@ -218,7 +220,7 @@ local function showCombo(count: number, multiplier: number, money: number)
 	local float = makeLabel({
 		Size = UDim2.fromOffset(160, 40),
 		Position = UDim2.new(0.5 + (math.random() - 0.5) * 0.12, 0, 0.62, 0),
-		Text = "+" .. money .. " $",
+		Text = "+" .. Config.FormatMoney(money) .. " $",
 		TextColor3 = Color3.fromRGB(120, 255, 120),
 	})
 	TweenService:Create(float, TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -247,7 +249,11 @@ local function showCombo(count: number, multiplier: number, money: number)
 	end)
 end
 
+-- Los carteles grandes salen de uno en uno, para que no se pisen
+local bannerFreeAt = 0
+
 local function celebrate(center: Vector3, name: string, reward: number)
+	bannerFreeAt = os.clock() + 3
 	-- Gran nube de polvo y confeti
 	local p, attachment = anchorAt(center + Vector3.new(0, 6, 0), 6)
 	dust(attachment, 4, 60)
@@ -269,6 +275,7 @@ local function celebrate(center: Vector3, name: string, reward: number)
 		RotSpeed = NumberRange.new(-200, 200),
 	}, 160)
 	playSound(p, Config.Sounds.Debris, 1.5, 0.8)
+	playSound(p, Config.Sounds.Win, 0.9, 1)
 	addShake(2, center)
 
 	-- Cartel gigante
@@ -281,7 +288,7 @@ local function celebrate(center: Vector3, name: string, reward: number)
 	local sub = makeLabel({
 		Size = UDim2.fromOffset(500, 40),
 		Position = UDim2.fromScale(0.5, 0.4),
-		Text = name .. " · +" .. reward .. " $",
+		Text = name .. " · +" .. Config.FormatMoney(reward) .. " $",
 		TextColor3 = Color3.new(1, 1, 1),
 	})
 	sub.Position = UDim2.new(0.5, 0, 0.4, 75)
@@ -417,7 +424,7 @@ local function newContractCinematic(center: Vector3, name: string, reward: numbe
 		local eyeHeight = height + 60 - t * (height * 0.5 + 50)
 		local eye = center + Vector3.new(math.sin(angle) * radius, eyeHeight, math.cos(angle) * radius)
 		return CFrame.lookAt(eye, center + Vector3.new(0, height * 0.45, 0))
-	end, "NUEVO CONTRATO: " .. string.upper(name), "Recompensa: " .. reward .. " $")
+	end, "NUEVO CONTRATO: " .. string.upper(name), "Recompensa: " .. Config.FormatMoney(reward) .. " $")
 end
 
 ------------------------------------------------------------------
@@ -493,14 +500,14 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			SpreadAngle = Vector2.new(180, 180),
 			Acceleration = Vector3.new(0, -20, 0),
 		}, 60)
-		playSound(p, Config.Sounds.Glass, 1, 1.5)
+		playSound(p, Config.Sounds.Sparkle, 1, 1)
 		local label = makeLabel({
 			Size = UDim2.fromOffset(520, 50),
-			Position = UDim2.fromScale(0.5, 0.55),
-			Text = "⭐ " .. who .. " rompió el BLOQUE DORADO +" .. bonus .. " $",
+			Position = UDim2.fromScale(0.5, 0.44), -- más arriba que el dinero, para no pisarlo
+			Text = "⭐ " .. who .. " rompió el BLOQUE DORADO +" .. Config.FormatMoney(bonus) .. " $",
 		})
 		TweenService:Create(label, TweenInfo.new(2.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Position = UDim2.fromScale(0.5, 0.45),
+			Position = UDim2.fromScale(0.5, 0.4),
 			TextTransparency = 1,
 			TextStrokeTransparency = 1,
 		}):Play()
@@ -527,7 +534,7 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 				Speed = NumberRange.new(8, 16),
 				SpreadAngle = Vector2.new(180, 180),
 			}, 40)
-			playSound(root, Config.Sounds.Glass, 0.8, 1.8)
+			playSound(root, Config.Sounds.Cash, 0.9, 1)
 		end
 	elseif kind == "nobuy" then
 		local character = player.Character
@@ -550,6 +557,9 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		}):Play()
 		Debris:AddItem(float, 1)
 	elseif kind == "statup" or kind == "rebirth" then
+		local turn = math.max(os.clock(), bannerFreeAt)
+		bannerFreeAt = turn + 2.2
+		task.wait(turn - os.clock())
 		local text
 		if kind == "statup" then
 			local statName, level = ...
@@ -585,7 +595,7 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 				Speed = NumberRange.new(10, 22),
 				SpreadAngle = Vector2.new(180, 180),
 			}, kind == "rebirth" and 120 or 50)
-			playSound(root, Config.Sounds.Glass, 0.7, kind == "rebirth" and 1.2 or 2.2)
+			playSound(root, kind == "rebirth" and Config.Sounds.LevelUp or Config.Sounds.Sparkle, 0.8, 1)
 		end
 	end
 end)

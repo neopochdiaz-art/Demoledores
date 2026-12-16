@@ -66,7 +66,7 @@ end
 
 local function bar(parent, props, fillColor: Color3)
 	local back = Instance.new("Frame")
-	back.BackgroundColor3 = Color3.fromRGB(50, 50, 62)
+	back.BackgroundColor3 = Color3.fromRGB(16, 16, 22) -- más oscuro que la ventana, si no la barra vacía no se ve
 	for k, v in pairs(props) do
 		back[k] = v
 	end
@@ -562,7 +562,7 @@ end)
 
 local Lighting = game:GetService("Lighting")
 
-local settingsFrame, settingsScale = window("⚙️ AJUSTES", Color3.fromRGB(200, 200, 215), 250)
+local settingsFrame, settingsScale = window("⚙️ AJUSTES", Color3.fromRGB(200, 200, 215), 315)
 table.insert(windows, settingsFrame)
 
 local function settingRow(y: number, title: string, options: { string }, onPick: (number) -> ())
@@ -603,9 +603,15 @@ local selectVolume = settingRow(66, "🔊 Sonido", { "NO", "BAJO", "ALTO" }, fun
 end)
 selectVolume(3)
 
+-- La música la pone Sound.client.lua
+local selectMusic = settingRow(136, "🎵 Música", { "NO", "SÍ" }, function(i)
+	player:SetAttribute("Musica", i == 2)
+end)
+selectMusic(2)
+
 -- Modo ligero: quita coches, gente y efectos caros. Ayuda en móviles y PCs lentos.
 local savedEffects = {}
-local selectLight = settingRow(136, "📱 Modo ligero", { "NO", "SÍ" }, function(i)
+local selectLight = settingRow(206, "🍃 Modo ligero", { "NO", "SÍ" }, function(i)
 	local light = i == 2
 	local alive = workspace:FindFirstChild("MundoVivo")
 	if light then

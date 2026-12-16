@@ -254,6 +254,21 @@ function ShopService.Start()
 	end
 	part({ Name = "Cornisa", Size = Vector3.new(1.8, 0.7, D + 2.4), CFrame = CFrame.new(c + Vector3.new(-W / 2 - 0.2, H - 0.2, 0)), Color = Color3.fromRGB(240, 236, 226) })
 
+	-- Carteles en los laterales, que estaban vacíos
+	for _, side in ipairs({ -1, 1 }) do
+		local at = c + Vector3.new(0, 6.6, side * (D / 2 + 0.55))
+		part({ Name = "MarcoCartel", Size = Vector3.new(15, 7, 0.3), CFrame = CFrame.new(at), Color = Color3.fromRGB(255, 200, 40) })
+		local poster = part({ Name = "Cartel", Size = Vector3.new(14.4, 6.4, 0.4), CFrame = CFrame.new(at), Color = Color3.fromRGB(34, 42, 66) })
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = side == 1 and Enum.NormalId.Back or Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0.2
+		gui.Parent = poster
+		textLabel(gui, side == 1 and "¡MAZOS DE REBIRTH!" or "¡BOOM! DINAMITA", { Size = UDim2.fromScale(0.92, 0.46), Position = UDim2.fromScale(0.04, 0.1), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 205, 70) })
+		textLabel(gui, side == 1 and "No se pierden nunca" or "Derriba media casa de un golpe", { Size = UDim2.fromScale(0.86, 0.24), Position = UDim2.fromScale(0.07, 0.62), Font = Enum.Font.FredokaOne, TextStrokeTransparency = 1 })
+	end
+
 	-- Interior: zócalo de madera, panel detrás de los mazos y estanterías con cajas
 	local wood = Color3.fromRGB(96, 68, 48)
 	part({ Name = "Zocalo", Size = Vector3.new(0.3, 3, D - 1), CFrame = CFrame.new(c + Vector3.new(W / 2 - 0.65, 2.5, 0)), Color = wood, Material = Enum.Material.WoodPlanks })

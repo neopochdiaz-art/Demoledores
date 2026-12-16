@@ -139,24 +139,7 @@ local rankLabel = label(card, "Aprendiz", {
 })
 local _, levelFill = bar(card, { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.fromOffset(12, 78) }, ORANGE)
 
--- 1234567 → "1.23M", 45678 → "45.678": que se lea bien aunque sea mucho dinero
-local function formatMoney(value: number): string
-	value = math.floor(value)
-	if value >= 1e9 then
-		return string.format("%.2fB", value / 1e9)
-	elseif value >= 1e6 then
-		return string.format("%.2fM", value / 1e6)
-	end
-	local text = tostring(value)
-	while true do
-		local replaced, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1.%2")
-		text = replaced
-		if count == 0 then
-			break
-		end
-	end
-	return text
-end
+local formatMoney = Config.FormatMoney
 
 local shownMoney = 0
 local moneyTween = nil
@@ -237,7 +220,7 @@ local barBack, barFill = bar(contractFrame, { Size = UDim2.new(1, -20, 0, 26), P
 local barText = label(barBack, "0%", { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 
 Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: number, reward: number)
-	contractLabel.Text = "🏗️ " .. name .. " · " .. reward .. " $"
+	contractLabel.Text = "🏗️ " .. name .. " · " .. formatMoney(reward) .. " $"
 	local value = math.clamp(percent / Config.Demolition.CompletePercent, 0, 1)
 	TweenService:Create(barFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(value, 1) }):Play()
 	barText.Text = math.floor(value * 100) .. "%"

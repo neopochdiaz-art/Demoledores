@@ -203,6 +203,25 @@ for _, character in ipairs(characters:GetChildren()) do
 end
 local nextWalker, nextWorker = 0, 0
 
+-- Un avatar vino sin ropa (parecía un maniquí): se viste con la de otro
+local function dress(character)
+	local lender = characters:FindFirstChild("Camila")
+	if character.Name ~= "Skyler" or character:FindFirstChildOfClass("Shirt") or not lender then
+		return
+	end
+	for _, class in ipairs({ "Shirt", "Pants" }) do
+		local clothes = lender:FindFirstChildOfClass(class)
+		if clothes then
+			clothes:Clone().Parent = character
+		end
+	end
+	for _, part in ipairs(character:GetChildren()) do
+		if part:IsA("BasePart") then
+			part.Color = Color3.fromRGB(234, 184, 146)
+		end
+	end
+end
+
 -- info: { loop, s, reverse, height } si pasea, o { place = CFrame } si trabaja quieto
 local function addPerson(worker: boolean, info)
 	local character
@@ -213,6 +232,7 @@ local function addPerson(worker: boolean, info)
 		nextWalker += 1
 		character = walkers[(nextWalker - 1) % #walkers + 1]:Clone()
 	end
+	dress(character)
 	local root = character.HumanoidRootPart
 	local humanoid = character.Humanoid
 	root.Anchored = true
