@@ -485,6 +485,17 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			playSound(p, Config.Sounds.Break, 0.6 + 0.1 * broken)
 		end
 		addShake(0.25 + broken * 0.12, position)
+	elseif kind == "worker" then
+		-- Golpe de un obrero: más flojo y bajito que el tuyo
+		local _, _, _, target, swinging = ...
+		if not swinging then
+			return
+		end
+		task.wait(Config.WorkerRules.SwingDelay)
+		local p, attachment = anchorAt(target, 2)
+		dust(attachment, 0.5, 4)
+		chunks(attachment, Color3.fromRGB(150, 110, 90), 4)
+		playSound(p, Config.Sounds.Hit, 0.3)
 	elseif kind == "dust" then
 		local position: Vector3, size: number = ...
 		local p, attachment = anchorAt(position, 3)

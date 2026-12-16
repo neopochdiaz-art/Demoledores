@@ -1445,6 +1445,72 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 	return broken, gold
 end
 
+-- ¿Puede un obrero de este jugador golpear esta pieza?
+function BuildingService.IsWorkerTarget(player: Player, part: BasePart): boolean
+	local building = partBuilding[part]
+	if not building or building.completed or building.plot.owner ~= player then
+		return false
+	end
+	local info = building.parts[part]
+	-- La TNT y el bloque dorado se los dejan al jugador
+	return info ~= nil and info.hp > 0 and #info.welds > 0 and part.Name ~= "tnt" and part.Name ~= "gold"
+end
+
+-- Bloque de la fachada más cercano para un obrero, y dónde se pone para picarlo.
+-- taken = bloques que ya están picando sus compañeros
+function BuildingService.FindWorkerTarget(player: Player, from: Vector3, taken): (BasePart?, Vector3?)
+	local building = nil
+	for _, plot in ipairs(plots) do
+		if plot.owner == player then
+			building = plot.building
+		end
+	end
+	if not building then
+		return nil, nil
+	end
+	local center = building.plot.center
+	local halfX = building.contract.width * B.CellSize / 2
+	local halfZ = building.contract.depth * B.CellSize / 2
+	local best, bestStand, bestCost = nil, nil, math.huge
+	for part in pairs(building.parts) do
+		if taken[part] or not BuildingService.IsWorkerTarget(player, part) then
+			continue
+		end
+		local offset = part.Position - center
+		local gapX, gapZ = halfX - math.abs(offset.X), halfZ - math.abs(offset.Z)
+		if math.min(gapX, gapZ) > B.CellSize / 2 + 0.1 then
+			continue -- está por dentro
+		end
+		-- Se pone fuera, delante de la cara que da a la calle
+		local stand
+		if gapX < gapZ then
+			stand = center + Vector3.new(math.sign(offset.X) * (halfX + 2.8), 0, offset.Z)
+		else
+			stand = center + Vector3.new(offset.X, 0, math.sign(offset.Z) * (halfZ + 2.8))
+		end
+		-- Lo alto cuesta mucho más: primero lo que tienen a mano
+		local cost = (stand - from).Magnitude + math.max(0, offset.Y - 4) * 12
+		if cost < bestCost then
+			best, bestStand, bestCost = part, stand, cost
+		end
+	end
+	return best, bestStand
+end
+
+-- Golpe de un obrero a un solo bloque. Devuelve el dinero que vale si lo rompe.
+function BuildingService.WorkerHit(player: Player, part: BasePart, damage: number): number
+	if not BuildingService.IsWorkerTarget(player, part) then
+		return 0
+	end
+	local building = partBuilding[part]
+	use(building)
+	building.contributors[player] = true
+	building.lastHitter = building.lastHitter or player
+	local inward = (building.plot.center - part.Position) * Vector3.new(1, 0, 1)
+	local push = ((inward.Magnitude > 0.1 and inward.Unit or Vector3.zAxis) + Vector3.new(0, 0.3, 0)) * 30
+	return damagePart(part, damage, push) and (building.contract.blockMoney or 1) or 0
+end
+
 -- Explosión de dinamita: efecto visual + daño en radio
 function BuildingService.Explode(player: Player, position: Vector3, tool): (number, number)
 	local explosion = Instance.new("Explosion")

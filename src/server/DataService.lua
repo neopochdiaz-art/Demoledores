@@ -94,6 +94,7 @@ local function defaultProfile()
 		dailyStreak = 0, -- días seguidos recogiéndolo
 		codes = {}, -- [CÓDIGO] = true si ya lo ha canjeado
 		achievements = {}, -- [id] = true si ya ha cobrado ese logro
+		workers = {}, -- niveles de sus obreros (Config.Workers), máximo WorkerRules.Max
 		quests = nil, -- misiones del día (las gestiona QuestService)
 	}
 end
@@ -139,6 +140,13 @@ local function fromSaved(saved)
 	end
 	if type(saved.quests) == "table" then
 		profile.quests = saved.quests -- QuestService lo comprueba al usarlo
+	end
+	if type(saved.workers) == "table" then
+		for _, tier in ipairs(saved.workers) do
+			if Config.Workers[tier] and #profile.workers < Config.WorkerRules.Max then
+				table.insert(profile.workers, tier)
+			end
+		end
 	end
 	if type(saved.achievements) == "table" then
 		for _, id in ipairs(saved.achievements) do
@@ -204,6 +212,7 @@ local function toSaved(profile)
 		dailyStreak = profile.dailyStreak,
 		codes = codeList,
 		achievements = achievementList,
+		workers = profile.workers,
 		quests = profile.quests,
 	}
 end
@@ -351,7 +360,7 @@ function DataService.CanRebirth(player: Player): (boolean, string?)
 end
 
 -- Hace el rebirth: empieza de cero pero con más multiplicador.
--- Se quedan los mazos de rebirth, las estadísticas, los explosivos y los récords.
+-- Se quedan los mazos de rebirth, los obreros, las estadísticas, los explosivos y los récords.
 function DataService.Rebirth(player: Player): boolean
 	local profile = profiles[player]
 	if not profile or not DataService.CanRebirth(player) then

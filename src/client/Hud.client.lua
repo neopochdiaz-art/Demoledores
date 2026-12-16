@@ -123,21 +123,26 @@ end
 -- Tarjeta del jugador: dinero, rango y nivel
 ------------------------------------------------------------------
 
--- A la izquierda, a media altura: arriba a la izquierda está el chat de Roblox
-local card = panel(gui, { Size = UDim2.fromOffset(250, 104), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 0.5, -6) })
+-- A la izquierda, a media altura: arriba a la izquierda está el chat de Roblox.
+-- En el móvil el chat ocupa el 40 % izquierdo: dinero y contrato van a su derecha
+local isTouch = game:GetService("UserInputService").TouchEnabled and not game:GetService("UserInputService").KeyboardEnabled
+local function topCenter(width: number, y: number): UDim2
+	return isTouch and UDim2.new(0.4, 20 + (320 - width) / 2, 0, y) or UDim2.new(0.5, -width / 2, 0, y)
+end
+local card = panel(gui, isTouch and { Size = UDim2.fromOffset(320, 62), Position = topCenter(320, -60) } or { Size = UDim2.fromOffset(250, 104), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 0.5, -6) })
 local moneyLabel = label(card, "💰 0 $", {
-	Size = UDim2.new(1, -24, 0, 40),
+	Size = isTouch and UDim2.new(0.5, -16, 0, 36) or UDim2.new(1, -24, 0, 40),
 	Position = UDim2.fromOffset(12, 8),
 	Font = TITLE_FONT,
 	TextColor3 = YELLOW,
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 local rankLabel = label(card, "Aprendiz", {
-	Size = UDim2.new(1, -24, 0, 22),
-	Position = UDim2.fromOffset(12, 50),
+	Size = isTouch and UDim2.new(0.5, -12, 0, 24) or UDim2.new(1, -24, 0, 22),
+	Position = isTouch and UDim2.new(0.5, 0, 0, 14) or UDim2.fromOffset(12, 50),
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
-local _, levelFill = bar(card, { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.fromOffset(12, 78) }, ORANGE)
+local _, levelFill = bar(card, { Size = UDim2.new(1, -24, 0, 14), Position = isTouch and UDim2.fromOffset(12, 46) or UDim2.fromOffset(12, 78) }, ORANGE)
 
 local formatMoney = Config.FormatMoney
 
@@ -165,7 +170,6 @@ refreshMoney()
 -- Objetivo
 ------------------------------------------------------------------
 
-local isTouch = game:GetService("UserInputService").TouchEnabled and not game:GetService("UserInputService").KeyboardEnabled
 local goal = panel(gui, { Visible = not isTouch, Size = UDim2.fromOffset(250, 84), Position = UDim2.new(0, 12, 0.5, 6) })
 label(goal, "🎯 OBJETIVO", {
 	Size = UDim2.new(1, -24, 0, 22),
@@ -210,7 +214,8 @@ refreshLevel()
 -- Contrato actual
 ------------------------------------------------------------------
 
-local contractFrame = panel(gui, { Size = UDim2.fromOffset(360, 74), Position = UDim2.new(0.5, -180, 0, 12) })
+local contractWidth = isTouch and 320 or 360
+local contractFrame = panel(gui, { Size = UDim2.fromOffset(contractWidth, 74), Position = topCenter(contractWidth, 12) })
 local contractLabel = label(contractFrame, "Cargando obra...", {
 	Size = UDim2.new(1, -20, 0, 26),
 	Position = UDim2.fromOffset(10, 6),
@@ -230,7 +235,7 @@ end)
 -- Hora dorada: cuenta atrás debajo del contrato (EventService)
 ------------------------------------------------------------------
 
-local golden = panel(gui, { Size = UDim2.fromOffset(230, 30), Position = UDim2.new(0.5, -115, 0, 91) })
+local golden = panel(gui, { Size = UDim2.fromOffset(230, 30), Position = topCenter(230, 91) })
 local goldenLabel = label(golden, "", { Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4) })
 local goldenScale = Instance.new("UIScale")
 goldenScale.Parent = golden
@@ -393,7 +398,7 @@ local function refreshShopSigns()
 					price.TextColor3 = Color3.fromRGB(120, 255, 120)
 				elseif cfg.kind == "consumable" then
 					local have = player:GetAttribute("Item_" .. id) or 0
-					price.Text = cfg.price .. " $ / unidad · tienes " .. have
+					price.Text = formatMoney(cfg.price) .. " $ / unidad · tienes " .. have
 				elseif (cfg.rebirths or 0) > (player:GetAttribute("Rebirths") or 0) then
 					price.Text = "🔒 " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 					price.TextColor3 = Color3.fromRGB(150, 200, 255)

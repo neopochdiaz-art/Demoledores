@@ -361,7 +361,7 @@ local function refreshRebirth()
 		.. "Vuelves a empezar desde la Caseta, con 0 $ y sin los mazos normales.\n"
 		.. "A cambio: <font color=\"#8CFF8C\"><b>x" .. after .. " de dinero para siempre</b></font>, "
 		.. "+" .. math.floor(Config.Rebirth.XpBonus * 100) .. " % de XP al entrenar y nuevos <b>mazos de rebirth</b> en la tienda.\n"
-		.. "Te quedas: mazos de rebirth, estadísticas, explosivos y récords.\n\n"
+		.. "Te quedas: mazos de rebirth, obreros, estadísticas, explosivos y récords.\n\n"
 		.. "Necesitas: demoler el <b>" .. lastContract .. "</b> y tener <b>" .. short(cost) .. " $</b>."
 	local ready = level > #Config.Contracts and money >= cost
 	if level <= #Config.Contracts then

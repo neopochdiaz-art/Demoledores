@@ -30,6 +30,7 @@ local function values(profile)
 		dinero = profile.earned,
 		mazos = hammers,
 		rebirths = profile.rebirths,
+		obreros = #profile.workers,
 		fuerza = profile.stats.Fuerza.level,
 	}
 end

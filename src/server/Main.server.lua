@@ -19,6 +19,7 @@ local RewardService = require(script.Parent.RewardService)
 local QuestService = require(script.Parent.QuestService)
 local EventService = require(script.Parent.EventService)
 local AchievementService = require(script.Parent.AchievementService)
+local WorkerService = require(script.Parent.WorkerService)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
 local function setupWorld()
@@ -131,6 +132,7 @@ local function syncPlayer(player: Player, profile)
 		table.insert(owned, id)
 	end
 	player:SetAttribute("OwnedTools", table.concat(owned, ","))
+	player:SetAttribute("Workers", table.concat(profile.workers, ","))
 	player:SetAttribute("Level", profile.level)
 	player:SetAttribute("Rank", Config.GetRank(profile.level))
 	player:SetAttribute("Earned", profile.earned)
@@ -202,6 +204,7 @@ RewardService.Start(ToolService.RefreshTools)
 QuestService.Start(ToolService.RefreshTools)
 AchievementService.Start()
 EventService.Start()
+WorkerService.Start()
 -- Tras un rebirth: obra nueva desde el primer contrato y mochila nueva
 StatService.OnRebirth(function(player: Player)
 	BuildingService.ReleasePlot(player)

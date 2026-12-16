@@ -137,14 +137,14 @@ local function pedestal(cfg, position: Vector3, raise: number?)
 	end
 end
 
--- Paco, el tendero: un avatar de verdad que te saluda desde el mostrador
-local function shopkeeper(position: Vector3, facing: Vector3)
+-- Un tendero: avatar de verdad que saluda y va diciendo sus frases
+local function shopkeeper(name: string, avatar: string, position: Vector3, facing: Vector3, lines: { string })
 	local people = ReplicatedStorage:FindFirstChild("Personas")
-	local source = people and people:FindFirstChild("Obrero1")
+	local source = people and people:FindFirstChild(avatar)
 	local head
 	if source then
 		local paco = source:Clone()
-		paco.Name = "Paco"
+		paco.Name = name
 		paco:PivotTo(CFrame.lookAt(position, position + facing))
 		-- Los pies, justo en el suelo
 		local center, size = paco:GetBoundingBox()
@@ -174,7 +174,7 @@ local function shopkeeper(position: Vector3, facing: Vector3)
 			end
 		end)
 	else
-		head = part({ Name = "Paco", Size = Vector3.new(2, 5, 1), CFrame = CFrame.lookAt(position, position + facing) + Vector3.new(0, 2.5, 0), Color = Color3.fromRGB(255, 170, 30) })
+		head = part({ Name = name, Size = Vector3.new(2, 5, 1), CFrame = CFrame.lookAt(position, position + facing) + Vector3.new(0, 2.5, 0), Color = Color3.fromRGB(255, 170, 30) })
 	end
 
 	local billboard = Instance.new("BillboardGui")
@@ -193,13 +193,7 @@ local function shopkeeper(position: Vector3, facing: Vector3)
 	corner.CornerRadius = UDim.new(0.3, 0)
 	corner.Parent = bubble
 
-	local lines = {
-		"¡Bienvenido, demoledor!",
-		"¡Tengo 40 mazos! Mira el catálogo",
-		"La dinamita se compra por unidades",
-		"Los mazos de rebirth no se pierden nunca",
-		"Cuanto mejor el mazo, más dinero",
-	}
+
 	task.spawn(function()
 		local i = 0
 		while true do
@@ -384,7 +378,40 @@ function ShopService.Start()
 	end
 
 	-- Paco, detrás del mostrador, mirando a la puerta
-	shopkeeper(c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3))
+	shopkeeper("Paco", "Obrero1", c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3), {
+		"¡Bienvenido, demoledor!",
+		"¡Tengo 40 mazos! Mira el catálogo",
+		"La dinamita se compra por unidades",
+		"Los mazos de rebirth no se pierden nunca",
+		"Cuanto mejor el mazo, más dinero",
+	})
+
+	-- Puesto de obreros, enfrente de Paco: abre su ventana (Workers.client.lua)
+	local deskAt = c + Vector3.new(-W / 2 + 5, 0, D / 2 - 3.5)
+	local desk = part({ Name = "PuestoObreros", Size = Vector3.new(3, 3.4, 6), CFrame = CFrame.new(deskAt + Vector3.new(0, 2.2, 0)), Color = Color3.fromRGB(235, 170, 40) })
+	part({ Name = "Encimera", Size = Vector3.new(3.4, 0.3, 6.4), CFrame = CFrame.new(deskAt + Vector3.new(0, 4.05, 0)), Color = Color3.fromRGB(40, 44, 56) })
+	local deskGui = Instance.new("SurfaceGui")
+	deskGui.Face = Enum.NormalId.Left
+	deskGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	deskGui.PixelsPerStud = 50
+	deskGui.LightInfluence = 0.2
+	deskGui.Parent = desk
+	textLabel(deskGui, "👷 OBREROS", { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.12), Font = Enum.Font.LuckiestGuy })
+	textLabel(deskGui, "Trabajan para ti", { Size = UDim2.fromScale(0.8, 0.24), Position = UDim2.fromScale(0.1, 0.66), Font = Enum.Font.FredokaOne })
+	local hirePrompt = Instance.new("ProximityPrompt")
+	hirePrompt.ActionText = "Contratar obreros"
+	hirePrompt.ObjectText = "Rosa, la capataz"
+	hirePrompt.HoldDuration = 0
+	hirePrompt.MaxActivationDistance = 10
+	hirePrompt.RequiresLineOfSight = false
+	hirePrompt:SetAttribute("OpenWorkers", true)
+	hirePrompt.Parent = desk
+	shopkeeper("Rosa", "Obrero2", c + Vector3.new(-W / 2 + 8, 1, D / 2 - 2.5), Vector3.new(-1, 0, -0.3), {
+		"¿Te echamos una mano?",
+		"Contrata hasta 3 obreros",
+		"¡Golpean tu obra ellos solos!",
+		"Si haces rebirth, se quedan contigo",
+	})
 
 	shopModel.Parent = workspace
 end
