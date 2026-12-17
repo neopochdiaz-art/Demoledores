@@ -2,8 +2,8 @@
 	PetService: los HUEVOS y las MASCOTAS (la lista y los números están en Shared.Pets).
 
 	- Construye la Tienda de huevos (Pets.ShopPosition), con Lola en el mostrador.
-	- Vende huevos (van al inventario), los abre, y equipa o borra mascotas. Todo lo
-	  decide el servidor.
+	- Vende huevos (van al inventario), los abre, y equipa, fusiona o borra mascotas.
+	  También vende huecos y pociones de suerte. Todo lo decide el servidor.
 	- Las mascotas equipadas suman dinero: se lo dice a DataService con SetPetBonus.
 	- El cliente lee los atributos "Mascotas" (JSON: lista y equipadas), "Huevos" (JSON:
 	  unidades de cada uno) y "MascotasVistas" (ids que ya le han salido, con comas).
@@ -33,17 +33,18 @@ local function petsOf(profile)
 	return profile.pets, profile.petsEquipped
 end
 
-local function equippedIds(profile): { string }
-	local list, equipped = petsOf(profile)
-	local ids = {}
-	for _, uid in ipairs(equipped) do
-		for _, pet in ipairs(list) do
-			if pet.uid == uid then
-				table.insert(ids, pet.id)
-			end
+-- Mascotas que puede llevar a la vez
+local function maxEquipped(player: Player, profile): number
+	return Pets.BaseSlots + math.min(profile.petSlots, #Pets.SlotUpgrades) + (Config.HasPass(player, "Mascotas") and Pets.PassSlots or 0)
+end
+
+local function findPet(list, uid): (any, number?)
+	for i, pet in ipairs(list) do
+		if pet.uid == uid then
+			return pet, i
 		end
 	end
-	return ids
+	return nil, nil
 end
 
 -- Manda al cliente su lista y recalcula el bonus de dinero
@@ -53,15 +54,40 @@ function PetService.Sync(player: Player)
 		return
 	end
 	local list, equipped = petsOf(profile)
-	DataService.SetPetBonus(player, Pets.Bonus(equippedIds(profile)))
+	local slots = maxEquipped(player, profile)
+	while #equipped > slots do
+		table.remove(equipped)
+	end
+	local bonus = 0
+	for _, uid in ipairs(equipped) do
+		local pet = findPet(list, uid)
+		bonus += pet and Pets.PetBonus(pet.id, pet.v) or 0
+	end
+	local completed = Pets.Completed(profile.petsFound)
+	local collection = completed * Pets.IndexBonus
+	DataService.SetPetBonus(player, bonus + collection)
 	player:SetAttribute("Mascotas", HttpService:JSONEncode({ list = list, equipped = equipped }))
-	player:SetAttribute("BonusMascotas", Pets.Bonus(equippedIds(profile)))
+	player:SetAttribute("BonusMascotas", bonus)
+	player:SetAttribute("BonusColeccion", collection)
+	player:SetAttribute("HuecosMascotas", slots)
+	player:SetAttribute("HuecosComprados", profile.petSlots)
+	player:SetAttribute("SuerteHasta", profile.luckUntil)
 	player:SetAttribute("Huevos", HttpService:JSONEncode(profile.eggs))
-	local found = {}
+	local found, auto = {}, {}
 	for id in pairs(profile.petsFound) do
 		table.insert(found, id)
 	end
+	for rarity in pairs(profile.autoDelete) do
+		table.insert(auto, rarity)
+	end
 	player:SetAttribute("MascotasVistas", table.concat(found, ","))
+	player:SetAttribute("AutoBorrar", table.concat(auto, ","))
+	return completed
+end
+
+local function changed(player: Player)
+	DataService.MarkChanged(player)
+	return PetService.Sync(player)
 end
 
 local function nearShop(player: Player): boolean
@@ -91,44 +117,62 @@ function PetService.BuyEggs(player: Player, eggId, count): (boolean, string)
 		return false, "Te faltan " .. Config.FormatMoney(total - profile.money) .. " $"
 	end
 	profile.eggs[egg.id] = have + count
-	DataService.MarkChanged(player)
-	PetService.Sync(player)
-	return true, "🥚 +" .. count .. " " .. egg.name .. ". ¡Ábrelo en tu inventario!"
+	changed(player)
+	return true, "🥚 +" .. count .. " " .. egg.name .. ". ¡Ábrelo!"
 end
 
--- Abre huevos del inventario (1 o Pets.OpenAtOnce).
--- Devuelve: éxito, lista de ids de las mascotas o mensaje de error
+-- Abre huevos del inventario (1, 3 u 8 con el pase). Si quedan menos, abre los que haya.
+-- Devuelve: éxito y lista de { id, borrada } o mensaje de error
 function PetService.Hatch(player: Player, eggId, count): (boolean, any)
 	local profile = DataService.Get(player)
 	local egg = type(eggId) == "string" and Pets.GetEgg(eggId)
-	if not profile or not egg or (count ~= 1 and count ~= Pets.OpenAtOnce) then
+	local allowed = count == 1 or count == Pets.OpenAtOnce or count == Pets.OpenWithPass and Config.HasPass(player, "Huevos")
+	if not profile or not egg or not allowed then
 		return false, "Huevo no encontrado"
 	end
 	local have = profile.eggs[egg.id] or 0
-	if have < count then
-		return false, "No tienes tantos huevos de estos"
+	count = math.min(count, have)
+	if count == 0 then
+		return false, "No te quedan huevos de estos"
 	end
 	local list, equipped = petsOf(profile)
 	if #list + count > Pets.MaxInventory then
-		return false, "🎒 Tienes demasiadas mascotas: borra alguna"
+		return false, "🎒 Tienes demasiadas mascotas: fusiona o borra alguna"
 	end
+	local slots = maxEquipped(player, profile)
+	local before = Pets.Completed(profile.petsFound)
+	local luck = Pets.PlayerLuck(player)
 	profile.eggs[egg.id] = have > count and have - count or nil
-	local ids = {}
+	local results = {}
 	for _ = 1, count do
-		local pet = Pets.Roll(egg)
-		profile.petUid = (profile.petUid or 0) + 1
-		table.insert(list, { uid = profile.petUid, id = pet.id })
-		table.insert(ids, pet.id)
+		local pet = Pets.Roll(egg, luck)
+		local new = not profile.petsFound[pet.id]
+		local deleted = profile.autoDelete[pet.rarity] == true
 		profile.petsFound[pet.id] = true
-		-- Si tiene hueco, se la pone sola: así se nota el premio enseguida
-		if #equipped < Pets.MaxEquipped then
-			table.insert(equipped, profile.petUid)
+		if not deleted then
+			profile.petUid += 1
+			table.insert(list, { uid = profile.petUid, id = pet.id })
+			-- Si tiene hueco, se la pone sola: así se nota el premio enseguida
+			if #equipped < slots then
+				table.insert(equipped, profile.petUid)
+			end
+		end
+		table.insert(results, { id = pet.id, deleted = deleted, new = new })
+		if Pets.Rarities[pet.rarity].order >= 5 then
+			task.delay(2.4, function() -- cuando acaba la animación, para no chafar la sorpresa
+				Remotes.Effects:FireAllClients("petjackpot", player.UserId, player.DisplayName, pet.id)
+			end)
 		end
 	end
-	DataService.MarkChanged(player)
-	PetService.Sync(player)
-	return true, ids
+	local completed = changed(player)
+	if completed > before then
+		task.delay(2.4, function()
+			Remotes.Effects:FireClient(player, "eggcomplete", egg.name, completed)
+		end)
+	end
+	return true, results
 end
+
 -- Equipa o quita una mascota (uid). Con las equipadas llenas, no deja.
 function PetService.Toggle(player: Player, uid): (boolean, string?)
 	local profile = DataService.Get(player)
@@ -136,23 +180,39 @@ function PetService.Toggle(player: Player, uid): (boolean, string?)
 		return false
 	end
 	local list, equipped = petsOf(profile)
-	local found = false
-	for _, pet in ipairs(list) do
-		found = found or pet.uid == uid
-	end
-	if not found then
+	if not findPet(list, uid) then
 		return false
 	end
 	local index = table.find(equipped, uid)
+	local slots = maxEquipped(player, profile)
 	if index then
 		table.remove(equipped, index)
-	elseif #equipped >= Pets.MaxEquipped then
-		return false, "Solo puedes llevar " .. Pets.MaxEquipped .. " mascotas"
+	elseif #equipped >= slots then
+		return false, "Solo puedes llevar " .. slots .. " mascotas"
 	else
 		table.insert(equipped, uid)
 	end
-	DataService.MarkChanged(player)
-	PetService.Sync(player)
+	changed(player)
+	return true
+end
+
+-- Se pone las mejores que tiene
+function PetService.EquipBest(player: Player): boolean
+	local profile = DataService.Get(player)
+	if not profile then
+		return false
+	end
+	local list, equipped = petsOf(profile)
+	local sorted = table.clone(list)
+	table.sort(sorted, function(a, b)
+		local x, y = Pets.PetBonus(a.id, a.v), Pets.PetBonus(b.id, b.v)
+		return x > y or x == y and a.uid < b.uid
+	end)
+	table.clear(equipped)
+	for i = 1, math.min(#sorted, maxEquipped(player, profile)) do
+		table.insert(equipped, sorted[i].uid)
+	end
+	changed(player)
 	return true
 end
 
@@ -163,21 +223,139 @@ function PetService.Delete(player: Player, uid): boolean
 		return false
 	end
 	local list, equipped = petsOf(profile)
-	for i, pet in ipairs(list) do
-		if pet.uid == uid then
-			table.remove(list, i)
-			local index = table.find(equipped, uid)
-			if index then
-				table.remove(equipped, index)
-			end
-			DataService.MarkChanged(player)
-			PetService.Sync(player)
-			return true
-		end
+	local _, i = findPet(list, uid)
+	if not i then
+		return false
 	end
-	return false
+	table.remove(list, i)
+	local index = table.find(equipped, uid)
+	if index then
+		table.remove(equipped, index)
+	end
+	changed(player)
+	return true
 end
 
+-- Junta Pets.FuseCount iguales en una de la variante siguiente. Si alguna iba puesta,
+-- la nueva ocupa su sitio. Devuelve si ha podido (sin guardar ni avisar)
+local function fuseOnce(profile, id: string, v: number): boolean
+	local list, equipped = petsOf(profile)
+	local same = {}
+	for _, pet in ipairs(list) do
+		if pet.id == id and (pet.v or 0) == v then
+			table.insert(same, pet.uid)
+		end
+	end
+	if #same < Pets.FuseCount or not Pets.Variants[v + 1] then
+		return false
+	end
+	local wasOn = false
+	for k = 1, Pets.FuseCount do
+		local _, i = findPet(list, same[k])
+		table.remove(list, i)
+		local index = table.find(equipped, same[k])
+		if index then
+			table.remove(equipped, index)
+			wasOn = true
+		end
+	end
+	profile.petUid += 1
+	table.insert(list, { uid = profile.petUid, id = id, v = v + 1 })
+	if wasOn then
+		table.insert(equipped, profile.petUid)
+	end
+	return true
+end
+
+-- Fusiona. Sin id, fusiona todo lo que se pueda. Devuelve: éxito, cuántas
+function PetService.Fuse(player: Player, id, v): (boolean, number)
+	local profile = DataService.Get(player)
+	if not profile then
+		return false, 0
+	end
+	local made, best = 0, nil
+	if type(id) == "string" and type(v) == "number" then
+		if Pets.Get(id) and fuseOnce(profile, id, v) then
+			made, best = 1, { id, v + 1 }
+		end
+	else
+		for step = 0, #Pets.Variants - 1 do
+			local ids = {}
+			for _, pet in ipairs(petsOf(profile)) do
+				ids[pet.id] = true
+			end
+			for petId in pairs(ids) do
+				while fuseOnce(profile, petId, step) do
+					made += 1
+					best = { petId, step + 1 }
+				end
+			end
+		end
+	end
+	if made == 0 then
+		return false, 0
+	end
+	changed(player)
+	Remotes.Effects:FireClient(player, "fused", best[1], best[2], made)
+	return true, made
+end
+
+-- Compra el siguiente hueco de mascota. Devuelve: éxito, mensaje
+function PetService.BuySlot(player: Player): (boolean, string)
+	local profile = DataService.Get(player)
+	local upgrade = profile and Pets.SlotUpgrades[profile.petSlots + 1]
+	if not upgrade then
+		return false, "Ya tienes todos los huecos"
+	end
+	if profile.rebirths < upgrade.rebirths then
+		return false, "🔒 Haz un rebirth para este hueco"
+	end
+	if not DataService.SpendMoney(player, upgrade.price) then
+		return false, "Te faltan " .. Config.FormatMoney(upgrade.price - profile.money) .. " $"
+	end
+	profile.petSlots += 1
+	PetService.EquipBest(player)
+	return true, "🐾 ¡Ya puedes llevar " .. maxEquipped(player, profile) .. " mascotas!"
+end
+
+-- Poción de suerte. Si ya hay una en marcha, se suma el tiempo
+function PetService.BuyPotion(player: Player): (boolean, string)
+	local profile = DataService.Get(player)
+	if not profile then
+		return false, "Cargando tus datos..."
+	end
+	local price = Config.ItemPrice({ priceShare = Pets.Luck.PotionShare }, profile.level, profile.rebirths)
+	if not DataService.SpendMoney(player, price) then
+		return false, "Te faltan " .. Config.FormatMoney(price - profile.money) .. " $"
+	end
+	profile.luckUntil = math.floor(math.max(profile.luckUntil, workspace:GetServerTimeNow())) + Pets.Luck.PotionSeconds
+	changed(player)
+	return true, "🍀 ¡Suerte x" .. Pets.Luck.Potion .. "! Abre huevos mientras dure"
+end
+
+-- Regalos: huevos y suerte sin pagar (RewardService)
+function PetService.GiveEggs(player: Player, eggId: string, count: number)
+	local profile = DataService.Get(player)
+	if profile then
+		profile.eggs[eggId] = math.min((profile.eggs[eggId] or 0) + count, Pets.MaxEggs)
+		changed(player)
+	end
+end
+function PetService.GiveLuck(player: Player, seconds: number)
+	local profile = DataService.Get(player)
+	if profile then
+		profile.luckUntil = math.floor(math.max(profile.luckUntil, workspace:GetServerTimeNow())) + seconds
+		changed(player)
+	end
+end
+
+function PetService.SetAutoDelete(player: Player, rarity, on)
+	local profile = DataService.Get(player)
+	if profile and table.find(Pets.AutoDelete, rarity) then
+		profile.autoDelete[rarity] = on == true or nil
+		changed(player)
+	end
+end
 -- La Tienda de huevos: un edificio con un huevo gigante en el tejado, diez huevos de
 -- muestra y Lola en el mostrador. Al hablar con ella se abre el catálogo (EggShop.client.lua)
 local PINK, CREAM, NAVY = Color3.fromRGB(238, 96, 150), Color3.fromRGB(255, 244, 225), Color3.fromRGB(46, 40, 72)
@@ -336,25 +514,39 @@ local function buildShop()
 end
 function PetService.Start()
 	buildShop()
+	-- Al demoler la primera obra, un huevo gratis: así todos estrenan mascota enseguida
+	DataService.OnEvent(function(player: Player, kind: string)
+		local profile = kind == "contract" and DataService.Get(player)
+		if profile and profile.contracts == 1 and profile.rebirths == 0 then
+			PetService.GiveEggs(player, Pets.Eggs[1].id, 1)
+			Remotes.Notify:FireClient(player, "🥚 ¡Huevo GRATIS! Ábrelo en tu INVENTARIO")
+		end
+	end)
 	local function remote(name: string, handler)
 		local r = Instance.new("RemoteFunction")
 		r.Name = name
 		r.OnServerInvoke = handler
 		r.Parent = Remotes
 	end
-	remote("BuyEgg", function(player, eggId, count)
-		local ok, message = PetService.BuyEggs(player, eggId, count)
-		Remotes.Notify:FireClient(player, message)
-		Remotes.Effects:FireClient(player, ok and "buy" or "nobuy")
-		return ok
-	end)
+	-- Compras: aviso y sonido de caja
+	local function purchase(name: string, action)
+		remote(name, function(player, ...)
+			local ok, message = action(player, ...)
+			Remotes.Notify:FireClient(player, message)
+			Remotes.Effects:FireClient(player, ok and "buy" or "nobuy")
+			return ok
+		end)
+	end
+	purchase("BuyEgg", PetService.BuyEggs)
+	purchase("BuyPetSlot", PetService.BuySlot)
+	purchase("BuyLuck", PetService.BuyPotion)
 	remote("HatchEgg", function(player, eggId, count)
 		if busy[player] then
 			return false, "Espera un momento"
 		end
 		busy[player] = true
 		local ok, result = PetService.Hatch(player, eggId, count)
-		task.delay(0.8, function() -- lo que dura la animación del huevo
+		task.delay(0.8, function() -- menos de lo que dura la animación del huevo
 			busy[player] = nil
 		end)
 		if not ok then
@@ -369,9 +561,19 @@ function PetService.Start()
 		end
 		return ok
 	end)
-	remote("DeletePet", function(player, uid)
-		return PetService.Delete(player, uid)
-	end)
+	remote("DeletePet", PetService.Delete)
+	remote("EquipBestPets", PetService.EquipBest)
+	remote("FusePets", PetService.Fuse)
+	remote("AutoDeletePets", PetService.SetAutoDelete)
+	local function watch(player: Player)
+		player:GetAttributeChangedSignal("Pases"):Connect(function()
+			PetService.Sync(player) -- el pase Mascotas da huecos
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in ipairs(Players:GetPlayers()) do
+		watch(player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		busy[player] = nil
 	end)

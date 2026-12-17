@@ -1,6 +1,7 @@
 --[[
 	QuestService: misiones diarias.
 	Cada día (hora UTC) cada jugador tiene 3 misiones sacadas de la lista POOL.
+	Al cumplir una, al rato sale otra en su lugar (hasta EXTRA_PER_DAY más al día).
 	Se van cumpliendo solas al jugar (DataService.OnEvent) y al completarlas se
 	cobra el premio automáticamente. El cliente las ve en el atributo "Quests"
 	(texto JSON) y las enseña Quests.client.lua.
@@ -18,6 +19,8 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local QuestService = {}
 
 local QUESTS_PER_DAY = 3
+local EXTRA_PER_DAY = 12 -- misiones de repuesto al día
+local REPLACE_AFTER = 90 -- segundos hasta que sale la nueva
 
 -- Lista de misiones posibles.
 --   event  = lo que cuenta (ver DataService.OnEvent)
@@ -107,6 +110,13 @@ local function today(): number
 	return math.floor(os.time() / 86400)
 end
 
+-- Una misión con su meta y premio para ese nivel. round = cuántas lleva hoy (sube un poco)
+local function makeQuest(id: string, level: number, round: number)
+	local quest = byId[id]
+	local harder = 1 + round * 0.15
+	return { id = id, goal = math.floor(quest.goal(level) * harder), progress = 0, done = false, reward = math.floor(quest.reward(level) * harder) }
+end
+
 -- Misiones nuevas para hoy (siempre las mismas para el mismo jugador y día)
 local function newQuests(player: Player, level: number)
 	local day = today()
@@ -118,10 +128,9 @@ local function newQuests(player: Player, level: number)
 	local list = {}
 	for _ = 1, QUESTS_PER_DAY do
 		local id = table.remove(ids, random:NextInteger(1, #ids))
-		local quest = byId[id]
-		table.insert(list, { id = id, goal = quest.goal(level), progress = 0, done = false, reward = quest.reward(level) })
+		table.insert(list, makeQuest(id, level, 0))
 	end
-	return { day = day, list = list }
+	return { day = day, list = list, extra = 0 }
 end
 
 -- Las misiones del jugador, renovadas si ha cambiado el día o están mal guardadas
@@ -142,7 +151,29 @@ local function getQuests(player: Player)
 	if not valid then
 		profile.quests = newQuests(player, profile.level)
 	end
-	return profile.quests
+	quests = profile.quests
+	quests.extra = type(quests.extra) == "number" and quests.extra or 0
+	-- Las cumplidas hace rato se cambian por otras que no estén ya en la lista
+	local now = os.time()
+	for i, q in ipairs(quests.list) do
+		if q.done and quests.extra < EXTRA_PER_DAY and now >= (q.doneAt or 0) + REPLACE_AFTER then
+			local free = {}
+			for _, quest in ipairs(POOL) do
+				local used = false
+				for _, other in ipairs(quests.list) do
+					used = used or other.id == quest.id
+				end
+				if not used then
+					table.insert(free, quest.id)
+				end
+			end
+			if #free > 0 then
+				quests.extra += 1
+				quests.list[i] = makeQuest(free[math.random(1, #free)], profile.level, quests.extra)
+			end
+		end
+	end
+	return quests
 end
 
 local function sync(player: Player)
@@ -155,6 +186,7 @@ local function sync(player: Player)
 		local quest = byId[q.id]
 		table.insert(shown, {
 			text = string.format(quest.text, q.goal),
+			next = q.done and quests.extra < EXTRA_PER_DAY and (q.doneAt or 0) + REPLACE_AFTER or nil,
 			progress = math.floor(math.min(q.progress, q.goal)),
 			goal = q.goal,
 			done = q.done,
@@ -181,6 +213,7 @@ local function onEvent(player: Player, kind: string, amount: number)
 			changed = true
 			if q.progress >= q.goal then
 				q.done = true
+				q.doneAt = os.time()
 				-- Premio: dinero (con el multiplicador de rebirths) y explosivos
 				local paid = DataService.AddMoney(player, q.reward)
 				local text = "📜 ¡Misión cumplida! +" .. Config.FormatMoney(paid) .. " $"
@@ -213,7 +246,7 @@ function QuestService.Start(refresh: (Player) -> ())
 	-- Al cambiar el día salen misiones nuevas
 	task.spawn(function()
 		while true do
-			task.wait(60)
+			task.wait(10)
 			for _, player in ipairs(Players:GetPlayers()) do
 				sync(player)
 			end

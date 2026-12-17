@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(script.Parent.Config)
+local Icons = require(script.Parent.Icons)
 
 local Ui = {}
 local player = Players.LocalPlayer
@@ -125,6 +126,118 @@ function Ui.button(parent: Instance?, text: string, color: Color3, props, onClic
 	return item
 end
 
+-- Icono 3D (Icons.lua). Con outline = true, con borde oscuro
+Ui.icon = Icons.new
+
+-- Cuadrado de color con icono grande y el nombre debajo (botones de la pantalla)
+function Ui.tile(parent: Instance?, icon: string, caption: string, color: Color3, props, onClick: () -> ())
+	local tile = Ui.button(parent, "", color, props, onClick)
+	tile.icon = Ui.icon(tile.face, icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44), Size = UDim2.fromScale(0.82, 0.82), SizeConstraint = Enum.SizeConstraint.RelativeYY, ZIndex = 2 }, true)
+	tile.label.AnchorPoint = Vector2.new(0.5, 1)
+	tile.label.Position = UDim2.new(0.5, 0, 1, 7)
+	tile.label.Size = UDim2.new(1, 8, 0.32, 0)
+	tile.label.ZIndex = 4
+	tile.label.Text = caption
+	tile.label:FindFirstChildOfClass("UIStroke").Thickness = 2.5
+	-- Crece un poco al pasar el ratón
+	local scale = Ui.new("UIScale", tile.button)
+	tile.scale = scale
+	tile.button.MouseEnter:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.08 }):Play()
+	end)
+	tile.button.MouseLeave:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
+	end)
+	return tile
+end
+
+-- Bolita roja de aviso en la esquina de un botón. set(nil) la esconde
+function Ui.badge(button: GuiObject)
+	local dot = Ui.panel(button, Ui.Colors.red, 12, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), ZIndex = 6, Visible = false })
+	Ui.outline(dot, 2)
+	local label = Ui.text(dot, "", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), ZIndex = 7 })
+	return {
+		set = function(text: string?)
+			dot.Visible = text ~= nil
+			label.Text = text or ""
+		end,
+	}
+end
+
+-- Barra de progreso con texto encima: { frame, label, set(0..1, texto, color) }
+function Ui.bar(parent: Instance?, color: Color3, props)
+	local back = Ui.new("Frame", nil, { BackgroundColor3 = C(26, 24, 56), BorderSizePixel = 0 })
+	for k, v in pairs(props or {}) do
+		back[k] = v
+	end
+	Ui.round(back, 100)
+	Ui.outline(back, 2.5)
+	local fill, gradient = Ui.panel(back, color, 100, { Size = UDim2.fromScale(0, 1) })
+	local shine = Ui.new("Frame", fill, { Size = UDim2.new(1, -10, 0.3, 0), Position = UDim2.new(0, 5, 0.14, 0), BackgroundColor3 = WHITE, BackgroundTransparency = 0.65, BorderSizePixel = 0 })
+	Ui.round(shine, 100)
+	local label = Ui.text(back, "", { Size = UDim2.new(1, -8, 0.84, 0), Position = UDim2.new(0, 4, 0.08, 0), ZIndex = 3 })
+	local item = { frame = back, label = label }
+	function item.set(ratio: number, text: string?, newColor: Color3?)
+		fill.Visible = ratio > 0.005
+		TweenService:Create(fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(ratio, 0.05, 1), 1) }):Play()
+		if text then
+			label.Text = text
+		end
+		if newColor then
+			gradient.Color = ColorSequence.new(newColor:Lerp(WHITE, 0.12), newColor:Lerp(BLACK, 0.18))
+		end
+	end
+	back.Parent = parent
+	return item
+end
+
+-- Pastilla oscura con un icono a la izquierda. Devuelve la letra y el marco
+function Ui.pill(parent: Instance?, icon: string, props): (TextLabel, Frame)
+	local pill = Ui.new("Frame", nil, { BackgroundColor3 = C(30, 28, 66), BorderSizePixel = 0 })
+	for k, v in pairs(props or {}) do
+		pill[k] = v
+	end
+	Ui.round(pill, 100)
+	Ui.outline(pill, 3)
+	Ui.icon(pill, icon, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -6, 0.5, 0), Size = UDim2.fromScale(1.25, 1.25), SizeConstraint = Enum.SizeConstraint.RelativeYY, ZIndex = 3 }, true)
+	pill.Parent = parent
+	return Ui.text(pill, "", { Position = UDim2.new(0, pill.Size.Y.Offset + 4, 0.12, 0), Size = UDim2.new(1, -pill.Size.Y.Offset - 16, 0.78, 0), Font = Ui.TITLE, TextXAlignment = Enum.TextXAlignment.Left }), pill
+end
+
+-- Encoge o agranda la interfaz de la pantalla (no las ventanas) según su tamaño
+function Ui.fit(gui: ScreenGui): UIScale
+	local scale = Ui.new("UIScale", gui)
+	local function fit()
+		local camera = workspace.CurrentCamera
+		if camera then
+			-- En pantallas táctiles, botones algo más grandes para los dedos
+			scale.Scale = math.clamp(camera.ViewportSize.Y / 720, Ui.isTouch and 0.72 or 0.6, 1.15)
+		end
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+	return scale
+end
+
+-- Cuadrícula de iconos de la izquierda: todos los scripts ponen ahí el suyo (slot = 1, 2, 3...).
+-- En el ordenador, 3 por fila; en el móvil, 5 por fila y más pequeños (debajo va el joystick)
+local menu = nil
+function Ui.menuTile(slot: number, icon: string, caption: string, color: Color3, onClick: () -> ())
+	if not menu then
+		menu = Ui.new("ScreenGui", nil, { Name = "DemoledoresMenu", ResetOnSpawn = false, DisplayOrder = 1, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+		Ui.fit(menu)
+		menu.Parent = player:WaitForChild("PlayerGui")
+	end
+	local columns, size, gap = Ui.isTouch and 5 or 3, Ui.isTouch and 58 or 74, Ui.isTouch and 10 or 12
+	local column, row = (slot - 1) % columns, math.floor((slot - 1) / columns)
+	return Ui.tile(menu, icon, caption, color, {
+		Size = UDim2.fromOffset(size, size),
+		Position = UDim2.new(0, 16 + column * (size + gap), 0.5, (Ui.isTouch and -62 or -18) + row * (size + gap)),
+	}, onClick)
+end
+
 -- Lista con barra de desplazamiento y casillas del mismo tamaño
 function Ui.grid(parent: Instance?, cell: Vector2, gap: number, props): ScrollingFrame
 	local list = Ui.new("ScrollingFrame", nil, {
@@ -180,6 +293,9 @@ end
 
 -- Con una ventana abierta se esconden el chat y la lista de jugadores de Roblox: taparían el título y la X
 local openWindows = 0
+function Ui.windowOpen(): boolean
+	return openWindows > 0
+end
 local function countWindow(isOpen: boolean)
 	openWindows += isOpen and 1 or -1
 	for _, kind in ipairs({ Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Chat }) do
@@ -187,7 +303,7 @@ local function countWindow(isOpen: boolean)
 	end
 end
 
--- Ventana con cabecera de color. options: { id, gui, size (Vector2), title, color, near = {posición, distancia} }
+-- Ventana con cabecera de color. options: { id, gui, size (Vector2), title, icon, color, near = {posición, distancia} }
 -- Devuelve { gui, frame, body, title, open(), close(), onOpen }
 function Ui.window(options)
 	local size: Vector2 = options.size
@@ -196,6 +312,7 @@ function Ui.window(options)
 		ResetOnSpawn = false,
 		Enabled = false,
 		DisplayOrder = options.order or 5,
+		IgnoreGuiInset = Ui.isTouch,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
 	local scale = Ui.new("UIScale", gui)
@@ -203,7 +320,8 @@ function Ui.window(options)
 		local camera = workspace.CurrentCamera
 		if camera then
 			local view = camera.ViewportSize
-			scale.Scale = math.clamp(math.min((view.Y - 64) / (size.Y + 34), view.X / (size.X + 40)), 0.45, 1.2)
+			-- En el móvil ocupa todo el alto, también la franja de arriba
+			scale.Scale = math.clamp(math.min((view.Y - (Ui.isTouch and 12 or 64)) / (size.Y + 34), view.X / (size.X + 40)), 0.45, 1.2)
 		end
 	end
 	fit()
@@ -226,12 +344,15 @@ function Ui.window(options)
 	local body = Ui.panel(inside, C(62, 70, 138), 16, { Size = UDim2.new(1, -16, 1, -66), Position = UDim2.fromOffset(8, 58) })
 	Ui.outline(body, 3)
 	local title = Ui.text(inside, options.title, {
-		Size = UDim2.new(1, -96, 0, 38),
-		Position = UDim2.fromOffset(20, 10),
+		Size = UDim2.new(1, options.icon and -152 or -96, 0, 38),
+		Position = UDim2.fromOffset(options.icon and 76 or 20, 10),
 		Font = Ui.TITLE,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	title:FindFirstChildOfClass("UIStroke").Thickness = 3
+	if options.icon then -- el icono sobresale por la esquina
+		Ui.icon(frame, options.icon, { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(-14, -26), Rotation = -8, ZIndex = 4 }, true)
+	end
 
 	local window = { gui = gui, frame = frame, body = body, title = title, header = inside, onOpen = nil }
 	function window.close()
@@ -248,6 +369,13 @@ function Ui.window(options)
 		gui.Enabled = true
 		pop.Scale = 0.6
 		TweenService:Create(pop, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+	function window.toggle()
+		if gui.Enabled then
+			window.close()
+		else
+			window.open()
+		end
 	end
 	local x = Ui.button(frame, "X", Ui.Colors.red, { Size = UDim2.fromOffset(50, 50), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -18, 0, 16) }, window.close)
 	x.button.ZIndex = 5

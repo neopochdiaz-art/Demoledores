@@ -1,7 +1,8 @@
 --[[
 	PetModels: los DIBUJOS de las mascotas y de los huevos (solo piezas, sin assets).
 
-	- PetModels.BuildPet(cfg): mascota con cabezón, ojos grandes y cuerpo pequeño. Mira a -Z.
+	- PetModels.BuildPet(cfg, v): mascota con cabezón, ojos grandes y cuerpo pequeño. Mira a -Z.
+	  v = variante: 1 dorada, 2 arcoíris (cambia de color al moverse).
 	- PetModels.BuildEgg(egg): huevo con el dibujo de su tema (manchas, rayas, grietas...).
 	- PetModels.Rig / Animate: mueve patas, alas y cola de una mascota.
 	- PetModels.Photo: pone un modelo en un ViewportFrame, bien encuadrado.
@@ -593,7 +594,31 @@ end
 
 local WINGED = { pollito = true, buho = true, murcielago = true, dragon = true, unicornio = true, fenix = true }
 
-function PetModels.BuildPet(cfg): Model
+-- Lo que no cambia de color en las doradas y arcoíris: si no, la cara no se entiende
+local FACE = { Raiz = true, Ojo = true, Nariz = true, Boca = true, Lengua = true, Dientes = true, Ceja = true, Mofletes = true, Visor = true, Antifaz = true }
+local GOLD_DARK, GOLD_LIGHT = C(236, 142, 8), C(255, 222, 70)
+
+local function rainbow(at: number, t: number): Color3
+	return Color3.fromHSV((at * 0.16 + t * 0.25) % 1, 0.62, 1)
+end
+
+-- Pinta un modelo entero de dorado o de arcoíris
+local function paint(model: Model, v: number)
+	for _, part in ipairs(model:GetChildren()) do
+		if part:IsA("BasePart") and not FACE[part.Name] then
+			if v == 1 then
+				part.Color = GOLD_DARK:Lerp(GOLD_LIGHT, math.clamp(luminance(part.Color) * 1.15, 0.2, 1))
+				part.Material = M.SmoothPlastic
+				part.Reflectance = 0.12
+			else
+				part.Color = rainbow(part.Position.Y + part.Position.X * 0.6, 0)
+				part.Material = M.SmoothPlastic
+			end
+		end
+	end
+end
+
+function PetModels.BuildPet(cfg, v: number?): Model
 	local model = newModel(cfg.id)
 	local body, accent = cfg.body, cfg.accent
 	-- Detalles que no se pierden cuando el color de acento es casi igual que el cuerpo
@@ -625,6 +650,20 @@ function PetModels.BuildPet(cfg): Model
 		aura(model.PrimaryPart, GOLD, 5, 0.6)
 	elseif cfg.rarity == "Mitico" then
 		aura(model.PrimaryPart, vivid, 12, 0.9)
+	elseif cfg.rarity == "Secreto" then
+		-- Corona y un anillo de luz alrededor
+		crown(model, CFrame.new(0, cfg.shape == "robot" and 1.66 or 1.82, 0.05), 1.15, vivid)
+		for k = 0, 17 do
+			local a = k / 18 * math.pi * 2
+			local at = CFrame.Angles(math.rad(12), 0, math.rad(-14)) * CFrame.new(math.sin(a) * 1.95, -0.1, math.cos(a) * 1.95)
+			add(model, "Anillo", "ball", V(0.3, 0.12, 0.3), at, k % 3 == 0 and WHITE or vivid, M.Neon)
+		end
+		aura(model.PrimaryPart, vivid, 22, 1.1)
+	end
+	if v and v > 0 then
+		paint(model, v)
+		aura(model.PrimaryPart, v == 1 and GOLD or C(255, 140, 240), 9, 0.8)
+		model:SetAttribute("Arcoiris", v == 2 or nil)
 	end
 	model:SetAttribute("Vuela", WINGED[cfg.shape] or false)
 	return model
@@ -636,7 +675,7 @@ end
 
 -- Lista de piezas con su sitio, para moverlas todas de golpe con BulkMoveTo
 function PetModels.Rig(model: Model)
-	local rig = { parts = {}, offsets = {}, names = {}, cframes = {}, scale = model:GetScale(), flies = model:GetAttribute("Vuela") }
+	local rig = { parts = {}, offsets = {}, names = {}, cframes = {}, scale = model:GetScale(), flies = model:GetAttribute("Vuela"), rainbow = model:GetAttribute("Arcoiris"), nextColor = 0 }
 	local pivot = model:GetPivot()
 	for _, part in ipairs(model:GetChildren()) do
 		if part:IsA("BasePart") then
@@ -646,6 +685,16 @@ function PetModels.Rig(model: Model)
 		end
 	end
 	return rig
+end
+
+-- Mueve los colores de una mascota arcoíris
+function PetModels.Rainbow(rig, t: number)
+	for i, part in ipairs(rig.parts) do
+		if not FACE[rig.names[i]] then
+			local at = rig.offsets[i].Position / rig.scale
+			part.Color = rainbow(at.Y + at.X * 0.6, t)
+		end
+	end
 end
 
 -- Coloca la mascota en cf. speed = 0 quieta, 1 andando
@@ -665,6 +714,10 @@ function PetModels.Animate(rig, cf: CFrame, t: number, speed: number)
 		Pata3 = hinge(V(0, -0.8, 0.86), CFrame.Angles(-step, 0, 0)),
 		Pata4 = hinge(V(0, -0.8, 0.86), CFrame.Angles(step, 0, 0)),
 	}
+	if rig.rainbow and t > rig.nextColor then -- unas 8 veces por segundo
+		rig.nextColor = t + 0.12
+		PetModels.Rainbow(rig, t)
+	end
 	for i, offset in ipairs(rig.offsets) do
 		local turn = turns[rig.names[i]]
 		rig.cframes[i] = turn and cf * turn * offset or cf * offset

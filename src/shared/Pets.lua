@@ -5,17 +5,29 @@
 	- Los huevos se compran en la Tienda de huevos y se guardan; se abren en el inventario.
 	- Cada huevo da una mascota al azar según "chance" (suman 100).
 	- Cada mascota da +bonus de dinero (0.1 = +10 %). Se suman las que llevas equipadas.
+	- 5 mascotas iguales se fusionan en una DORADA (x2), y 5 doradas en una ARCOÍRIS (x3).
+	- Algunos huevos esconden una mascota SECRETA (0.05 %).
+	- Conseguir las 5 mascotas de un huevo da dinero extra para siempre (Pets.IndexBonus).
 	- El resto: PetService (servidor), PetModels (los dibujos), EggShop.client.lua (catálogo),
 	  Inventory.client.lua (inventario) y Pets.client.lua (mascotas que te siguen).
 ]]
 
 local Pets = {}
 
-Pets.MaxEquipped = 3 -- mascotas que te siguen a la vez
-Pets.MaxInventory = 60 -- mascotas guardadas como máximo
+Pets.BaseSlots = 3 -- mascotas que te siguen a la vez, al empezar
+Pets.SlotUpgrades = { -- huecos que se compran (uno detrás de otro)
+	{ price = 60000, rebirths = 0 },
+	{ price = 400000, rebirths = 1 },
+}
+Pets.PassSlots = 2 -- huecos del pase Mascotas
+Pets.MaxInventory = 250 -- mascotas guardadas como máximo
 Pets.MaxEggs = 99 -- huevos guardados de cada clase
 Pets.Bundles = { 1, 3, 10 } -- de cuántos en cuántos se compran
 Pets.OpenAtOnce = 3 -- huevos que se pueden abrir a la vez
+Pets.OpenWithPass = 8 -- y con el pase Huevos
+Pets.FuseCount = 5 -- mascotas iguales que hacen falta para fusionar
+Pets.IndexBonus = 0.02 -- +2 % de dinero para siempre por cada huevo completado
+Pets.Luck = { Potion = 2, PotionSeconds = 5 * 60, PotionShare = 1.5 } -- poción de suerte: x2 durante 5 min
 Pets.ShopPosition = Vector3.new(93, 0, 3) -- Tienda de huevos (detrás de la tienda); la puerta mira a +Z
 Pets.ShopSize = Vector3.new(34, 16, 34) -- ancho, alto y fondo
 
@@ -26,6 +38,16 @@ Pets.Rarities = {
 	Epico = { name = "Épico", color = Color3.fromRGB(190, 90, 255), order = 3 },
 	Legendario = { name = "Legendario", color = Color3.fromRGB(255, 190, 40), order = 4 },
 	Mitico = { name = "Mítico", color = Color3.fromRGB(255, 70, 120), order = 5 },
+	Secreto = { name = "SECRETO", color = Color3.fromRGB(60, 255, 225), order = 6 },
+}
+-- Las que se pueden borrar solas al abrir huevos
+Pets.AutoDelete = { "Comun", "Raro", "Epico", "Legendario" }
+
+-- Variantes de una mascota (campo "v" de cada mascota guardada; 0 o nada = normal)
+Pets.Variants = {
+	[0] = { name = "", mult = 1, color = Color3.new(1, 1, 1) },
+	{ name = "DORADA", mult = 2, color = Color3.fromRGB(255, 214, 70) },
+	{ name = "ARCOÍRIS", mult = 3, color = Color3.fromRGB(255, 120, 240) },
 }
 
 -- Especies: forma de la mascota (la dibuja PetModels). Cada huevo tiene 5,
@@ -105,6 +127,21 @@ local RARITY_POWER = { 1, 1.7, 2.8, 4.8, 9 } -- bonus de cada rareza × el del h
 local CHANCES = { 55, 30, 11.4, 3.2, 0.4 } -- suman 100
 local NORMAL_EGGS = 30
 
+-- Mascotas secretas: una en cada cuarto huevo (4, 8, 12...). nombre, especie
+local SECRET_EVERY, SECRET_CHANCE, SECRET_POWER = 4, 0.05, 22
+local SECRETS = {
+	{ "Capataz Fantasma", "osito" },
+	{ "Dragón de Obra", "dragon" },
+	{ "Ratón de Cemento", "conejo" },
+	{ "Búho de la Luna", "buho" },
+	{ "Rana Nuclear", "rana" },
+	{ "Gato Infinito", "gato" },
+	{ "Rey Dinamita", "dino" },
+	{ "Fénix Eterno", "fenix" },
+	{ "Robot Omega", "robot" },
+	{ "Señor del Cosmos", "unicornio" },
+}
+
 local function nice(n: number): number
 	local digits = 10 ^ math.max(0, math.floor(math.log10(n)) - 1)
 	return math.floor(n / digits + 0.5) * digits
@@ -146,6 +183,23 @@ for i, theme in ipairs(THEMES) do
 		table.insert(Pets.List, pet)
 		table.insert(egg.pets, { pet.id, CHANCES[r] })
 	end
+	if i % SECRET_EVERY == 0 then
+		local secret = SECRETS[i / SECRET_EVERY]
+		local pet = {
+			id = "S" .. i,
+			name = secret[1],
+			rarity = "Secreto",
+			bonus = math.floor(base * SECRET_POWER * 100 + 0.5) / 100,
+			shape = secret[2],
+			body = Color3.fromRGB(34, 28, 58),
+			accent = body:Lerp(Color3.fromRGB(60, 255, 225), 0.5),
+			material = Enum.Material.Neon,
+			egg = i,
+		}
+		table.insert(Pets.List, pet)
+		egg.pets[1][2] -= SECRET_CHANCE
+		table.insert(egg.pets, { pet.id, SECRET_CHANCE })
+	end
 	egg.title = Material
 	table.insert(Pets.Eggs, egg)
 end
@@ -167,29 +221,75 @@ function Pets.GetEgg(id: string)
 	return eggById[id]
 end
 
--- Mascota al azar de un huevo (r = número de 0 a 100; si no se da, se tira)
-function Pets.Roll(egg, r: number?)
-	r = r or math.random() * 100
-	local total = 0
-	for _, entry in ipairs(egg.pets) do
-		total += entry[2]
-		if r < total then
-			return byId[entry[1]]
+-- Probabilidades de un huevo con suerte (2 = el doble): suben las de legendario para
+-- arriba y lo que suben se le quita a la común. Devuelve la lista, en el orden de egg.pets
+function Pets.Chances(egg, luck: number?): { number }
+	luck = luck or 1
+	local list, extra = {}, 0
+	for i, entry in ipairs(egg.pets) do
+		list[i] = entry[2]
+		if Pets.Rarities[byId[entry[1]].rarity].order >= 4 then
+			list[i] *= luck
+			extra += list[i] - entry[2]
 		end
 	end
-	return byId[egg.pets[#egg.pets][1]]
+	list[1] -= extra
+	return list
 end
 
--- Bonus total de una lista de ids de mascotas equipadas (0.25 = +25 %)
-function Pets.Bonus(ids: { string }): number
-	local sum = 0
-	for _, id in ipairs(ids) do
-		local pet = byId[id]
-		if pet then
-			sum += pet.bonus
+-- Mascota al azar de un huevo (r = número de 0 a 100; si no se da, se tira)
+function Pets.Roll(egg, luck: number?, r: number?)
+	r = r or math.random() * 100
+	local total = 0
+	for i, chance in ipairs(Pets.Chances(egg, luck)) do
+		total += chance
+		if r < total then
+			return byId[egg.pets[i][1]]
 		end
 	end
-	return sum
+	return byId[egg.pets[1][1]]
+end
+
+-- Lo que suma una mascota con su variante (0.25 = +25 %)
+function Pets.PetBonus(id: string, v: number?): number
+	local pet = byId[id]
+	return pet and pet.bonus * (Pets.Variants[v or 0] or Pets.Variants[0]).mult or 0
+end
+
+-- Huevo que se regala: el más caro que valga hasta 2 veces lo que paga tu contrato (reward)
+function Pets.GiftEgg(reward: number)
+	local best = Pets.Eggs[1]
+	for _, egg in ipairs(Pets.Eggs) do
+		if egg.rebirths == 0 and egg.price <= reward * 2 then
+			best = egg
+		end
+	end
+	return best
+end
+
+-- "Pollito de ladrillo DORADA"
+function Pets.FullName(id: string, v: number?): string
+	return (v or 0) > 0 and byId[id].name .. " " .. Pets.Variants[v].name or byId[id].name
+end
+
+-- Huevos con sus 5 mascotas conseguidas (la secreta no hace falta). found = { [id] = true }
+function Pets.Completed(found): number
+	local count = 0
+	for _, egg in ipairs(Pets.Eggs) do
+		local all = true
+		for i = 1, 5 do
+			all = all and found[egg.pets[i][1]] ~= nil
+		end
+		count += all and 1 or 0
+	end
+	return count
+end
+
+-- Suerte del jugador ahora mismo: la poción y la hora de la suerte se multiplican
+function Pets.PlayerLuck(player: Player): number
+	local now = workspace:GetServerTimeNow()
+	local potion = (player:GetAttribute("SuerteHasta") or 0) > now and Pets.Luck.Potion or 1
+	return potion * ((workspace:GetAttribute("SuerteFin") or 0) > now and (workspace:GetAttribute("SuerteMult") or 1) or 1)
 end
 
 return Pets

@@ -13,7 +13,9 @@ local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Ui = require(Shared:WaitForChild("Ui"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -29,47 +31,6 @@ end
 
 local center: Vector3 = player:GetAttribute("PlotCenter")
 local camera = workspace.CurrentCamera
-local TITLE_FONT = Enum.Font.LuckiestGuy
-local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-
-local function corner(frame: GuiObject, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = frame
-end
-
-local function border(frame: GuiObject, thickness: number)
-	local s = Instance.new("UIStroke")
-	s.Thickness = thickness
-	s.Color = Color3.fromRGB(10, 10, 14)
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = frame
-end
-
-local function gradient(frame: GuiObject, top: Color3, bottom: Color3)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(top, bottom)
-	g.Rotation = 90
-	g.Parent = frame
-end
-
-local function label(parent, text: string, props)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.GothamBold
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextScaled = true
-	l.Text = text
-	for k, v in pairs(props) do
-		l[k] = v
-	end
-	local s = Instance.new("UIStroke")
-	s.Thickness = props.Font == TITLE_FONT and 3 or 1.5
-	s.Parent = l
-	l.Parent = parent
-	return l
-end
-
 local gui = Instance.new("ScreenGui")
 gui.Name = "DemoledoresBienvenida"
 gui.DisplayOrder = 20
@@ -106,62 +67,51 @@ end
 fitScreen()
 local sizeConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitScreen)
 
-label(content, "DEMOLEDORES", {
-	Size = UDim2.fromOffset(760, 110),
-	Position = UDim2.fromOffset(70, 0),
-	Font = TITLE_FONT,
-	TextColor3 = Color3.fromRGB(255, 200, 40),
+local title = Ui.text(content, "DEMOLEDORES", {
+	Size = UDim2.fromOffset(760, 116),
+	Position = UDim2.fromOffset(70, -6),
+	Font = Ui.TITLE,
+	TextColor3 = Ui.Colors.yellow,
+	Rotation = -2,
 })
-label(content, "¡Tira edificios y hazte rico!", {
-	Size = UDim2.fromOffset(600, 32),
-	Position = UDim2.fromOffset(150, 112),
-	Font = Enum.Font.FredokaOne,
-})
+title:FindFirstChildOfClass("UIStroke").Thickness = 7
+Ui.text(content, "¡Tira edificios y hazte rico!", { Size = UDim2.fromOffset(600, 34), Position = UDim2.fromOffset(150, 114) })
 
 local STEPS = {
-	{ icon = "🔨", title = "GOLPEA", text = isTouch and "Toca tu edificio con el mazo" or "Haz clic en tu edificio con el mazo", color = Color3.fromRGB(240, 120, 50) },
-	{ icon = "💰", title = "GANA", text = "Cada bloque que rompes da dinero", color = Color3.fromRGB(70, 180, 90) },
-	{ icon = "🛒", title = "MEJORA", text = "Compra mazos más fuertes en la tienda", color = Color3.fromRGB(60, 140, 220) },
+	{ icon = "mazo", title = "GOLPEA", text = Ui.isTouch and "Toca tu edificio con el mazo" or "Haz clic en tu edificio con el mazo", color = Ui.Colors.orange },
+	{ icon = "moneda", title = "GANA", text = "Cada bloque que rompes da dinero", color = Ui.Colors.green },
+	{ icon = "tienda", title = "MEJORA", text = "Compra mazos más fuertes en la tienda", color = Ui.Colors.blue },
 }
 for i, step in ipairs(STEPS) do
-	local card = Instance.new("Frame")
-	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.Size = UDim2.fromOffset(270, 210)
-	card.Position = UDim2.fromOffset(450 + (i - 2) * 295, 310)
-	card.BackgroundColor3 = Color3.new(1, 1, 1)
-	gradient(card, step.color, step.color:Lerp(Color3.new(), 0.45))
-	corner(card, 18)
-	border(card, 4)
-	card.Parent = content
-	label(card, step.icon, { Size = UDim2.fromOffset(80, 80), Position = UDim2.fromOffset(95, 12) })
-	label(card, i .. ". " .. step.title, { Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(10, 96), Font = TITLE_FONT })
-	label(card, step.text, { Size = UDim2.new(1, -28, 0, 52), Position = UDim2.fromOffset(14, 144), TextWrapped = true })
+	local card = Ui.panel(content, step.color, 22, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(270, 216),
+		Position = UDim2.fromOffset(450 + (i - 2) * 295, 312),
+	})
+	Ui.outline(card, 5)
+	Ui.icon(card, step.icon, { Size = UDim2.fromOffset(120, 120), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -22) }, true)
+	local name = Ui.text(card, i .. ". " .. step.title, { Size = UDim2.new(1, -20, 0, 42), Position = UDim2.fromOffset(10, 98), Font = Ui.TITLE })
+	name:FindFirstChildOfClass("UIStroke").Thickness = 3
+	Ui.text(card, step.text, { Size = UDim2.new(1, -28, 0, 54), Position = UDim2.fromOffset(14, 146), TextWrapped = true })
 	-- Entran de una en una
-	local pop = Instance.new("UIScale")
-	pop.Scale = 0
-	pop.Parent = card
+	local pop = Ui.new("UIScale", card, { Scale = 0 })
 	TweenService:Create(pop, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.3 + i * 0.25), { Scale = 1 }):Play()
 end
 
-local button = Instance.new("TextButton")
-button.AnchorPoint = Vector2.new(0.5, 0.5)
-button.Size = UDim2.fromOffset(380, 84)
-button.Position = UDim2.fromOffset(450, 490)
-button.BackgroundColor3 = Color3.new(1, 1, 1)
-button.Text = ""
-gradient(button, Color3.fromRGB(120, 230, 90), Color3.fromRGB(50, 150, 50))
-corner(button, 20)
-border(button, 4)
-button.Parent = content
-label(button, "¡A DEMOLER!", { Size = UDim2.new(1, -40, 1, -26), Position = UDim2.fromOffset(20, 15), Font = TITLE_FONT })
-local beat = Instance.new("UIScale")
-beat.Parent = button
+local start = Ui.button(content, "¡A DEMOLER!", Ui.Colors.green, {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.fromOffset(390, 90),
+	Position = UDim2.fromOffset(450, 496),
+})
+start.label:FindFirstChildOfClass("UIStroke").Thickness = 4
+local button = start.button
+local beat = Ui.new("UIScale", button)
 TweenService:Create(beat, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.07 }):Play()
 gui.Parent = playerGui
 
 -- Mientras tanto, nada más en la pantalla
 local hiddenGuis = {}
-for _, name in ipairs({ "DemoledoresHud", "DemoledoresProgreso", "DemoledoresMisiones", "DemoledoresLogros", "DemoledoresEfectos", "DemoledoresAvisos" }) do
+for _, name in ipairs({ "DemoledoresHud", "DemoledoresProgreso", "DemoledoresMenu", "DemoledoresEfectos", "DemoledoresAvisos" }) do
 	task.spawn(function()
 		local other = playerGui:WaitForChild(name, 20)
 		if other and gui.Parent then
@@ -180,10 +130,10 @@ end
 
 -- La cámara gira despacio alrededor de su obra, por el lado de la entrada
 local front = center.Z < 0 and 0 or math.pi
-local start = os.clock()
+local startedAt = os.clock()
 local orbit = RunService.RenderStepped:Connect(function()
 	camera.CameraType = Enum.CameraType.Scriptable
-	local angle = front + math.sin((os.clock() - start) * 0.25) * 0.7
+	local angle = front + math.sin((os.clock() - startedAt) * 0.25) * 0.7
 	local eye = center + Vector3.new(math.sin(angle) * 34, 15, math.cos(angle) * 34)
 	camera.CFrame = CFrame.lookAt(eye, center + Vector3.new(0, 5, 0))
 end)

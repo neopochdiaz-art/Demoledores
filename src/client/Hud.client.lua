@@ -1,166 +1,93 @@
 --[[
-	Hud: la interfaz del jugador.
-	- Tarjeta del jugador: dinero, rango y barra de nivel (arriba a la izquierda)
-	- Contrato actual con barra de demolición (arriba en el centro)
-	- Objetivo: qué tienes que hacer para subir de rango (abajo a la izquierda)
-	- Avisos (debajo de la barra)
-	- Pista para ir a la tienda
+	Hud: la interfaz de la pantalla.
+	- Izquierda: dinero, nivel y la cuadrícula de iconos (Ui.menuTile; cada script pone el suyo)
+	- Arriba, en el centro: contrato actual con barra de demolición y qué toca hacer
+	- Derecha: viajes (MI OBRA, TIENDA y HUEVOS) y los eventos (hora dorada y de la suerte)
+	- Avisos que entran botando
 	Además actualiza los carteles de la tienda ("✔ Tuyo") y hace girar el escaparate.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SocialService = game:GetService("SocialService")
 local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Ui = require(Shared:WaitForChild("Ui"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
-
-local YELLOW = Color3.fromRGB(255, 200, 40)
-local ORANGE = Color3.fromRGB(255, 130, 30)
-local DARK = Color3.fromRGB(24, 24, 32)
-local TITLE_FONT = Enum.Font.LuckiestGuy
-local BODY_FONT = Enum.Font.GothamBold
-
-------------------------------------------------------------------
--- Piezas de interfaz reutilizables
-------------------------------------------------------------------
-
-local function decorate(frame: GuiObject, radius: number?, strokeColor: Color3?)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius or 12)
-	c.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = strokeColor or Color3.fromRGB(10, 10, 14)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = frame
-end
-
-local function gradient(frame: GuiObject, top: Color3, bottom: Color3)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(top, bottom)
-	g.Rotation = 90
-	g.Parent = frame
-end
-
-local function panel(parent, props)
-	local f = Instance.new("Frame")
-	f.BackgroundColor3 = Color3.new(1, 1, 1)
-	for k, v in pairs(props) do
-		f[k] = v
-	end
-	gradient(f, Color3.fromRGB(48, 48, 64), DARK)
-	decorate(f)
-	f.Parent = parent
-	return f
-end
-
-local function label(parent, text: string, props)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Font = BODY_FONT
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextScaled = true
-	l.Text = text
-	for k, v in pairs(props or {}) do
-		l[k] = v
-	end
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.3
-	stroke.Parent = l
-	l.Parent = parent
-	return l
-end
-
-local function bar(parent, props, fillColor: Color3)
-	local back = Instance.new("Frame")
-	back.BackgroundColor3 = Color3.fromRGB(60, 60, 72)
-	for k, v in pairs(props) do
-		back[k] = v
-	end
-	back.Parent = parent
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(1, 0)
-	c.Parent = back
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = Color3.new(1, 1, 1)
-	fill.Parent = back
-	gradient(fill, fillColor, fillColor:Lerp(Color3.new(0, 0, 0), 0.35))
-	local c2 = Instance.new("UICorner")
-	c2.CornerRadius = UDim.new(1, 0)
-	c2.Parent = fill
-	return back, fill
-end
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "DemoledoresHud"
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
-
--- Escala toda la interfaz en pantallas pequeñas (móvil)
-local uiScale = Instance.new("UIScale")
-uiScale.Parent = gui
-local function fitScreen()
-	local camera = workspace.CurrentCamera
-	if camera then
-		-- En pantallas táctiles, botones algo más grandes para los dedos
-		local smallest = game:GetService("UserInputService").TouchEnabled and 0.72 or 0.6
-		uiScale.Scale = math.clamp(camera.ViewportSize.Y / 720, smallest, 1.15)
-	end
-end
-fitScreen()
-if workspace.CurrentCamera then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitScreen)
-end
-
-------------------------------------------------------------------
--- Tarjeta del jugador: dinero, rango y nivel
-------------------------------------------------------------------
-
--- A la izquierda, a media altura: arriba a la izquierda está el chat de Roblox.
--- En el móvil el chat ocupa el 40 % izquierdo: dinero y contrato van a su derecha
-local isTouch = game:GetService("UserInputService").TouchEnabled and not game:GetService("UserInputService").KeyboardEnabled
-local function topCenter(width: number, y: number): UDim2
-	return isTouch and UDim2.new(0.4, 20 + (320 - width) / 2, 0, y) or UDim2.new(0.5, -width / 2, 0, y)
-end
-local card = panel(gui, isTouch and { Size = UDim2.fromOffset(320, 62), Position = topCenter(320, -60) } or { Size = UDim2.fromOffset(250, 104), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 0.5, -6) })
-local moneyLabel = label(card, "💰 0 $", {
-	Name = "Dinero", -- Effects manda aquí las monedas
-	Size = isTouch and UDim2.new(0.5, -16, 0, 36) or UDim2.new(1, -24, 0, 40),
-	Position = UDim2.fromOffset(12, 8),
-	Font = TITLE_FONT,
-	TextColor3 = YELLOW,
-	TextXAlignment = Enum.TextXAlignment.Left,
-})
-local rankLabel = label(card, "Aprendiz", {
-	Size = isTouch and UDim2.new(0.5, -12, 0, 24) or UDim2.new(1, -24, 0, 22),
-	Position = isTouch and UDim2.new(0.5, 0, 0, 14) or UDim2.fromOffset(12, 50),
-	TextXAlignment = Enum.TextXAlignment.Left,
-})
-local _, levelFill = bar(card, { Size = UDim2.new(1, -24, 0, 14), Position = isTouch and UDim2.fromOffset(12, 46) or UDim2.fromOffset(12, 78) }, ORANGE)
-
+local isTouch = Ui.isTouch
 local formatMoney = Config.FormatMoney
 
+local gui = Ui.new("ScreenGui", nil, { Name = "DemoledoresHud", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+Ui.fit(gui)
+gui.Parent = player:WaitForChild("PlayerGui")
+
+------------------------------------------------------------------
+-- Dinero y nivel
+------------------------------------------------------------------
+
+-- En el ordenador, a la izquierda a media altura: arriba a la izquierda está el chat de
+-- Roblox. En el móvil el chat ocupa el 40 % izquierdo: dinero y contrato van a su derecha
+local function topCenter(width: number, y: number): UDim2
+	return isTouch and UDim2.new(0.4, 20 + (340 - width) / 2, 0, y) or UDim2.new(0.5, -width / 2, 0, y)
+end
+local moneyLabel, moneyPill = Ui.pill(gui, "moneda", isTouch and { Size = UDim2.fromOffset(170, 40), Position = topCenter(340, -50) } or { Size = UDim2.fromOffset(242, 50), Position = UDim2.new(0, 22, 0.5, -128) })
+moneyLabel.Name = "Dinero" -- Effects manda aquí las monedas
+moneyLabel.TextColor3 = Ui.Colors.yellow
+local levelBar = Ui.bar(gui, Ui.Colors.orange, isTouch and { Size = UDim2.fromOffset(156, 30), Position = topCenter(340, -45) + UDim2.fromOffset(184, 0) } or { Size = UDim2.fromOffset(248, 30), Position = UDim2.new(0, 16, 0.5, -62) })
+
 -- Salta un poco cada vez que sumas dinero
-local moneyPop = Instance.new("UIScale")
-moneyPop.Parent = moneyLabel
+local moneyPop = Ui.new("UIScale", moneyPill)
+
+-- "+15 $" que sube desde el dinero. Lo que llega muy seguido se junta en uno
+local gained, gainedAt = 0, 0
+local function showGain(amount: number)
+	gained += amount
+	if os.clock() - gainedAt < 0.5 then
+		return
+	end
+	gainedAt = os.clock()
+	task.delay(0.35, function()
+		local total = gained
+		gained = 0
+		if total <= 0 then
+			return
+		end
+		local float = Ui.text(gui, "+" .. Ui.short(total) .. " $", {
+			Size = UDim2.fromOffset(150, 28),
+			Position = moneyPill.Position + UDim2.fromOffset(isTouch and 10 or 60, isTouch and 44 or -18),
+			Font = Ui.TITLE,
+			TextColor3 = Color3.fromRGB(140, 255, 110),
+			ZIndex = 5,
+		})
+		TweenService:Create(float, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = float.Position - UDim2.fromOffset(0, isTouch and -26 or 34), TextTransparency = 1 }):Play()
+		TweenService:Create(float:FindFirstChildOfClass("UIStroke"), TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+		task.delay(1, float.Destroy, float)
+	end)
+end
 
 local shownMoney = 0
 local moneyTween = nil
+local lastMoney = nil
 local counter = Instance.new("NumberValue")
 counter.Changed:Connect(function(v)
 	shownMoney = v
-	moneyLabel.Text = "💰 " .. formatMoney(v) .. " $"
+	moneyLabel.Text = formatMoney(v) .. " $"
 end)
 local function refreshMoney()
 	local target = player:GetAttribute("Money") or 0
+	if lastMoney and target > lastMoney then
+		showGain(target - lastMoney)
+	end
+	lastMoney = player:GetAttribute("Money")
 	-- El número sube contando, como en una tragaperras
 	if moneyTween then
 		moneyTween:Cancel()
@@ -169,7 +96,7 @@ local function refreshMoney()
 	if target > shownMoney then
 		-- Espera a que lleguen las monedas
 		task.delay(0.35, function()
-			moneyPop.Scale = 1.18
+			moneyPop.Scale = 1.12
 			TweenService:Create(moneyPop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		end)
 	end
@@ -178,200 +105,241 @@ local function refreshMoney()
 end
 player:GetAttributeChangedSignal("Money"):Connect(refreshMoney)
 refreshMoney()
+moneyLabel.Text = formatMoney(shownMoney) .. " $"
 
 ------------------------------------------------------------------
--- Objetivo
+-- Contrato actual y objetivo
 ------------------------------------------------------------------
 
-local goal = panel(gui, { Visible = not isTouch, Size = UDim2.fromOffset(250, 84), Position = UDim2.new(0, 12, 0.5, 6) })
-label(goal, "🎯 OBJETIVO", {
-	Size = UDim2.new(1, -24, 0, 22),
-	Position = UDim2.fromOffset(12, 6),
-	Font = TITLE_FONT,
-	TextColor3 = ORANGE,
-	TextXAlignment = Enum.TextXAlignment.Left,
-})
-local goalLabel = label(goal, "", {
-	Size = UDim2.new(1, -24, 0, 44),
-	TextWrapped = true,
-	Position = UDim2.fromOffset(12, 32),
-	Font = Enum.Font.Gotham,
-	TextXAlignment = Enum.TextXAlignment.Left,
-})
+local contractWidth = isTouch and 340 or 400
+local contractFrame = Ui.panel(gui, Ui.Colors.orange, 18, { Size = UDim2.fromOffset(contractWidth, 74), Position = topCenter(contractWidth, isTouch and -4 or 8) })
+Ui.outline(contractFrame, 4)
+local contractLabel = Ui.text(contractFrame, "Cargando obra...", { Size = UDim2.new(1, -180, 0, 26), Position = UDim2.fromOffset(14, 8), Font = Ui.TITLE, TextXAlignment = Enum.TextXAlignment.Left })
+local rewardLabel = Ui.text(contractFrame, "", { Size = UDim2.fromOffset(150, 26), Position = UDim2.new(1, -164, 0, 8), Font = Ui.TITLE, TextColor3 = Color3.fromRGB(255, 240, 120), TextXAlignment = Enum.TextXAlignment.Right })
+local progressBar = Ui.bar(contractFrame, Ui.Colors.green, { Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(12, 40) })
+local goalLabel = Ui.text(gui, "", { Size = UDim2.fromOffset(contractWidth + 60, 24), Position = topCenter(contractWidth + 60, isTouch and 74 or 88), TextColor3 = Ui.Colors.yellow })
 
+Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: number, reward: number, rebirths: number?)
+	-- Con rebirths: sus estrellas delante
+	contractLabel.Text = (Config.RebirthTheme(rebirths or 0) and Config.RebirthStars(rebirths) .. " " or "") .. name
+	rewardLabel.Text = "+" .. Ui.short(reward) .. " $"
+	local value = math.clamp(percent / Config.Demolition.CompletePercent, 0, 1)
+	progressBar.set(value, math.floor(value * 100) .. "%")
+end)
+
+local function ownsBetterHammer(): boolean
+	for id in string.gmatch(player:GetAttribute("OwnedTools") or "", "[^,]+") do
+		if id ~= Config.Hammers[1].id then
+			return true
+		end
+	end
+	return false
+end
+
+-- Qué toca hacer ahora: siempre hay algo a la vista
 local function refreshLevel()
 	local level = player:GetAttribute("Level") or 1
-	rankLabel.Text = "⭐ Nivel " .. level .. " · " .. (player:GetAttribute("Rank") or Config.GetRank(level))
 	local maxLevel = #Config.Contracts + 1
-	TweenService:Create(levelFill, TweenInfo.new(0.5), {
-		Size = UDim2.fromScale(math.clamp((level - 1) / (maxLevel - 1), 0.03, 1), 1),
-	}):Play()
+	levelBar.set((level - 1) / (maxLevel - 1), "Nivel " .. level .. " · " .. (player:GetAttribute("Rank") or Config.GetRank(level)))
 	local contract = Config.Contracts[level]
 	local hammer = Config.NextHammer(player:GetAttribute("OwnedTools"))
 	local missing = (player:GetAttribute("RebirthCost") or math.huge) - (player:GetAttribute("Money") or 0)
+	local money = player:GetAttribute("Money") or 0
+	local ok, eggs = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Huevos") or "{}")
 	if not contract and missing <= 0 then
-		goalLabel.Text = "¡Ya puedes hacer REBIRTH! Pulsa el botón azul 🔁"
-	elseif hammer and (player:GetAttribute("Money") or 0) >= hammer.price then
+		goalLabel.Text = "¡Ya puedes hacer REBIRTH!"
+	elseif ok and type(eggs) == "table" and next(eggs) then
+		goalLabel.Text = "¡Tienes huevos sin abrir! Mira tu INVENTARIO"
+	elseif hammer and money >= hammer.price then
 		goalLabel.Text = "¡Ya puedes comprar el " .. hammer.name .. "! Ve a la TIENDA"
+	elseif hammer and contract and not ownsBetterHammer() then
+		goalLabel.Text = "Te faltan " .. formatMoney(hammer.price - money) .. " $ para el " .. hammer.name
 	elseif contract then
 		goalLabel.Text = "Demuele: " .. contract.name .. " → serás " .. Config.GetRank(level + 1)
 	else
 		goalLabel.Text = "Te faltan " .. formatMoney(missing) .. " $ para hacer REBIRTH"
 	end
 end
-player:GetAttributeChangedSignal("Level"):Connect(refreshLevel)
-player:GetAttributeChangedSignal("Rank"):Connect(refreshLevel)
-player:GetAttributeChangedSignal("Money"):Connect(refreshLevel)
-player:GetAttributeChangedSignal("OwnedTools"):Connect(refreshLevel)
+for _, name in ipairs({ "Level", "Rank", "Money", "OwnedTools", "Huevos", "RebirthCost" }) do
+	player:GetAttributeChangedSignal(name):Connect(refreshLevel)
+end
 refreshLevel()
 
 ------------------------------------------------------------------
--- Contrato actual
+-- Viajes: a tu parcela, a la tienda y a los huevos
 ------------------------------------------------------------------
 
-local contractWidth = isTouch and 320 or 360
-local contractFrame = panel(gui, { Size = UDim2.fromOffset(contractWidth, 74), Position = topCenter(contractWidth, 12) })
-local contractLabel = label(contractFrame, "Cargando obra...", {
-	Size = UDim2.new(1, -20, 0, 26),
-	Position = UDim2.fromOffset(10, 6),
-	Font = TITLE_FONT,
-})
-local barBack, barFill = bar(contractFrame, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 38) }, YELLOW)
-local barText = label(barBack, "0%", { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+local rightSide = {} -- lo que se esconde en las cinemáticas
+local TRAVEL = {
+	{ "casa", "MI OBRA", Ui.Colors.orange, "plot" },
+	{ "tienda", "TIENDA", Ui.Colors.green, "shop" },
+	{ "huevo", "HUEVOS", Ui.Colors.pink, "pets" },
+}
+local travelSize = isTouch and 62 or 84
+for i, travel in ipairs(TRAVEL) do
+	local tile = Ui.tile(gui, travel[1], travel[2], travel[3], {
+		Size = UDim2.fromOffset(travelSize, travelSize),
+		AnchorPoint = Vector2.new(1, 0.5),
+		-- A media altura: arriba a la derecha está la lista de jugadores y, en el móvil, abajo el botón de saltar
+		Position = UDim2.new(1, -16, 0.5, (i - 2) * (travelSize + 14) - (isTouch and 40 or 20)),
+	}, function()
+		player:SetAttribute("Ventana", "") -- cierra la ventana que haya abierta
+		Remotes.Teleport:FireServer(travel[4])
+	end)
+	table.insert(rightSide, tile.button)
+end
 
-Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: number, reward: number, rebirths: number?)
-	-- Con rebirths: sus estrellas y el color de su estilo de edificio
-	local theme = Config.RebirthTheme(rebirths or 0)
-	contractLabel.TextColor3 = theme and theme.color or Color3.new(1, 1, 1)
-	contractLabel.Text = (theme and Config.RebirthStars(rebirths) or "🏗️") .. " " .. name .. " · " .. formatMoney(reward) .. " $"
-	local value = math.clamp(percent / Config.Demolition.CompletePercent, 0, 1)
-	TweenService:Create(barFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(value, 1) }):Play()
-	barText.Text = math.floor(value * 100) .. "%"
+------------------------------------------------------------------
+-- Eventos: hora dorada y hora de la suerte, con su cuenta atrás (EventService)
+------------------------------------------------------------------
+
+local function eventPill(icon: string, order: number, refresh: (number) -> (boolean, number, string))
+	local text, pill = Ui.pill(gui, icon, isTouch and { Size = UDim2.fromOffset(112, 26), Position = topCenter(340, 102) + UDim2.fromOffset(28 + (order - 1) * 160, 0) } or { Size = UDim2.fromOffset(120, 30), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 138 + (order - 1) * 42) })
+	local scale = Ui.new("UIScale", pill)
+	table.insert(rightSide, pill)
+	task.spawn(function()
+		while true do
+			local active, left, name = refresh(workspace:GetServerTimeNow())
+			left = math.max(0, math.ceil(left))
+			text.Text = (active and name .. " " or "") .. string.format("%d:%02d", math.floor(left / 60), left % 60)
+			text.TextColor3 = active and Ui.Colors.yellow or Color3.fromRGB(214, 220, 250)
+			pill.BackgroundColor3 = active and Color3.fromRGB(190, 60, 160) or Color3.fromRGB(30, 28, 66)
+			scale.Scale = active and 1 + (left % 2) * 0.08 or 1 -- late mientras dura
+			task.wait(0.5)
+		end
+	end)
+end
+eventPill("estrella", 1, function(now: number)
+	local finish = workspace:GetAttribute("DoradaFin") or 0
+	return finish > now, (finish > now and finish or workspace:GetAttribute("DoradaProxima") or now) - now, "x" .. Config.GoldenHour.Multiplier
+end)
+eventPill("suerte", 2, function(now: number)
+	-- La que acabe más tarde: la poción o la hora de la suerte
+	local finish = math.max(workspace:GetAttribute("SuerteFin") or 0, player:GetAttribute("SuerteHasta") or 0)
+	local L = Config.LuckyHour
+	return finish > now, finish > now and finish - now or L.Every - (now - L.Offset) % L.Every, "x" .. L.Multiplier
 end)
 
 ------------------------------------------------------------------
--- Hora dorada: cuenta atrás debajo del contrato (EventService)
-------------------------------------------------------------------
-
--- Anclado por el centro: así no se tuerce al encoger y crecer
-local golden = panel(gui, { Size = UDim2.fromOffset(230, 30), AnchorPoint = Vector2.new(0.5, 0.5), Position = topCenter(230, 91) + UDim2.fromOffset(115, 15) })
-local goldenLabel = label(golden, "", { Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4) })
-local goldenScale = Instance.new("UIScale")
-goldenScale.Parent = golden
-task.spawn(function()
-	while true do
-		local now = workspace:GetServerTimeNow()
-		local finish = workspace:GetAttribute("DoradaFin") or 0
-		local active = finish > now
-		local left = math.max(0, math.ceil((active and finish or workspace:GetAttribute("DoradaProxima") or now) - now))
-		local clock = string.format("%d:%02d", math.floor(left / 60), left % 60)
-		goldenLabel.Text = active and "🌟 ¡DINERO x" .. Config.GoldenHour.Multiplier .. "!  " .. clock or "🌟 Hora dorada en " .. clock
-		goldenLabel.TextColor3 = active and YELLOW or Color3.fromRGB(190, 190, 205)
-		goldenScale.Scale = active and 1 + (left % 2) * 0.08 or 0.85 -- late mientras dura
-		task.wait(0.5)
-	end
-end)
-
-------------------------------------------------------------------
--- Avisos
+-- Avisos: entran botando, uno debajo de otro (3 como mucho)
 ------------------------------------------------------------------
 
 -- Van en su propia capa: si no, una ventana abierta los taparía
-local toastGui = Instance.new("ScreenGui")
-toastGui.Name = "DemoledoresAvisos"
-toastGui.DisplayOrder = 10
-toastGui.ResetOnSpawn = false
+local toastGui = Ui.new("ScreenGui", nil, { Name = "DemoledoresAvisos", DisplayOrder = 10, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+Ui.fit(toastGui)
 toastGui.Parent = gui.Parent
-local toastFit = Instance.new("UIScale")
-toastFit.Scale = uiScale.Scale
-toastFit.Parent = toastGui
-uiScale:GetPropertyChangedSignal("Scale"):Connect(function()
-	toastFit.Scale = uiScale.Scale
-end)
-local toast = panel(toastGui, {
-	Size = UDim2.fromOffset(560, 48),
-	Position = UDim2.new(0.5, -280, 0, 96), -- tapa la cuenta atrás un momento
-	Visible = false,
-})
-local toastLabel = label(toast, "", { Size = UDim2.new(1, -20, 1, -10), Position = UDim2.fromOffset(10, 5), TextColor3 = YELLOW })
-local toastScale = Instance.new("UIScale")
-toastScale.Parent = toast
-local toastId = 0
+local toasts = Ui.new("Frame", toastGui, { Size = UDim2.fromOffset(600, 170), Position = isTouch and topCenter(600, 100) or UDim2.new(0.5, -300, 0, 120), BackgroundTransparency = 1 })
+Ui.new("UIListLayout", toasts, { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder })
+local toastOrder = 0
+local active = {} -- avisos en pantalla, del más viejo al más nuevo
+
+local function hideToast(item)
+	local index = table.find(active, item)
+	if index then
+		table.remove(active, index)
+		TweenService:Create(item.scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
+		task.delay(0.2, item.frame.Destroy, item.frame)
+	end
+end
 local function showToast(text: string)
-	toastId += 1
-	local myId = toastId
-	toastLabel.Text = text
-	toast.Visible = true
-	toastScale.Scale = 0.6
-	TweenService:Create(toastScale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	task.delay(3, function()
-		if toastId == myId then
-			toast.Visible = false
+	-- El mismo aviso otra vez: solo bota
+	for _, item in ipairs(active) do
+		if item.text == text then
+			item.scale.Scale = 1.15
+			TweenService:Create(item.scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			item.hideAt = os.clock() + 3
+			return
 		end
+	end
+	local bad = string.find(text, "^Te faltan") or string.find(text, "🔒") or string.find(text, "^Solo") or string.find(text, "^Ve a")
+	toastOrder += 1
+	local frame = Ui.panel(toasts, bad and Ui.Colors.red or Ui.Colors.purple, 14, { Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = toastOrder })
+	Ui.outline(frame, 4)
+	Ui.new("UIPadding", frame, { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) })
+	Ui.text(frame, text, { Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 22 })
+	local item = { frame = frame, text = text, scale = Ui.new("UIScale", frame, { Scale = 0.3 }), hideAt = os.clock() + 3 }
+	table.insert(active, item)
+	TweenService:Create(item.scale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	if #active > 3 then
+		hideToast(active[1])
+	end
+	task.spawn(function()
+		while os.clock() < item.hideAt do
+			task.wait(0.2)
+		end
+		hideToast(item)
 	end)
 end
 Remotes.Notify.OnClientEvent:Connect(showToast)
 
 ------------------------------------------------------------------
--- Botones de viaje: a tu parcela y a la tienda
+-- Inventario, amigos y auto-golpe
 ------------------------------------------------------------------
 
-local function travelButton(text: string, order: number, color: Color3, where: string)
-	local button = Instance.new("TextButton")
-	button.Size = UDim2.fromOffset(180, 50)
-	-- A la derecha, a media altura: arriba a la derecha está la lista de jugadores
-	button.AnchorPoint = Vector2.new(1, 0.5)
-	-- Hay 4 botones en columna: estos 2 y STATS / REBIRTH (Progress.client.lua)
-	button.Position = UDim2.new(1, -12, 0.5, (order - 2.5) * 60 - (isTouch and 45 or 0))
-	button.BackgroundColor3 = Color3.new(1, 1, 1)
-	button.Text = ""
-	button.AutoButtonColor = true
-	gradient(button, color, color:Lerp(Color3.new(0, 0, 0), 0.3))
-	decorate(button)
-	button.Parent = gui
-	label(button, text, { Size = UDim2.new(1, -16, 1, -14), Position = UDim2.fromOffset(8, 7), Font = TITLE_FONT })
-	local scale = Instance.new("UIScale")
-	scale.Parent = button
-	button.MouseEnter:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.15), { Scale = 1.07 }):Play()
-	end)
-	button.MouseLeave:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.15), { Scale = 1 }):Play()
-	end)
-	button.Activated:Connect(function()
-		Remotes.Teleport:FireServer(where)
-	end)
-	return button
+local inventory = Ui.menuTile(1, "mochila", "INVENTARIO", Ui.Colors.orange, function()
+	player:SetAttribute("AbrirInventario", "") -- lo mira Inventory
+end)
+-- Bolita roja con los huevos sin abrir
+local badge = Ui.badge(inventory.button)
+local function refreshBadge()
+	local ok, eggs = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Huevos") or "{}")
+	local total = 0
+	for _, count in pairs(ok and type(eggs) == "table" and eggs or {}) do
+		total += count
+	end
+	badge.set(total > 0 and (total > 99 and "99+" or tostring(total)) or nil)
 end
-local plotButton = travelButton("🏗️ MI OBRA", 1, ORANGE, "plot")
-local shopButton = travelButton("🛒 TIENDA", 2, Color3.fromRGB(70, 170, 90), "shop")
+player:GetAttributeChangedSignal("Huevos"):Connect(refreshBadge)
+refreshBadge()
+-- Con un huevo y ninguna mascota todavía, la mochila llama la atención
+task.spawn(function()
+	local stroke = inventory.button:FindFirstChildOfClass("UIStroke")
+	while true do
+		local first = (player:GetAttribute("Huevos") or "[]") ~= "[]" and (player:GetAttribute("MascotasVistas") or "") == ""
+		inventory.icon.Rotation = first and math.sin(os.clock() * 7) * 10 or 0
+		stroke.Color = first and Ui.Colors.yellow or Ui.OUTLINE
+		stroke.Thickness = first and 5 + math.sin(os.clock() * 6) * 2 or 3
+		task.wait(first and 0.05 or 1)
+	end
+end)
 
-------------------------------------------------------------------
--- Auto-golpe y bonus de amigos
-------------------------------------------------------------------
+-- Amigos en el servidor (FriendService): invitar a alguien da dinero extra a los dos
+local friends = Ui.menuTile(9, "amigos", "AMIGOS", Ui.Colors.blue, function()
+	local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+	if ok and can then
+		pcall(SocialService.PromptGameInvite, SocialService, player)
+	else
+		showToast("Con amigos en tu servidor ganas hasta +" .. Config.Friends.Max * 100 .. " % de dinero")
+	end
+end)
+local function refreshFriends()
+	local count = player:GetAttribute("Amigos") or 0
+	friends.set("+" .. math.floor(Config.FriendBonus(math.max(count, 1)) * 100 + 0.5) .. " %", count > 0 and Ui.Colors.green or Ui.Colors.blue)
+end
+player:GetAttributeChangedSignal("Amigos"):Connect(refreshFriends)
+refreshFriends()
 
--- En el ordenador, debajo de los iconos de la izquierda. En el móvil ahí va el
--- joystick: el auto-golpe va encima de los iconos y los amigos, debajo de la hora dorada
-local GRAY = Color3.fromRGB(90, 95, 115)
-local GREEN = Color3.fromRGB(70, 170, 90)
-local autoButton = Instance.new("TextButton")
-autoButton.Size = UDim2.fromOffset(154, 38)
-autoButton.Position = UDim2.new(0, 12, 0.5, isTouch and -38 or 170)
-autoButton.BackgroundColor3 = Color3.new(1, 1, 1)
-autoButton.Text = ""
-gradient(autoButton, GRAY, GRAY)
-decorate(autoButton, 10)
-autoButton.Parent = gui
-local autoLabel = label(autoButton, "", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Font = TITLE_FONT })
 local hasAuto = Config.HasAutoSwing(player)
+local toggleAuto -- más abajo
+local autoButton
+if isTouch then
+	autoButton = Ui.menuTile(10, "auto", "AUTO", Ui.Colors.grey, function()
+		toggleAuto()
+	end)
+else
+	autoButton = Ui.button(gui, "", Ui.Colors.grey, { Size = UDim2.fromOffset(246, 44), Position = UDim2.new(0, 16, 0.5, 246) }, function()
+		toggleAuto()
+	end)
+	Ui.icon(autoButton.face, "auto", { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(8, 2), ZIndex = 3 }, true)
+	autoButton.label.Size = UDim2.new(1, -60, 0.64, 0)
+	autoButton.label.Position = UDim2.new(0, 50, 0.2, 0)
+end
 local function refreshAuto()
 	local on = hasAuto and player:GetAttribute("Auto")
-	local color = on and GREEN or GRAY
-	autoButton:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new(color, color:Lerp(Color3.new(0, 0, 0), 0.35))
-	autoLabel.Text = not hasAuto and "🔒 AUTO · Nivel " .. Config.AutoSwing.Level
-		or (on and "🔨 AUTO: SÍ" or "🔨 AUTO: NO") .. (isTouch and "" or " (Q)")
+	local text = not hasAuto and (isTouch and "Nivel " .. Config.AutoSwing.Level or "🔒 AUTO · Nivel " .. Config.AutoSwing.Level) or isTouch and (on and "AUTO: SÍ" or "AUTO: NO") or on and "AUTO: SÍ (Q)" or "AUTO: NO (Q)"
+	autoButton.set(text, on and Ui.Colors.green or hasAuto and Ui.Colors.red or Ui.Colors.grey)
 end
-local function toggleAuto()
+function toggleAuto()
 	if hasAuto then
 		player:SetAttribute("Auto", not player:GetAttribute("Auto")) -- lo mira ToolController
 		refreshAuto()
@@ -379,8 +347,7 @@ local function toggleAuto()
 		showToast("🔒 Auto-golpe: llega al nivel " .. Config.AutoSwing.Level .. " o haz un rebirth")
 	end
 end
-autoButton.Activated:Connect(toggleAuto)
-game:GetService("UserInputService").InputBegan:Connect(function(input, typing)
+UserInputService.InputBegan:Connect(function(input, typing)
 	if input.KeyCode == Enum.KeyCode.Q and not typing then
 		toggleAuto()
 	end
@@ -400,37 +367,22 @@ player:GetAttributeChangedSignal("Level"):Connect(checkAuto)
 player:GetAttributeChangedSignal("Rebirths"):Connect(checkAuto)
 refreshAuto()
 
--- Amigos en el servidor (FriendService)
-local friendsPanel = panel(gui, {
-	Size = UDim2.fromOffset(190, 38),
-	Position = isTouch and topCenter(190, 124) or UDim2.new(0, 174, 0.5, 170),
-})
-local friendsLabel = label(friendsPanel, "", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6) })
-local function refreshFriends()
-	local count = player:GetAttribute("Amigos") or 0
-	friendsPanel.Visible = (count > 0 or not isTouch) and not player:GetAttribute("Cine") -- en el móvil hay poco sitio
-	local bonus = math.floor(Config.FriendBonus(math.max(count, 1)) * 100 + 0.5)
-	friendsLabel.Text = count > 0 and "👥 Amigos: +" .. bonus .. " % 💰" or "👥 Con amigos +" .. bonus .. " %"
-	friendsLabel.TextColor3 = count > 0 and Color3.fromRGB(130, 255, 140) or Color3.fromRGB(190, 190, 205)
-end
-player:GetAttributeChangedSignal("Amigos"):Connect(refreshFriends)
-refreshFriends()
-
--- Durante las cinemáticas solo quedan el dinero y el contrato
+-- Durante las cinemáticas solo quedan el dinero y el contrato (la cuadrícula la esconde Effects)
 player:GetAttributeChangedSignal("Cine"):Connect(function()
 	local show = not player:GetAttribute("Cine")
-	plotButton.Visible = show
-	shopButton.Visible = show
-	autoButton.Visible = show
-	goal.Visible = show and not isTouch
+	for _, item in ipairs(rightSide) do
+		item.Visible = show
+	end
+	if not isTouch then
+		autoButton.button.Visible = show
+	end
+	goalLabel.Visible = show
 	-- En la de la tienda, nada: taparía los mazos y a Paco
 	local tour = player:GetAttribute("Cine") == "tienda"
-	card.Visible = not tour
+	moneyPill.Visible = not tour
+	levelBar.frame.Visible = not tour
 	contractFrame.Visible = not tour
-	golden.Visible = not tour
-	refreshFriends()
 end)
-
 -- Columna de luz sobre tu parcela (solo la ves tú)
 local beacon = Instance.new("Part")
 beacon.Name = "MiParcela"
@@ -440,7 +392,7 @@ beacon.CanQuery = false
 beacon.CanTouch = false
 beacon.CastShadow = false
 beacon.Material = Enum.Material.Neon
-beacon.Color = YELLOW
+beacon.Color = Ui.Colors.yellow
 beacon.Transparency = 0.75
 beacon.Shape = Enum.PartType.Cylinder
 beacon.Size = Vector3.new(160, 3, 3)
@@ -449,7 +401,7 @@ beaconGui.Size = UDim2.fromOffset(220, 50)
 beaconGui.StudsOffsetWorldSpace = Vector3.new(0, -40, 0)
 beaconGui.AlwaysOnTop = true
 beaconGui.Parent = beacon
-label(beaconGui, "⬇ TU OBRA ⬇", { Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextColor3 = YELLOW })
+Ui.text(beaconGui, "⬇ TU OBRA ⬇", { Size = UDim2.fromScale(1, 1), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow })
 local function placeBeacon()
 	local center = player:GetAttribute("PlotCenter")
 	if typeof(center) == "Vector3" then

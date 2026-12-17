@@ -19,7 +19,10 @@ local player = Players.LocalPlayer
 local VIEW_DISTANCE = 150 -- más lejos no se dibujan
 local SIZE = 0.78
 local FEET = 1.58 * SIZE -- de los pies al centro de la mascota
-local SLOTS = { Vector3.new(-3.4, 0, 3.4), Vector3.new(3.4, 0, 3.4), Vector3.new(0, 0, 5.2) }
+local SLOTS = {
+	Vector3.new(-3.4, 0, 3.4), Vector3.new(3.4, 0, 3.4), Vector3.new(0, 0, 5.2),
+	Vector3.new(-5.4, 0, 6.2), Vector3.new(5.4, 0, 6.2), Vector3.new(-2.6, 0, 8), Vector3.new(2.6, 0, 8),
+}
 
 local followers = {} -- followers[player] = { key, pets = { { model, rig, position, look, speed } } }
 local folder = Instance.new("Folder")
@@ -36,29 +39,43 @@ end
 
 local function refresh(owner: Player, root: BasePart)
 	local key = owner:GetAttribute("Mascotas") or ""
-	if followers[owner] and followers[owner].key == key then
+	local entry = followers[owner]
+	if entry and entry.key == key then
 		return
 	end
-	clear(owner)
 	local ok, data = pcall(HttpService.JSONDecode, HttpService, key)
 	data = ok and type(data) == "table" and data or {}
-	local pets = {}
+	local byUid, old, pets = {}, {}, {}
+	for _, saved in ipairs(data.list or {}) do
+		byUid[saved.uid] = saved
+	end
+	for _, pet in ipairs(entry and entry.pets or {}) do
+		old[pet.uid] = pet
+	end
 	for _, uid in ipairs(data.equipped or {}) do
-		for _, saved in ipairs(data.list or {}) do
-			local cfg = saved.uid == uid and Pets.Get(saved.id)
-			if cfg then
-				local model = PetModels.BuildPet(cfg)
-				PetModels.Scale(model, cfg.rarity == "Mitico" and SIZE * 1.2 or SIZE)
-				model.Parent = folder
-				table.insert(pets, {
-					model = model,
-					rig = PetModels.Rig(model),
-					position = root.Position,
-					look = root.CFrame.LookVector,
-					speed = 0,
-				})
-			end
+		local saved = byUid[uid]
+		local cfg = saved and Pets.Get(saved.id)
+		if old[uid] then -- esta ya te seguía
+			table.insert(pets, old[uid])
+			old[uid] = nil
+		elseif cfg then
+			local model = PetModels.BuildPet(cfg, saved.v)
+			local size = cfg.rarity == "Secreto" and 1.45 or cfg.rarity == "Mitico" and 1.2 or 1
+			PetModels.Scale(model, SIZE * size)
+			model.Parent = folder
+			table.insert(pets, {
+				uid = uid,
+				model = model,
+				rig = PetModels.Rig(model),
+				feet = FEET * size,
+				position = root.Position,
+				look = root.CFrame.LookVector,
+				speed = 0,
+			})
 		end
+	end
+	for _, pet in pairs(old) do
+		pet.model:Destroy()
 	end
 	followers[owner] = { key = key, pets = pets }
 end
@@ -82,7 +99,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		local floor = root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
 		for i, pet in ipairs(followers[owner].pets) do
 			local goal = (root.CFrame * CFrame.new(SLOTS[i] or SLOTS[1])).Position
-			goal = Vector3.new(goal.X, floor + FEET, goal.Z)
+			goal = Vector3.new(goal.X, floor + pet.feet, goal.Z)
 			local before = pet.position
 			if (goal - before).Magnitude > 45 then
 				pet.position = goal -- te has teletransportado

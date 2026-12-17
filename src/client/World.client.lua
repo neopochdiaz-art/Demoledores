@@ -248,7 +248,7 @@ local function addPerson(worker: boolean, info)
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundColor3 = Color3.new(1, 1, 1)
 		text.TextColor3 = Color3.fromRGB(40, 40, 45)
-		text.Font = Enum.Font.GothamBold
+		text.Font = Enum.Font.FredokaOne
 		text.TextScaled = true
 		text.Parent = gui
 		local padding = Instance.new("UIPadding")

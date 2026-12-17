@@ -11,7 +11,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Ui = require(Shared:WaitForChild("Ui"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local characters = ReplicatedStorage:WaitForChild("Personas")
 local hammers = ReplicatedStorage:WaitForChild("MazosVista", 60)
@@ -317,112 +319,20 @@ end)
 -- Ventana para contratar
 ------------------------------------------------------------------
 
-local GOLD = Color3.fromRGB(255, 200, 40)
-local RED = Color3.fromRGB(220, 70, 70)
-local GREY = Color3.fromRGB(90, 90, 100)
-local BLUE = Color3.fromRGB(80, 150, 230)
-local TITLE_FONT = Enum.Font.LuckiestGuy
-
-local function decorate(frame: GuiObject, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = Color3.fromRGB(10, 10, 14)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = frame
-end
-
-local function gradient(frame: GuiObject, top: Color3, bottom: Color3)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(top, bottom)
-	g.Rotation = 90
-	g.Parent = frame
-	return g
-end
-
-local function label(parent, text: string, props)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.GothamBold
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextScaled = true
-	l.Text = text
-	for k, v in pairs(props) do
-		l[k] = v
-	end
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.3
-	stroke.Parent = l
-	l.Parent = parent
-	return l
-end
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "DemoledoresObreros"
-gui.ResetOnSpawn = false
-gui.Enabled = false
-gui.DisplayOrder = 5
-gui.Parent = player:WaitForChild("PlayerGui")
-local uiScale = Instance.new("UIScale")
-uiScale.Parent = gui
-local function fitScreen()
-	local camera = workspace.CurrentCamera
-	if camera then
-		local size = camera.ViewportSize
-		uiScale.Scale = math.clamp(math.min((size.Y - 58) / 420, size.X / 800), 0.5, 1.1)
-	end
-end
-fitScreen()
-if workspace.CurrentCamera then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitScreen)
-end
-
-local window = Instance.new("Frame")
-window.Size = UDim2.fromOffset(770, 400)
-window.AnchorPoint = Vector2.new(0.5, 0.5)
-window.Position = UDim2.fromScale(0.5, 0.5)
-window.BackgroundColor3 = Color3.new(1, 1, 1)
-gradient(window, Color3.fromRGB(52, 52, 70), Color3.fromRGB(24, 24, 32))
-decorate(window, 18)
-window.Parent = gui
-local windowScale = Instance.new("UIScale")
-windowScale.Parent = window
-label(window, "👷 CONTRATA OBREROS", {
-	Size = UDim2.fromOffset(380, 38),
-	Position = UDim2.fromOffset(20, 12),
-	Font = TITLE_FONT,
-	TextColor3 = GOLD,
-	TextXAlignment = Enum.TextXAlignment.Left,
+local window = Ui.window({
+	id = "obreros",
+	gui = "DemoledoresObreros",
+	size = Vector2.new(880, 520),
+	title = "OBREROS",
+	icon = "casco",
+	color = Ui.Colors.yellow,
+	near = { Config.Shop.Position, 45 },
 })
-local moneyLabel = label(window, "", {
-	Size = UDim2.fromOffset(270, 24),
-	Position = UDim2.new(1, -345, 0, 20),
-	TextColor3 = Color3.fromRGB(140, 255, 140),
-	TextXAlignment = Enum.TextXAlignment.Right,
-})
-local close = Instance.new("TextButton")
-close.Size = UDim2.fromOffset(44, 44)
-close.Position = UDim2.new(1, -56, 0, 10)
-close.BackgroundColor3 = Color3.new(1, 1, 1)
-close.Text = ""
-gradient(close, RED, Color3.fromRGB(150, 45, 45))
-decorate(close, 10)
-close.Parent = window
-label(close, "X", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.16), Font = TITLE_FONT })
-label(window, "Van contigo y golpean tu obra cuando estás en ella. Tu Fuerza los hace más fuertes.", {
-	Size = UDim2.new(1, -40, 0, 18),
-	Position = UDim2.fromOffset(20, 56),
-	Font = Enum.Font.GothamMedium,
-	TextXAlignment = Enum.TextXAlignment.Left,
-})
-local teamLabel = label(window, "", {
-	Size = UDim2.new(1, -40, 0, 20),
-	Position = UDim2.new(0, 20, 1, -32),
-	TextColor3 = Color3.fromRGB(255, 225, 140),
-})
+local moneyLabel = Ui.pill(window.header, "moneda", { Size = UDim2.fromOffset(190, 34), Position = UDim2.new(1, -250, 0, 13) })
+local incomeLabel = Ui.pill(window.header, "casco", { Size = UDim2.fromOffset(170, 34), Position = UDim2.new(1, -448, 0, 13) })
+incomeLabel.TextColor3 = Color3.fromRGB(150, 255, 130)
+Ui.text(window.body, "Golpean tu obra aunque no estés y, además, cada uno te da dinero fijo. ¡Cuantos más, mejor!", { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.fromOffset(20, 10) })
+local teamLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.new(0, 20, 1, -36), TextColor3 = Ui.Colors.yellow })
 
 -- Niveles que tienes, y el más flojo (a quien sustituye uno nuevo si está lleno)
 local function myWorkers()
@@ -435,31 +345,40 @@ local function myWorkers()
 	return list, weakest
 end
 
+-- Sueldo por minuto, ya con tus multiplicadores de dinero
+local function perMinute(income: number): string
+	local multiplier = (player:GetAttribute("MoneyMultiplier") or 1) * (1 + (player:GetAttribute("BonusMascotas") or 0) + (player:GetAttribute("BonusColeccion") or 0))
+	return "+" .. Ui.short(income * 60 / Config.WorkerRules.PayEvery * multiplier) .. " $/min"
+end
+
 local cards = {}
 local function refresh()
 	local money = player:GetAttribute("Money") or 0
 	local list, weakest = myWorkers()
-	local full = #list >= Config.MaxWorkers(player)
-	moneyLabel.Text = "💰 " .. Config.FormatMoney(money) .. " $"
-	local names = {}
+	local max = Config.MaxWorkers(player)
+	local full = #list >= max
+	moneyLabel.Text = Ui.short(money) .. " $"
+	local names, income = {}, 0
 	for _, tier in ipairs(list) do
 		table.insert(names, Config.Workers[tier].name)
+		income += Config.Workers[tier].income
 	end
-	teamLabel.Text = "TU EQUIPO " .. #list .. "/" .. Config.MaxWorkers(player) .. (#list > 0 and ":  " .. table.concat(names, " · ") or "")
+	incomeLabel.Text = perMinute(income)
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	local nextAt = nil
+	for _, at in ipairs(Config.WorkerRules.ExtraAtRebirths) do
+		nextAt = nextAt or at > rebirths and at or nil
+	end
+	teamLabel.Text = "TU EQUIPO " .. #list .. "/" .. max .. (#list > 0 and ":  " .. table.concat(names, " · ") or "") .. (nextAt and "   (+1 con " .. nextAt .. " rebirth" .. (nextAt == 1 and "" or "s") .. ")" or "")
 	for tier, card in ipairs(cards) do
-		local price = Config.FormatMoney(card.cfg.price) .. " $"
-		local color
+		card.income.Text = perMinute(card.cfg.income)
 		card.note.Text = ""
 		if full and tier <= weakest then
-			card.text.Text, color = "EQUIPO LLENO", GREY
+			card.button.set("EQUIPO LLENO", Ui.Colors.grey)
 		else
-			card.text.Text = price
-			color = money < card.cfg.price and RED or full and BLUE or GOLD
-			if full then
-				card.note.Text = "Sustituye a: " .. Config.Workers[weakest].name
-			end
+			card.button.set(Ui.short(card.cfg.price) .. " $", money < card.cfg.price and Ui.Colors.red or Ui.Colors.green)
+			card.note.Text = full and "Sustituye a: " .. Config.Workers[weakest].name or ""
 		end
-		card.gradient.Color = ColorSequence.new(color, color:Lerp(Color3.new(), 0.35))
 	end
 end
 
@@ -477,54 +396,27 @@ local function hire(id: string)
 end
 
 for tier, cfg in ipairs(Config.Workers) do
-	local card = Instance.new("Frame")
-	card.Size = UDim2.fromOffset(140, 270)
-	card.Position = UDim2.fromOffset(17 + (tier - 1) * 149, 86)
-	card.BackgroundColor3 = Color3.new(1, 1, 1)
-	gradient(card, Color3.fromRGB(62, 62, 80), Color3.fromRGB(34, 34, 44))
-	decorate(card, 12)
-	card.Parent = window
-	local viewport = Instance.new("ViewportFrame")
-	viewport.Size = UDim2.new(1, -14, 0, 134)
-	viewport.Position = UDim2.fromOffset(7, 7)
-	viewport.BackgroundColor3 = cfg.color:Lerp(Color3.fromRGB(60, 66, 84), 0.65)
-	viewport.Ambient = Color3.fromRGB(170, 170, 180)
-	viewport.LightColor = Color3.fromRGB(255, 245, 230)
-	viewport.LightDirection = Vector3.new(1, -1, 0.6)
-	viewport.Parent = card
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = viewport
-	label(card, cfg.name, {
-		Size = UDim2.new(1, -12, 0, 22),
-		Position = UDim2.fromOffset(6, 146),
-		Font = TITLE_FONT,
-		TextColor3 = cfg.color,
+	local card = Ui.panel(window.body, cfg.color:Lerp(Color3.fromRGB(70, 90, 190), 0.45), 16, { Size = UDim2.new(0.2, -14, 1, -92), Position = UDim2.new((tier - 1) * 0.2, 7, 0, 44) })
+	Ui.outline(card, 3)
+	local viewport = Ui.new("ViewportFrame", card, {
+		Size = UDim2.new(1, -10, 0, 160),
+		Position = UDim2.fromOffset(5, 5),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(170, 170, 180),
+		LightColor = Color3.fromRGB(255, 245, 230),
+		LightDirection = Vector3.new(1, -1, 0.6),
 	})
-	label(card, "💥 " .. cfg.damage .. " + " .. cfg.share * 100 .. " % de tu mazo", {
-		Size = UDim2.new(1, -12, 0, 18),
-		Position = UDim2.fromOffset(6, 172),
-	})
-	local note = label(card, "", {
-		Size = UDim2.new(1, -10, 0, 14),
-		Position = UDim2.fromOffset(5, 196),
-		Font = Enum.Font.Gotham,
-		TextColor3 = Color3.fromRGB(255, 190, 130),
-	})
-	local button = Instance.new("TextButton")
-	button.Size = UDim2.new(1, -14, 0, 44)
-	button.Position = UDim2.new(0, 7, 1, -51)
-	button.BackgroundColor3 = Color3.new(1, 1, 1)
-	button.Text = ""
-	button.AutoButtonColor = true
-	local g = gradient(button, GOLD, GOLD)
-	decorate(button, 10)
-	button.Parent = card
-	local text = label(button, "", { Size = UDim2.new(1, -10, 1, -14), Position = UDim2.fromOffset(5, 8), Font = TITLE_FONT })
-	button.Activated:Connect(function()
-		hire(cfg.id)
-	end)
-	cards[tier] = { cfg = cfg, viewport = viewport, text = text, note = note, gradient = g }
+	Ui.text(card, cfg.name, { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 166), Font = Ui.TITLE })
+	cards[tier] = {
+		cfg = cfg,
+		viewport = viewport,
+		income = Ui.text(card, "", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 194), Font = Ui.TITLE, TextColor3 = Color3.fromRGB(160, 255, 130) }),
+		note = Ui.text(card, "", { Size = UDim2.new(1, -10, 0, 18), Position = UDim2.fromOffset(5, 246), TextColor3 = Color3.fromRGB(255, 225, 150) }),
+		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 1, -60) }, function()
+			hire(cfg.id)
+		end),
+	}
+	Ui.text(card, "💥 " .. cfg.damage .. " + " .. cfg.share * 100 .. " % de tu mazo", { Size = UDim2.new(1, -12, 0, 20), Position = UDim2.fromOffset(6, 223) })
 end
 
 -- Las fotos se hacen la primera vez que abres la ventana
@@ -535,8 +427,7 @@ local function takePhotos()
 	end
 	photographed = true
 	for _, card in ipairs(cards) do
-		local world = Instance.new("WorldModel")
-		world.Parent = card.viewport
+		local world = Ui.new("WorldModel", card.viewport)
 		local character = buildAvatar(card.cfg)
 		character:PivotTo(CFrame.Angles(0, math.rad(180 + 18), 0))
 		character.Parent = world
@@ -546,41 +437,22 @@ local function takePhotos()
 			track.Looped = true
 			track:Play()
 		end
-		local camera = Instance.new("Camera")
-		camera.FieldOfView = 40
-		camera.CFrame = CFrame.lookAt(Vector3.new(0, 1.2, 11.5), Vector3.new(0, 0.9, 0)) -- que quepa el mazo
-		camera.Parent = card.viewport
-		card.viewport.CurrentCamera = camera
+		-- Que quepa el mazo
+		card.viewport.CurrentCamera = Ui.new("Camera", card.viewport, { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 0.6, 9), Vector3.new(0, 0.75, 0)) })
 	end
 end
 
-local function hide()
-	gui.Enabled = false
+function window.onOpen()
+	takePhotos()
+	refresh()
 end
-close.Activated:Connect(hide)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	if prompt:GetAttribute("OpenWorkers") and not gui.Enabled then
-		takePhotos()
-		refresh()
-		player:SetAttribute("Ventana", "obreros")
-		gui.Enabled = true
-		windowScale.Scale = 0.7
-		TweenService:Create(windowScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	if prompt:GetAttribute("OpenWorkers") then
+		window.open()
 	end
 end)
 player.AttributeChanged:Connect(function(name)
-	if name == "Ventana" and player:GetAttribute("Ventana") ~= "obreros" then
-		hide()
-	elseif gui.Enabled and (name == "Money" or name == "Workers" or name == "Pases") then
+	if window.gui.Enabled and (name == "Money" or name == "Workers" or name == "Pases" or name == "Rebirths") then
 		refresh()
-	end
-end)
--- Si te alejas de la tienda, se cierra sola
-RunService.Heartbeat:Connect(function()
-	if gui.Enabled then
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if not root or (root.Position - Config.Shop.Position).Magnitude > 45 then
-			hide()
-		end
 	end
 end)

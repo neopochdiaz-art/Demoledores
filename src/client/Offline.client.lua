@@ -18,7 +18,8 @@ local window = Ui.window({
 	id = "offline",
 	gui = "DemoledoresOffline",
 	size = Vector2.new(520, 360),
-	title = "👷 ¡BIENVENIDO DE VUELTA!",
+	title = "¡BIENVENIDO DE VUELTA!",
+	icon = "casco",
 	color = Ui.Colors.yellow,
 	order = 8,
 })

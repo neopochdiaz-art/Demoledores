@@ -1,7 +1,8 @@
 --[[
 	EggPanel (cliente): la ficha de un huevo. La usan la Tienda de huevos y el inventario.
-	Enseña el huevo en grande, dando vueltas, y sus 5 mascotas con la rareza y el
-	porcentaje. Las que aún no te han salido se ven en silueta y con "???".
+	Enseña el huevo en grande, dando vueltas, y sus mascotas (5, y en algunos una
+	SECRETA) con la rareza y el porcentaje, que cambia si tienes suerte.
+	Las que aún no te han salido se ven en silueta y con "???".
 ]]
 
 local Players = game:GetService("Players")
@@ -27,21 +28,20 @@ function EggPanel.new(parent: Instance, props)
 	local big = Ui.new("ViewportFrame", frame, { Size = UDim2.new(1, -20, 0, 118), Position = UDim2.fromOffset(10, 60), BackgroundTransparency = 1 })
 
 	local rows = {}
-	for i = 1, 5 do
-		local row = Ui.panel(frame, Color3.fromRGB(44, 48, 104), 10, { Size = UDim2.new(1, -20, 0, 42), Position = UDim2.fromOffset(10, 182 + (i - 1) * 46) })
+	for i = 1, 6 do
+		local row = Ui.panel(frame, Color3.fromRGB(44, 48, 104), 10, { Size = UDim2.new(1, -20, 0, 42) })
 		local edge = Ui.outline(row, 2)
+		-- Fondo claro, para que se vea la silueta
+		local back = Ui.new("Frame", row, { Size = UDim2.fromOffset(44, 36), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = Color3.fromRGB(150, 160, 225), BorderSizePixel = 0 })
+		Ui.round(back, 8)
 		rows[i] = {
+			frame = row,
 			edge = edge,
-			-- Fondo claro, para que se vea la silueta
-			photo = Ui.new("ViewportFrame", row, { Size = UDim2.fromOffset(44, 36), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = Color3.fromRGB(150, 160, 225), BorderSizePixel = 0 }),
+			photo = Ui.new("ViewportFrame", back, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }),
 			name = Ui.text(row, "", { Size = UDim2.new(1, -140, 0, 19), Position = UDim2.fromOffset(56, 3), TextXAlignment = Enum.TextXAlignment.Left }),
 			rarity = Ui.text(row, "", { Size = UDim2.new(1, -140, 0, 16), Position = UDim2.fromOffset(56, 23), TextXAlignment = Enum.TextXAlignment.Left }),
 			chance = Ui.text(row, "", { Size = UDim2.fromOffset(76, 26), Position = UDim2.new(1, -82, 0, 8), Font = Ui.TITLE, TextXAlignment = Enum.TextXAlignment.Right }),
 		}
-	end
-
-	for _, row in ipairs(rows) do
-		Ui.round(row.photo, 8)
 	end
 
 	local panel = { frame = frame, egg = nil }
@@ -53,6 +53,15 @@ function EggPanel.new(parent: Instance, props)
 			model = PetModels.Photo(big, PetModels.BuildEgg(egg))
 		end
 		panel.egg = egg
+		-- Con secreta hay 6 filas: el huevo, más pequeño
+		local count = #egg.pets
+		big.Size = UDim2.new(1, -20, 0, count > 5 and 84 or 118)
+		for i, row in ipairs(rows) do
+			row.frame.Visible = i <= count
+			row.frame.Position = UDim2.fromOffset(10, count > 5 and 146 + (i - 1) * 44 or 182 + (i - 1) * 46)
+		end
+		local luck = Pets.PlayerLuck(player)
+		local chances = Pets.Chances(egg, luck)
 		for i, entry in ipairs(egg.pets) do
 			local row, cfg = rows[i], Pets.Get(entry[1])
 			local rarity = Pets.Rarities[cfg.rarity]
@@ -66,7 +75,8 @@ function EggPanel.new(parent: Instance, props)
 			row.rarity.Text = rarity.name
 			row.rarity.TextColor3 = rarity.color
 			row.edge.Color = rarity.color
-			row.chance.Text = Ui.percent(entry[2])
+			row.chance.Text = Ui.percent(chances[i])
+			row.chance.TextColor3 = chances[i] > entry[2] and Color3.fromRGB(130, 255, 120) or Color3.new(1, 1, 1)
 		end
 	end
 	RunService.RenderStepped:Connect(function()

@@ -478,18 +478,35 @@ Config.Daily = {
 	{ money = 1000, items = { Dinamita = 5, Bola = 3 } }, -- día 7 y siguientes
 }
 
+-- Regalos por jugar: se desbloquean con los minutos jugados hoy (cada día empiezan de cero).
+--   share = dinero: esta parte de lo que paga tu contrato · eggs = huevos (Pets.GiftEgg)
+--   items = explosivos · luck = minutos de suerte x2
+Config.PlayGifts = {
+	{ minutes = 1, share = 1 },
+	{ minutes = 3, eggs = 1 },
+	{ minutes = 6, items = { Dinamita = 2 } },
+	{ minutes = 10, share = 3 },
+	{ minutes = 15, eggs = 3 },
+	{ minutes = 22, items = { Bola = 2 } },
+	{ minutes = 30, share = 8 },
+	{ minutes = 45, eggs = 3, luck = 10 },
+}
+
 -- Obreros: se contratan en la tienda, te siguen y golpean solos tu obra.
 -- damage = daño a UN bloque por golpe (tu Fuerza también lo sube)
 -- share = parte del daño de tu MEJOR mazo que se suma: así sirven también en los edificios duros
+-- income = sueldo fijo que te da cada WorkerRules.PayEvery segundos, estés donde estés
 Config.Workers = {
-	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2, share = 0.25, cooldown = 1.6, price = 500, color = Color3.fromRGB(225, 225, 235) },
-	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 3, share = 0.35, cooldown = 1.6, price = 2500, color = Color3.fromRGB(120, 225, 130) },
-	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, share = 0.5, cooldown = 1.5, price = 12000, color = Color3.fromRGB(110, 185, 255) },
-	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, share = 0.7, cooldown = 1.4, price = 55000, color = Color3.fromRGB(215, 140, 255) },
-	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, share = 1, cooldown = 1.3, price = 250000, color = Color3.fromRGB(255, 205, 60) },
+	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2, share = 0.25, cooldown = 1.6, price = 500, income = 5, color = Color3.fromRGB(225, 225, 235) },
+	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 3, share = 0.35, cooldown = 1.6, price = 2500, income = 20, color = Color3.fromRGB(120, 225, 130) },
+	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, share = 0.5, cooldown = 1.5, price = 12000, income = 80, color = Color3.fromRGB(110, 185, 255) },
+	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, share = 0.7, cooldown = 1.4, price = 55000, income = 300, color = Color3.fromRGB(215, 140, 255) },
+	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, share = 1, cooldown = 1.3, price = 250000, income = 1200, color = Color3.fromRGB(255, 205, 60) },
 }
 Config.WorkerRules = {
 	Max = 3, -- obreros a la vez (con el pase Obrero, uno más)
+	ExtraAtRebirths = { 1, 3 }, -- y uno más al llegar a cada uno de estos rebirths
+	PayEvery = 10, -- segundos entre sueldos
 	Speed = 18, -- studs por segundo
 	SwingDelay = 0.25, -- desde que levantan el mazo hasta que golpea
 }
@@ -560,7 +577,9 @@ end
 -- Al publicar, crea el pase en create.roblox.com y pon aquí su número.
 Config.GamePasses = {
 	{ key = "Dinero", id = 0, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
-	{ key = "Obrero", id = 0, icon = "👷", name = "Cuarto obrero", text = "Tu equipo puede tener 4 obreros en vez de 3" },
+	{ key = "Obrero", id = 0, icon = "👷", name = "Un obrero más", text = "Tu equipo puede tener un obrero más, siempre" },
+	{ key = "Huevos", id = 0, icon = "🥚", name = "Abrir x8", text = "Abre 8 huevos de golpe en vez de 3" },
+	{ key = "Mascotas", id = 0, icon = "🐾", name = "+2 mascotas", text = "Lleva 2 mascotas más contigo, siempre" },
 	{ key = "VIP", id = 0, icon = "⭐", name = "VIP", text = "Etiqueta VIP dorada en el chat y encima de tu cabeza" },
 }
 Config.PassMoney = 2 -- por cuánto multiplica el dinero el pase Dinero
@@ -591,11 +610,17 @@ function Config.HasPass(player: Player, key: string): boolean
 end
 
 function Config.MaxWorkers(player: Player): number
-	return Config.WorkerRules.Max + (Config.HasPass(player, "Obrero") and 1 or 0)
+	local max = Config.WorkerRules.Max + (Config.HasPass(player, "Obrero") and 1 or 0)
+	for _, rebirths in ipairs(Config.WorkerRules.ExtraAtRebirths) do
+		max += (player:GetAttribute("Rebirths") or 0) >= rebirths and 1 or 0
+	end
+	return max
 end
 
 -- Hora dorada: cada Every segundos de reloj, Duration segundos de dinero x Multiplier
 Config.GoldenHour = { Every = 15 * 60, Duration = 2 * 60, Multiplier = 2 }
+-- Hora de la suerte: igual, pero con más probabilidad de mascotas raras (empieza Offset segundos después)
+Config.LuckyHour = { Every = 20 * 60, Duration = 3 * 60, Offset = 7 * 60, Multiplier = 2 }
 
 -- Logros: cada uno se cobra una vez. stat = lo que cuenta (ver AchievementService)
 Config.Achievements = {

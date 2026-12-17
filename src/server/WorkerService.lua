@@ -2,6 +2,7 @@
 	WorkerService: los OBREROS que contratas (la lista está en Config.Workers).
 	Se quedan en tu obra y la golpean solos, estés donde estés. Y si te desconectas,
 	al volver cobras una parte de lo que habrían ganado (Config.Offline).
+	Además, cada uno te da un sueldo fijo cada pocos segundos (income en Config.Workers).
 
 	El servidor decide a qué bloque va cada obrero y hace el daño. Los avatares los
 	mueve cada jugador en su pantalla (Workers.client.lua) con dos cosas:
@@ -136,6 +137,15 @@ local function update(player: Player, now: number)
 	end
 end
 
+-- Sueldo fijo de todo el equipo, cada WorkerRules.PayEvery segundos
+local function teamIncome(player: Player, profile): number
+	local total = 0
+	for slot = 1, math.min(#profile.workers, Config.MaxWorkers(player)) do
+		total += Config.Workers[profile.workers[slot]].income
+	end
+	return total
+end
+
 -- Dinero por segundo que sacan los obreros de un jugador en su contrato de ahora
 -- (sin los multiplicadores de dinero)
 local function moneyPerSecond(player: Player, profile): number
@@ -149,7 +159,7 @@ local function moneyPerSecond(player: Player, profile): number
 		local hits = math.ceil(health / ((cfg.damage + cfg.share * hammer) * strength))
 		total += (contract.blockMoney or 1) / (hits * cfg.cooldown + Config.Offline.WalkSeconds)
 	end
-	return total
+	return total + teamIncome(player, profile) / W.PayEvery
 end
 
 -- Al entrar: apunta lo que han ganado los obreros mientras no estabas. Lo enseña y lo
@@ -198,6 +208,19 @@ function WorkerService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		crews[player] = nil
+	end)
+	-- Día de paga
+	task.spawn(function()
+		while true do
+			task.wait(W.PayEvery)
+			for _, player in ipairs(Players:GetPlayers()) do
+				local profile = DataService.Get(player)
+				local income = profile and teamIncome(player, profile) or 0
+				if income > 0 then
+					DataService.AddMoney(player, income)
+				end
+			end
+		end
 	end)
 	task.spawn(function()
 		while true do

@@ -98,11 +98,17 @@ local function defaultProfile()
 		stats = defaultStats(),
 		dailyDay = 0, -- último día (desde 1970) en que recogió el regalo diario
 		dailyStreak = 0, -- días seguidos recogiéndolo
+		giftDay = 0, -- regalos por jugar: de qué día son, segundos jugados y cuáles ha cobrado
+		giftSeconds = 0,
+		gifts = {}, -- [número] = true
 		codes = {}, -- [CÓDIGO] = true si ya lo ha canjeado
 		achievements = {}, -- [id] = true si ya ha cobrado ese logro
 		workers = {}, -- niveles de sus obreros (Config.Workers), máximo Config.MaxWorkers
 		shopSeen = false, -- ya ha visto la cinemática de la tienda
-		pets = {}, -- mascotas: { uid, id } (PetService)
+		pets = {}, -- mascotas: { uid, id, v = variante (1 dorada, 2 arcoíris) } (PetService)
+		petSlots = 0, -- huecos de mascota comprados
+		autoDelete = {}, -- [rareza] = true: se borran solas al abrir huevos
+		luckUntil = 0, -- hasta cuándo dura su poción de suerte
 		petsEquipped = {}, -- uids de las equipadas
 		petUid = 0, -- contador para dar un uid nuevo a cada mascota
 		eggs = {}, -- huevos sin abrir: [id] = unidades
@@ -161,13 +167,13 @@ local function fromSaved(saved)
 		local has = {}
 		for _, pet in ipairs(saved.pets) do
 			if type(pet) == "table" and type(pet.uid) == "number" and Pets.Get(pet.id) and #profile.pets < Pets.MaxInventory then
-				table.insert(profile.pets, { uid = pet.uid, id = pet.id })
+				table.insert(profile.pets, { uid = pet.uid, id = pet.id, v = Pets.Variants[pet.v] and pet.v > 0 and pet.v or nil })
 				has[pet.uid] = true
 			end
 		end
 		if type(saved.petsEquipped) == "table" then
 			for _, uid in ipairs(saved.petsEquipped) do
-				if has[uid] and #profile.petsEquipped < Pets.MaxEquipped then
+				if has[uid] then -- PetService quita las que sobren
 					table.insert(profile.petsEquipped, uid)
 					has[uid] = nil
 				end
@@ -175,9 +181,19 @@ local function fromSaved(saved)
 		end
 	end
 	profile.petUid = type(saved.petUid) == "number" and saved.petUid or 0
-	for _, field in ipairs({ "lastSeen", "offline", "offlineSeconds" }) do
+	for _, rarity in ipairs(type(saved.autoDelete) == "table" and saved.autoDelete or {}) do
+		if table.find(Pets.AutoDelete, rarity) then
+			profile.autoDelete[rarity] = true
+		end
+	end
+	for _, field in ipairs({ "lastSeen", "offline", "offlineSeconds", "petSlots", "luckUntil", "giftDay", "giftSeconds" }) do
 		if type(saved[field]) == "number" then
 			profile[field] = math.max(0, saved[field])
+		end
+	end
+	for _, index in ipairs(type(saved.gifts) == "table" and saved.gifts or {}) do
+		if Config.PlayGifts[index] then
+			profile.gifts[index] = true
 		end
 	end
 	if type(saved.eggs) == "table" then
@@ -209,7 +225,7 @@ local function fromSaved(saved)
 	end
 	if type(saved.workers) == "table" then
 		for _, tier in ipairs(saved.workers) do
-			if Config.Workers[tier] and #profile.workers <= Config.WorkerRules.Max then -- uno más por el pase
+			if Config.Workers[tier] and #profile.workers < Config.WorkerRules.Max + #Config.WorkerRules.ExtraAtRebirths + 1 then -- el último, por el pase
 				table.insert(profile.workers, tier)
 			end
 		end
@@ -284,6 +300,9 @@ local function toSaved(profile)
 		stats = profile.stats,
 		dailyDay = profile.dailyDay,
 		dailyStreak = profile.dailyStreak,
+		giftDay = profile.giftDay,
+		giftSeconds = profile.giftSeconds,
+		gifts = keysOf(profile.gifts),
 		codes = keysOf(profile.codes),
 		achievements = keysOf(profile.achievements),
 		workers = profile.workers,
@@ -292,6 +311,9 @@ local function toSaved(profile)
 		pets = profile.pets,
 		petsEquipped = profile.petsEquipped,
 		petUid = profile.petUid,
+		petSlots = profile.petSlots,
+		autoDelete = keysOf(profile.autoDelete),
+		luckUntil = profile.luckUntil,
 	}
 end
 

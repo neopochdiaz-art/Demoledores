@@ -18,6 +18,9 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Pets = require(ReplicatedStorage.Shared:WaitForChild("Pets"))
+local PetModels = require(ReplicatedStorage.Shared:WaitForChild("PetModels"))
+local Ui = require(ReplicatedStorage.Shared:WaitForChild("Ui"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -354,15 +357,15 @@ local function confetti(count: number)
 	end
 end
 
--- Mazo recién comprado: sale en grande, girando, con su nombre
-local hammerShow: Frame? = nil
-local function newHammer(cfg)
-	if hammerShow then
-		hammerShow:Destroy()
+-- Premio en grande, girando, con su nombre: un mazo recién comprado o una mascota fusionada
+local prizeShow: Frame? = nil
+local function showPrize(heading: string, prizeName: string, color: Color3, model: Model?, isPet: boolean?)
+	if prizeShow then
+		prizeShow:Destroy()
 	end
 	local size = fit()
 	local holder = Instance.new("Frame")
-	hammerShow = holder
+	prizeShow = holder
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Position = UDim2.fromScale(0.5, 0.54) -- debajo del aviso de compra
 	holder.Size = UDim2.fromOffset(340, 340)
@@ -374,7 +377,7 @@ local function newHammer(cfg)
 
 	local glow = Instance.new("Frame")
 	glow.Size = UDim2.fromScale(1, 1)
-	glow.BackgroundColor3 = cfg.rebirths > 0 and Color3.fromRGB(110, 60, 190) or Color3.fromRGB(38, 44, 70)
+	glow.BackgroundColor3 = color
 	glow.BackgroundTransparency = 0.15
 	glow.Parent = holder
 	local round = Instance.new("UICorner")
@@ -392,10 +395,9 @@ local function newHammer(cfg)
 	view.LightColor = Color3.fromRGB(255, 245, 230)
 	view.LightDirection = Vector3.new(-1, -1, -0.6)
 	view.Parent = holder
-	local previews = ReplicatedStorage:FindFirstChild("MazosVista")
-	local source = previews and previews:FindFirstChild(cfg.id)
-	local model = source and source:Clone()
-	if model then
+	if model and isPet then
+		PetModels.Photo(view, model)
+	elseif model then
 		model:PivotTo(CFrame.new())
 		model.Parent = view
 		local center, bounds = model:GetBoundingBox()
@@ -405,9 +407,9 @@ local function newHammer(cfg)
 		camera.Parent = view
 		view.CurrentCamera = camera
 	end
-	local title = makeLabel({ Size = UDim2.fromOffset(420, 56), Position = UDim2.fromScale(0.5, 0.02), Text = "¡MAZO NUEVO!", Rotation = -4 })
+	local title = makeLabel({ Size = UDim2.fromOffset(420, 56), Position = UDim2.fromScale(0.5, 0.02), Text = heading, Rotation = -4 })
 	title.Parent = holder
-	local name = makeLabel({ Size = UDim2.fromOffset(380, 44), Position = UDim2.fromScale(0.5, 0.97), Text = cfg.name, TextColor3 = Color3.new(1, 1, 1) })
+	local name = makeLabel({ Size = UDim2.fromOffset(380, 44), Position = UDim2.fromScale(0.5, 0.97), Text = prizeName, TextColor3 = Color3.new(1, 1, 1) })
 	name.Parent = holder
 
 	flash(YELLOW, 0.3)
@@ -422,13 +424,18 @@ local function newHammer(cfg)
 			return
 		end
 		if model then
-			model:PivotTo(CFrame.Angles(0, t * 5, math.rad(-25)))
+			model:PivotTo(isPet and CFrame.Angles(0, math.rad(-24) + t * 3.6, 0) or CFrame.Angles(0, t * 5, math.rad(-25)))
 		end
 	end)
 	task.delay(1.6, function()
 		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
 	end)
 	Debris:AddItem(holder, 1.9)
+end
+local function newHammer(cfg)
+	local previews = ReplicatedStorage:FindFirstChild("MazosVista")
+	local source = previews and previews:FindFirstChild(cfg.id)
+	showPrize("¡MAZO NUEVO!", cfg.name, cfg.rebirths > 0 and Color3.fromRGB(110, 60, 190) or Color3.fromRGB(38, 44, 70), source and source:Clone())
 end
 
 -- Los carteles grandes salen de uno en uno, para que no se pisen
@@ -523,7 +530,7 @@ end
 local cinemaGui = Instance.new("ScreenGui")
 cinemaGui.Name = "DemoledoresCine"
 cinemaGui.ScreenInsets = Enum.ScreenInsets.None -- de borde a borde, también en móviles con muesca
-local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMisiones", "DemoledoresLogros", "DemoledoresMascotas" }
+local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMenu" }
 cinemaGui.DisplayOrder = -1 -- por detrás de la interfaz, para no taparla
 cinemaGui.ResetOnSpawn = false
 cinemaGui.Parent = player:WaitForChild("PlayerGui")
@@ -556,21 +563,7 @@ local cinemaSub = makeLabel({
 cinemaSub.Parent = cinemaGui
 
 -- Botón para saltarse la cinemática de la tienda
-local skipButton = Instance.new("TextButton")
-skipButton.AnchorPoint = Vector2.new(1, 0.5)
-skipButton.Position = UDim2.fromScale(0.96, 0.5)
-skipButton.Size = UDim2.fromOffset(130, 44)
-skipButton.BackgroundColor3 = Color3.fromRGB(38, 40, 52)
-skipButton.BackgroundTransparency = 0.15
-skipButton.Font = Enum.Font.LuckiestGuy
-skipButton.TextSize = 22
-skipButton.TextColor3 = Color3.new(1, 1, 1)
-skipButton.Text = "SALTAR ⏭"
-skipButton.Visible = false
-skipButton.Parent = cinemaGui
-local skipCorner = Instance.new("UICorner")
-skipCorner.CornerRadius = UDim.new(0, 12)
-skipCorner.Parent = skipButton
+local skipButton = Ui.button(cinemaGui, "SALTAR", Ui.Colors.red, { Size = UDim2.fromOffset(128, 48), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5), Visible = false }).button
 
 local function caption(title: string, subtitle: string?)
 	local size = fit()
@@ -667,13 +660,8 @@ local function collapseCinematic(center: Vector3)
 end
 
 local function shopOpen(): boolean
-	for _, name in ipairs({ "DemoledoresCatalogo", "DemoledoresObreros", "DemoledoresTiendaHuevos", "DemoledoresInventario", "DemoledoresHuevo", "DemoledoresOffline" }) do
-		local window = player.PlayerGui:FindFirstChild(name)
-		if window and window.Enabled then
-			return true
-		end
-	end
-	return false
+	local egg = player.PlayerGui:FindFirstChild("DemoledoresHuevo") -- abriendo huevos
+	return Ui.windowOpen() or egg ~= nil and egg.Enabled
 end
 
 -- ¿Estás en tu obra? Los obreros la terminan solos: si estás de compras, la cámara no se va
@@ -995,6 +983,13 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			}, 40)
 			playSound(root, Config.Sounds.Cash, 0.9, 1)
 		end
+	elseif kind == "fused" then
+		local id, v, made = ...
+		showPrize(made > 1 and "¡" .. made .. " FUSIONES!" or "¡FUSIÓN!", Pets.FullName(id, v), v == 1 and Color3.fromRGB(170, 104, 12) or Color3.fromRGB(150, 50, 170), PetModels.BuildPet(Pets.Get(id), v), true)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			playSound(root, Config.Sounds.LevelUp, 0.8, 1.1)
+		end
 	elseif kind == "nobuy" then
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -1015,12 +1010,25 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			TextStrokeTransparency = 1,
 		}):Play()
 		Debris:AddItem(float, 1)
-	elseif kind == "statup" or kind == "rebirth" or kind == "golden" or kind == "achievement" then
+	elseif kind == "statup" or kind == "rebirth" or kind == "golden" or kind == "achievement" or kind == "lucky" or kind == "eggcomplete" or kind == "petjackpot" then
 		local turn = math.max(os.clock(), bannerFreeAt)
 		bannerFreeAt = turn + 2.2
 		task.wait(turn - os.clock())
 		local text
-		if kind == "golden" then
+		local color = kind == "rebirth" and Color3.fromRGB(120, 230, 255) or Color3.fromRGB(255, 170, 60)
+		if kind == "lucky" then
+			text, color = "🍀 ¡HORA DE LA SUERTE! x" .. (...) .. " 🍀", Color3.fromRGB(130, 255, 120)
+		elseif kind == "eggcomplete" then
+			text, color = "📖 ¡" .. (...) .. " COMPLETO!  +" .. Pets.IndexBonus * 100 .. " % 💰", Color3.fromRGB(150, 255, 130)
+		elseif kind == "petjackpot" then
+			-- Lo ve todo el servidor: a alguien le ha salido una mítica o una secreta
+			local _, who, id = ...
+			local cfg = Pets.Get(id)
+			local rarity = Pets.Rarities[cfg.rarity]
+			text, color = "🎉 " .. who .. ": ¡" .. cfg.name .. "! (" .. rarity.name .. ")", rarity.color
+			flash(rarity.color, 0.3)
+			confetti(rarity.order >= 6 and 140 or 60)
+		elseif kind == "golden" then
 			text = "🌟 ¡HORA DORADA! DINERO x" .. (...) .. " 🌟"
 		elseif kind == "achievement" then
 			local name, reward = ...
@@ -1034,10 +1042,10 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		end
 		local banner = makeLabel({
 			-- Los logros son largos: más anchos, para que quepan en una línea
-			Size = kind == "achievement" and UDim2.fromOffset(640, 46) or UDim2.fromOffset(520, 70),
+			Size = (kind == "achievement" or kind == "petjackpot" or kind == "eggcomplete") and UDim2.fromOffset(680, 46) or UDim2.fromOffset(520, 70),
 			Position = UDim2.new(0.5, 0, fit() < 1 and 0.4 or 0.32, 0),
 			Text = text,
-			TextColor3 = kind == "rebirth" and Color3.fromRGB(120, 230, 255) or Color3.fromRGB(255, 170, 60),
+			TextColor3 = color,
 		})
 		local scale = Instance.new("UIScale")
 		scale.Scale = 0.3
@@ -1053,7 +1061,7 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			local _, attachment = anchorAt(root.Position, 3)
 			burst(attachment, {
 				Texture = SPARK,
-				Color = ColorSequence.new(kind == "rebirth" and Color3.fromRGB(120, 230, 255) or Color3.fromRGB(255, 170, 60)),
+				Color = ColorSequence.new(color),
 				LightEmission = 1,
 				Size = NumberSequence.new(0.7, 0),
 				Lifetime = NumberRange.new(0.6, 1.2),

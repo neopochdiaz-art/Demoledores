@@ -2,6 +2,7 @@
 	EggShop (cliente): el catálogo de la Tienda de huevos. Se abre al hablar con Lola
 	(atributo OpenEggs). A la izquierda, los 40 huevos; a la derecha, la ficha del
 	elegido, con lo que puede salir, y los botones de comprar x1, x3 y x10.
+	Abajo, la poción de suerte y el botón para abrir los que ya tienes.
 	Los huevos comprados van al inventario (Inventory.client.lua).
 ]]
 
@@ -11,6 +12,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Pets = require(Shared:WaitForChild("Pets"))
 local PetModels = require(Shared:WaitForChild("PetModels"))
 local Ui = require(Shared:WaitForChild("Ui"))
@@ -27,24 +29,49 @@ local window = Ui.window({
 	id = "huevos",
 	gui = "DemoledoresTiendaHuevos",
 	size = Vector2.new(880, 560),
-	title = "🥚 TIENDA DE HUEVOS",
+	title = "TIENDA DE HUEVOS",
+	icon = "huevo",
 	color = Ui.Colors.pink,
 	near = { Pets.ShopPosition, 40 },
 })
-local money = Ui.text(window.header, "", { Size = UDim2.fromOffset(300, 28), Position = UDim2.new(1, -350, 0, 16), TextColor3 = Color3.fromRGB(190, 255, 170), Font = Ui.TITLE, TextXAlignment = Enum.TextXAlignment.Right })
-local list = Ui.grid(window.body, Vector2.new(116, 138), 9, { Size = UDim2.new(1, -350, 1, -12), Position = UDim2.fromOffset(6, 6) })
+local money = Ui.pill(window.header, "moneda", { Size = UDim2.fromOffset(190, 34), Position = UDim2.new(1, -250, 0, 13) })
+local list = Ui.grid(window.body, Vector2.new(116, 138), 9, { Size = UDim2.new(1, -350, 1, -74), Position = UDim2.fromOffset(6, 6) })
 local panel = EggPanel.new(window.body, { Size = UDim2.new(0, 330, 1, -16), Position = UDim2.new(1, -338, 0, 8) })
 
 local selected = nil
 local cards = {}
 local buttons = {}
 
+-- Abajo: poción de suerte y abrir los huevos que ya tienes
+local potion = Ui.button(window.body, "", Ui.Colors.green, { Size = UDim2.new(1, -600, 0, 54), Position = UDim2.new(0, 14, 1, -62) }, function()
+	Remotes:WaitForChild("BuyLuck"):InvokeServer()
+end)
+potion.label.Size = UDim2.new(1, -72, 0.6, 0)
+potion.label.Position = UDim2.new(0, 60, 0.22, 0)
+Ui.icon(potion.face, "suerte", { Size = UDim2.fromOffset(54, 54), Position = UDim2.fromOffset(4, -4), ZIndex = 3 }, true)
+local openButton = Ui.button(window.body, "", Ui.Colors.orange, { Size = UDim2.fromOffset(230, 54), Position = UDim2.new(1, -578, 1, -62) }, function()
+	player:SetAttribute("AbrirInventario", selected and selected.id or "") -- lo mira Inventory
+end)
+
+local function refreshPotion()
+	local left = math.max(0, math.ceil((player:GetAttribute("SuerteHasta") or 0) - workspace:GetServerTimeNow()))
+	local price = Config.ItemPrice({ priceShare = Pets.Luck.PotionShare }, player:GetAttribute("Level") or 1, player:GetAttribute("Rebirths") or 0)
+	local clock = string.format("%d:%02d", math.floor(left / 60), left % 60)
+	potion.set((left > 0 and clock .. "  +" or "SUERTE x" .. Pets.Luck.Potion .. "  ") .. Pets.Luck.PotionSeconds / 60 .. " min  " .. Ui.short(price) .. " $")
+end
+
 local function refresh()
 	local cash = player:GetAttribute("Money") or 0
 	local rebirths = player:GetAttribute("Rebirths") or 0
 	local ok, owned = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Huevos") or "{}")
 	owned = ok and type(owned) == "table" and owned or {}
-	money.Text = "💰 " .. Ui.short(cash) .. " $"
+	money.Text = Ui.short(cash) .. " $"
+	refreshPotion()
+	local total = 0
+	for _, count in pairs(owned) do
+		total += count
+	end
+	openButton.set("ABRIR (" .. total .. ")", total > 0 and Ui.Colors.orange or Ui.Colors.grey)
 	for egg, card in pairs(cards) do
 		local locked = egg.rebirths > rebirths
 		card.price.Text = locked and "🔒 " .. egg.rebirths .. " REBIRTHS" or Ui.short(egg.price) .. " $"
@@ -131,7 +158,16 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	end
 end)
 player.AttributeChanged:Connect(function(name)
-	if window.gui.Enabled and (name == "Money" or name == "Huevos" or name == "Rebirths") then
+	if window.gui.Enabled and (name == "Money" or name == "Huevos" or name == "Rebirths" or name == "SuerteHasta") then
 		refresh()
+	end
+end)
+-- Cuenta atrás de la suerte (y las probabilidades, cuando empieza o acaba)
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if window.gui.Enabled then
+			refresh()
+		end
 	end
 end)
