@@ -174,6 +174,7 @@ local TRAVEL = {
 	{ "casa", "MI OBRA", Ui.Colors.orange, "plot" },
 	{ "tienda", "TIENDA", Ui.Colors.green, "shop" },
 	{ "huevo", "HUEVOS", Ui.Colors.pink, "pets" },
+	{ "pesa", "GIMNASIO", Ui.Colors.red, "gym" },
 }
 local travelSize = isTouch and 62 or 84
 for i, travel in ipairs(TRAVEL) do
@@ -181,7 +182,7 @@ for i, travel in ipairs(TRAVEL) do
 		Size = UDim2.fromOffset(travelSize, travelSize),
 		AnchorPoint = Vector2.new(1, 0.5),
 		-- A media altura: arriba a la derecha está la lista de jugadores y, en el móvil, abajo el botón de saltar
-		Position = UDim2.new(1, -16, 0.5, (i - 2) * (travelSize + 14) - (isTouch and 40 or 20)),
+		Position = UDim2.new(1, -16, 0.5, (i - 2.5) * (travelSize + 14) - (isTouch and 40 or 20)),
 	}, function()
 		player:SetAttribute("Ventana", "") -- cierra la ventana que haya abierta
 		Remotes.Teleport:FireServer(travel[4])
@@ -194,7 +195,7 @@ end
 ------------------------------------------------------------------
 
 local function eventPill(icon: string, order: number, refresh: (number) -> (boolean, number, string))
-	local text, pill = Ui.pill(gui, icon, isTouch and { Size = UDim2.fromOffset(112, 26), Position = topCenter(340, 102) + UDim2.fromOffset(28 + (order - 1) * 160, 0) } or { Size = UDim2.fromOffset(120, 30), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 138 + (order - 1) * 42) })
+	local text, pill = Ui.pill(gui, icon, isTouch and { Size = UDim2.fromOffset(112, 26), Position = topCenter(340, 102) + UDim2.fromOffset(28 + (order - 1) * 160, 0) } or { Size = UDim2.fromOffset(120, 30), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 186 + (order - 1) * 42) })
 	local scale = Ui.new("UIScale", pill)
 	table.insert(rightSide, pill)
 	task.spawn(function()

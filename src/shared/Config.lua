@@ -183,18 +183,50 @@ Config.Consumables = {
 	},
 }
 
--- Pesas para entrenar la fuerza. La primera la tienen todos; las demás se compran
--- en el inventario. Se lleva una en la mochila y no se pierden con el rebirth.
+-- Pesas: multiplican la Fuerza que ganas al entrenar (en el GIMNASIO o con la pesa en la mano).
+-- La primera la tienen todos; las demás se compran a Bruno, en el gimnasio (o en el inventario).
+-- Se lleva una puesta y no se pierden con el rebirth.
 --   xp = experiencia de Fuerza por levantamiento, plates/size = discos por lado y su tamaño
+local function weight(id, name, xp, price, rebirths, plates, size, color, material)
+	return { id = id, name = name, xp = xp, price = price, rebirths = rebirths, plates = plates, size = size, color = color, material = material }
+end
+local RGB, MAT = Color3.fromRGB, Enum.Material
 Config.Weights = {
-	{ id = "Pesa", name = "Pesa de hierro", xp = 1, price = 0, rebirths = 0, plates = 1, size = 1.4, color = Color3.fromRGB(45, 45, 52) },
-	{ id = "PesaRoja", name = "Pesa roja", xp = 1.5, price = 2000, rebirths = 0, plates = 1, size = 1.7, color = Color3.fromRGB(215, 55, 50) },
-	{ id = "PesaAzul", name = "Pesa azul", xp = 2, price = 12000, rebirths = 0, plates = 2, size = 1.8, color = Color3.fromRGB(50, 120, 230) },
-	{ id = "PesaVerde", name = "Pesa verde", xp = 3, price = 70000, rebirths = 0, plates = 2, size = 2, color = Color3.fromRGB(60, 190, 90) },
-	{ id = "PesaCromo", name = "Pesa de cromo", xp = 4, price = 400000, rebirths = 0, plates = 2, size = 2.2, color = Color3.fromRGB(205, 215, 230), material = Enum.Material.Metal },
-	{ id = "PesaOro", name = "Pesa de oro", xp = 6, price = 2500000, rebirths = 0, plates = 3, size = 2.2, color = Color3.fromRGB(255, 200, 50), material = Enum.Material.Foil },
-	{ id = "PesaLava", name = "Pesa de lava", xp = 9, price = 12000000, rebirths = 3, plates = 3, size = 2.4, color = Color3.fromRGB(255, 95, 30), material = Enum.Material.Neon },
-	{ id = "PesaGalaxia", name = "Pesa galáctica", xp = 14, price = 60000000, rebirths = 8, plates = 3, size = 2.6, color = Color3.fromRGB(150, 80, 255), material = Enum.Material.Neon },
+	weight("Pesa", "Pesa de hierro", 1, 0, 0, 1, 1.4, RGB(45, 45, 52)),
+	weight("PesaLadrillo", "Pesa de ladrillo", 1.3, 800, 0, 1, 1.5, RGB(190, 90, 60), MAT.Brick),
+	weight("PesaRoja", "Pesa roja", 1.6, 2500, 0, 1, 1.7, RGB(215, 55, 50)),
+	weight("PesaTuberia", "Pesa de tubería", 2, 7000, 0, 2, 1.6, RGB(120, 130, 140), MAT.DiamondPlate),
+	weight("PesaAzul", "Pesa azul", 2.5, 15000, 0, 2, 1.8, RGB(50, 120, 230)),
+	weight("PesaHormigon", "Pesa de hormigón", 3, 35000, 0, 2, 1.9, RGB(165, 165, 160), MAT.Concrete),
+	weight("PesaVerde", "Pesa verde", 3.6, 80000, 0, 2, 2, RGB(60, 190, 90)),
+	weight("PesaHielo", "Pesa de hielo", 4.3, 180000, 0, 2, 2, RGB(150, 220, 255), MAT.Ice),
+	weight("PesaCromo", "Pesa de cromo", 5, 400000, 0, 2, 2.2, RGB(205, 215, 230), MAT.Metal),
+	weight("PesaRubi", "Pesa de rubí", 6, 900000, 0, 3, 2.1, RGB(230, 30, 80), MAT.Glass),
+	weight("PesaOro", "Pesa de oro", 7, 2500000, 0, 3, 2.2, RGB(255, 200, 50), MAT.Foil),
+	weight("PesaAcero", "Pesa de acero de viga", 8.5, 6000000, 1, 3, 2.3, RGB(90, 100, 115), MAT.Metal),
+	weight("PesaLava", "Pesa de lava", 10, 12000000, 2, 3, 2.4, RGB(255, 95, 30), MAT.Neon),
+	weight("PesaDiamante", "Pesa de diamante", 12, 25000000, 3, 3, 2.4, RGB(140, 240, 255), MAT.Glass),
+	weight("PesaEsmeralda", "Pesa de esmeralda", 14, 45000000, 4, 3, 2.5, RGB(40, 220, 120), MAT.Glass),
+	weight("PesaGalaxia", "Pesa galáctica", 16, 60000000, 5, 3, 2.6, RGB(150, 80, 255), MAT.Neon),
+	weight("PesaPlasma", "Pesa de plasma", 19, 120000000, 6, 3, 2.6, RGB(255, 80, 220), MAT.Neon),
+	weight("PesaYunque", "Yunque cósmico", 22, 250000000, 8, 4, 2.6, RGB(30, 30, 60), MAT.Neon),
+	weight("PesaSol", "Pesa del sol", 26, 500000000, 10, 4, 2.8, RGB(255, 230, 90), MAT.Neon),
+	weight("PesaInfinita", "Pesa infinita", 32, 1000000000, 12, 4, 3, RGB(255, 255, 255), MAT.Neon),
+}
+
+-- GIMNASIO DE OBRA (GymService): puestos compartidos. Cada repetición da
+-- Fuerza = xp de tu pesa × mult del puesto. Los mejores piden Fuerza o rebirths.
+Config.Gym = {
+	Position = Vector3.new(-104, 0, 0), -- al oeste del parque; la entrada mira a +X (hacia el spawn)
+	Size = Vector3.new(50, 0, 44),
+	RepCooldown = 0.6, -- segundos entre repeticiones
+	Stations = { -- x = posición a lo largo del gimnasio (de la entrada hacia dentro)
+		{ kind = "sacos", name = "Sacos de cemento", mult = 1.5, strength = 1, rebirths = 0, x = 15 },
+		{ kind = "neumatico", name = "Neumático de grúa", mult = 2.5, strength = 8, rebirths = 0, x = 8 },
+		{ kind = "sentadilla", name = "Sentadilla con viga", mult = 4, strength = 20, rebirths = 0, x = 1 },
+		{ kind = "dominadas", name = "Dominadas en andamio", mult = 6, strength = 35, rebirths = 0, x = -6 },
+		{ kind = "banco", name = "Press de banca de obra", mult = 9, strength = 50, rebirths = 1, x = -13 },
+	},
 }
 
 -- Todas las herramientas juntas (mazos + consumibles + pesas)
@@ -364,23 +396,22 @@ Config.Combo = {
 	MaxMultiplier = 5,
 }
 
--- Estadísticas: suben de nivel con experiencia (XP) entrenando.
---   Fuerza:      más daño con todo. Se entrena con la pesa y rompiendo bloques.
---   Resistencia: más stamina para esprintar. Se entrena esprintando.
---   Velocidad:   esprintas más rápido. Se entrena esprintando.
+-- Estadísticas: suben de nivel con experiencia (XP).
+--   Fuerza:      más daño con todo. Se entrena en el GIMNASIO, con la pesa y rompiendo bloques.
+--   Resistencia: tu estamina para esprintar (más y se recarga antes). Sube sola corriendo.
+-- (Velocidad ya no existe: lo que tuviera una partida guardada se ignora.)
 Config.Stats = {
-	Order = { "Fuerza", "Resistencia", "Velocidad" },
+	Order = { "Fuerza", "Resistencia" },
 	MaxLevel = 100,
 	Info = {
-		Fuerza = { icon = "💪", how = "Levanta la pesa y rompe bloques" },
-		Resistencia = { icon = "❤️", how = "Corre (con Shift o el botón 🏃)" },
-		Velocidad = { icon = "⚡", how = "Corre (con Shift o el botón 🏃)" },
+		Fuerza = { icon = "💪", how = "Entrena en el GIMNASIO, levanta la pesa y rompe bloques" },
+		Resistencia = { icon = "❤️", how = "Corre (Shift o el botón 🏃): sube sola" },
 	},
 	DamagePerStrength = 0.04, -- +4 % de daño por cada nivel de Fuerza
 	StaminaPerLevel = 5, -- +5 de stamina máxima por nivel de Resistencia
-	SpeedPerLevel = 0.2, -- +0.2 de velocidad al esprintar por nivel de Velocidad
+	RegenPerLevel = 0.02, -- +2 % de recarga de stamina por nivel de Resistencia
 	XpPerBlock = 0.5, -- XP de Fuerza por bloque roto
-	XpPerSprintSecond = 1, -- XP de Resistencia y Velocidad por segundo esprintando
+	XpPerSprintSecond = 1, -- XP de Resistencia por segundo esprintando
 }
 
 -- XP necesaria para pasar del nivel "level" al siguiente
@@ -391,8 +422,7 @@ end
 -- Correr
 Config.Sprint = {
 	WalkSpeed = 16,
-	SprintSpeed = 24, -- con Velocidad nivel 1
-	MaxSprintSpeed = 44,
+	SprintSpeed = 26, -- igual para todos
 	BaseStamina = 100,
 	Drain = 20, -- stamina por segundo esprintando
 	Regen = 18, -- stamina por segundo descansando

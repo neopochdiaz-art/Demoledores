@@ -652,7 +652,9 @@ player:GetAttributeChangedSignal("AbrirInventario"):Connect(function()
 		return
 	end
 	player:SetAttribute("AbrirInventario", nil)
-	if id ~= "" then
+	if id == "pesas" then -- Bruno, en el gimnasio
+		current = "pesas"
+	elseif id ~= "" then
 		current = "huevos"
 		selectedEgg = Pets.GetEgg(id) or selectedEgg
 	elseif window.gui.Enabled then

@@ -23,6 +23,7 @@ local WorkerService = require(script.Parent.WorkerService)
 local FriendService = require(script.Parent.FriendService)
 local PassService = require(script.Parent.PassService)
 local PetService = require(script.Parent.PetService)
+local GymService = require(script.Parent.GymService)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
@@ -250,8 +251,13 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 	elseif where == "pets" then
 		local position = Pets.ShopPosition + Vector3.new(0, 4, Pets.ShopSize.Z / 2 + 8)
 		target = CFrame.lookAt(position, position - Vector3.zAxis)
+	elseif where == "gym" then
+		local G = Config.Gym
+		local position = G.Position + Vector3.new(G.Size.X / 2 + 6, 4, 0)
+		target = CFrame.lookAt(position, position - Vector3.xAxis)
 	end
 	if target then
+		GymService.Leave(player) -- si estaba entrenando, se levanta
 		character:PivotTo(target)
 	end
 end)
@@ -272,6 +278,7 @@ WorkerService.Start()
 FriendService.Start(BuildingService.SendProgressTo) -- la paga que se ve cambia con el bonus
 PassService.Start(BuildingService.SendProgressTo)
 PetService.Start()
+GymService.Start()
 -- Tras un rebirth: obra nueva desde el primer contrato y mochila nueva
 StatService.OnRebirth(function(player: Player)
 	BuildingService.ReleasePlot(player)

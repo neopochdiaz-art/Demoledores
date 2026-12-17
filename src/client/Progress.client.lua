@@ -106,12 +106,12 @@ end)
 -- Estadísticas
 ------------------------------------------------------------------
 
-local STAT_ICONS = { Fuerza = { "pesa", Ui.Colors.red }, Resistencia = { "corazon", Ui.Colors.pink }, Velocidad = { "rayo", Ui.Colors.yellow } }
+local STAT_ICONS = { Fuerza = { "pesa", Ui.Colors.red }, Resistencia = { "corazon", Ui.Colors.pink } }
 
 local statsWindow = Ui.window({
 	id = "stats",
 	gui = "DemoledoresStats",
-	size = Vector2.new(640, 88 + #Config.Stats.Order * 118),
+	size = Vector2.new(640, 160 + #Config.Stats.Order * 118),
 	title = "ESTADÍSTICAS",
 	icon = "pesa",
 	color = Ui.Colors.red,
@@ -137,18 +137,28 @@ local function refreshStats()
 		local need = Config.XpToNext(level)
 		local maxed = level >= S.MaxLevel
 		row.title.Text = string.upper(name) .. " · NIVEL " .. level
-		row.bar.set(maxed and 1 or xp / need, maxed and "MÁX" or xp .. " / " .. need .. " XP")
+		row.bar.set(maxed and 1 or xp / need, maxed and "MÁX" or math.floor(xp) .. " / " .. need .. " XP")
 		if name == "Fuerza" then
 			row.effect.Text = "+" .. math.floor((level - 1) * S.DamagePerStrength * 100 + 0.5) .. " % de daño"
-		elseif name == "Resistencia" then
-			row.effect.Text = "Aguante al correr: " .. (Config.Sprint.BaseStamina + (level - 1) * S.StaminaPerLevel)
 		else
-			local speed = math.min(Config.Sprint.MaxSprintSpeed, Config.Sprint.SprintSpeed + (level - 1) * S.SpeedPerLevel)
-			row.effect.Text = "Velocidad al correr: " .. (math.floor(speed * 10) / 10)
+			row.effect.Text = "Estamina " .. (Config.Sprint.BaseStamina + (level - 1) * S.StaminaPerLevel) .. " · recarga +" .. math.floor((level - 1) * S.RegenPerLevel * 100 + 0.5) .. " %"
 		end
 	end
 end
-statsWindow.onOpen = refreshStats
+-- Abajo: tu pesa y el viaje al gimnasio
+local weightText = Ui.text(statsWindow.body, "", { Size = UDim2.new(0.5, -30, 0, 26), Position = UDim2.new(0, 20, 1, -58), TextXAlignment = LEFT, TextColor3 = Ui.Colors.yellow })
+Ui.button(statsWindow.body, "IR AL GIMNASIO", Ui.Colors.red, { Size = UDim2.new(0.5, -30, 0, 56), Position = UDim2.new(0.5, 10, 1, -70) }, function()
+	statsWindow.close()
+	Remotes.Teleport:FireServer("gym")
+end)
+local function refreshWeight()
+	local cfg = Config.GetTool(player:GetAttribute("PesaPuesta") or "")
+	weightText.Text = cfg and "🏋️ " .. cfg.name .. " · x" .. cfg.xp or ""
+end
+statsWindow.onOpen = function()
+	refreshStats()
+	refreshWeight()
+end
 player.AttributeChanged:Connect(function(name)
 	if statsWindow.gui.Enabled and string.sub(name, 1, 4) == "Stat" then
 		refreshStats()

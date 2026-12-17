@@ -3,7 +3,7 @@
 
 	- El jugador pide correr (Shift o el botón del móvil) con Remotes.Sprint.
 	  El servidor decide la velocidad y gasta la stamina, así nadie hace trampas.
-	- Correr entrena la Resistencia (más stamina) y la Velocidad (corres más).
+	- Correr entrena la Resistencia: más stamina y se recarga antes.
 	- La stamina se le enseña al jugador con los atributos Stamina y MaxStamina.
 	- Remotes.Rebirth: hace el rebirth si cumple los requisitos.
 ]]
@@ -27,9 +27,9 @@ local function maxStamina(player: Player): number
 	return Config.Sprint.BaseStamina + (level - 1) * Config.Stats.StaminaPerLevel
 end
 
-local function sprintSpeed(player: Player): number
-	local level = DataService.GetStatLevel(player, "Velocidad")
-	return math.min(Config.Sprint.MaxSprintSpeed, Config.Sprint.SprintSpeed + (level - 1) * Config.Stats.SpeedPerLevel)
+-- Recarga de la stamina por segundo (la Resistencia la acelera)
+local function regen(player: Player): number
+	return Config.Sprint.Regen * (1 + (DataService.GetStatLevel(player, "Resistencia") - 1) * Config.Stats.RegenPerLevel)
 end
 
 local function getState(player: Player)
@@ -42,11 +42,9 @@ local function getState(player: Player)
 end
 
 local function trainSprint(player: Player)
-	for _, stat in ipairs({ "Resistencia", "Velocidad" }) do
-		local level = DataService.AddXp(player, stat, Config.Stats.XpPerSprintSecond)
-		if level then
-			Remotes.Effects:FireClient(player, "statup", stat, level)
-		end
+	local level = DataService.AddXp(player, "Resistencia", Config.Stats.XpPerSprintSecond)
+	if level then
+		Remotes.Effects:FireClient(player, "statup", "Resistencia", level)
 	end
 end
 
@@ -63,7 +61,8 @@ local function step(dt: number)
 			if s.exhausted and s.stamina >= S.MinToRestart then
 				s.exhausted = false
 			end
-			local sprinting = s.wants and moving and not s.exhausted and s.stamina > 0
+			local training = player:GetAttribute("Puesto") ~= nil -- en un puesto del gimnasio, quieto
+			local sprinting = s.wants and moving and not s.exhausted and s.stamina > 0 and not training
 			if sprinting then
 				s.stamina = math.max(0, s.stamina - S.Drain * dt)
 				s.lastSprint = now
@@ -76,9 +75,9 @@ local function step(dt: number)
 					s.exhausted = true
 				end
 			elseif now - s.lastSprint >= S.RegenDelay then
-				s.stamina = math.min(top, s.stamina + S.Regen * dt)
+				s.stamina = math.min(top, s.stamina + regen(player) * dt)
 			end
-			local speed = if sprinting then sprintSpeed(player) else S.WalkSpeed
+			local speed = if training then 0 elseif sprinting then S.SprintSpeed else S.WalkSpeed
 			if humanoid.WalkSpeed ~= speed then
 				humanoid.WalkSpeed = speed
 			end
