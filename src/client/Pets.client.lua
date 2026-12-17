@@ -17,7 +17,7 @@ local PetModels = require(Shared:WaitForChild("PetModels"))
 local player = Players.LocalPlayer
 
 local VIEW_DISTANCE = 150 -- más lejos no se dibujan
-local SIZE = 0.78
+local SIZE = 0.62 -- pequeñas, como en los juegos grandes: que no tapen tu obra
 local FEET = 1.58 * SIZE -- de los pies al centro de la mascota
 local SLOTS = {
 	Vector3.new(-3.4, 0, 3.4), Vector3.new(3.4, 0, 3.4), Vector3.new(0, 0, 5.2),
@@ -60,7 +60,7 @@ local function refresh(owner: Player, root: BasePart)
 			old[uid] = nil
 		elseif cfg then
 			local model = PetModels.BuildPet(cfg, saved.v)
-			local size = cfg.rarity == "Secreto" and 1.45 or cfg.rarity == "Mitico" and 1.2 or 1
+			local size = cfg.rarity == "Secreto" and 1.3 or cfg.rarity == "Mitico" and 1.12 or 1
 			PetModels.Scale(model, SIZE * size)
 			model.Parent = folder
 			table.insert(pets, {

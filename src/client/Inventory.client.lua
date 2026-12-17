@@ -174,12 +174,15 @@ do
 	local strip = Ui.panel(page, Color3.fromRGB(48, 54, 116), 12, { Size = UDim2.new(1, -346, 0, 46), Position = UDim2.new(0, 3, 1, -48) })
 	Ui.outline(strip, 3)
 	Ui.icon(strip, "papelera", { Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(6, 4) }, true)
-	Ui.text(strip, "Borrar solas:", { Size = UDim2.fromOffset(98, 24), Position = UDim2.fromOffset(48, 11) })
+	Ui.text(strip, "Borrar\nsolas", { Size = UDim2.fromOffset(54, 36), Position = UDim2.fromOffset(44, 5) })
 	local toggles = {}
+	local WIDTHS, x = { 0.2, 0.18, 0.2, 0.42 }, 0 -- LEGENDARIO es largo: más sitio
 	for i, rarity in ipairs(Pets.AutoDelete) do
-		toggles[rarity] = Ui.button(strip, Pets.Rarities[rarity].name, Ui.Colors.dark, { Size = UDim2.new(0.25, -44, 0, 34), Position = UDim2.new((i - 1) * 0.25, 152 - (i - 1) * 38, 0, 6) }, function()
+		local w = WIDTHS[i]
+		toggles[rarity] = Ui.button(strip, Pets.Rarities[rarity].name, Ui.Colors.dark, { Size = UDim2.new(w, -104 * w - 6, 0, 34), Position = UDim2.new(x, 104 * (1 - x), 0, 6) }, function()
 			Remotes:WaitForChild("AutoDeletePets"):InvokeServer(rarity, not readSet("AutoBorrar")[rarity])
 		end)
+		x += w
 	end
 
 	tabs.huevos.refresh = function()
