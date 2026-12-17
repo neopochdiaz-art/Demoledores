@@ -590,6 +590,10 @@ local function onSwing(player: Player, target)
 		local strength = DataService.GetStatLevel(player, "Fuerza")
 		cfg = table.clone(cfg)
 		cfg.damage *= 1 + (strength - 1) * Config.Stats.DamagePerStrength
+		if cfg.kind == "hammer" and math.random() < Config.Crit.Chance then
+			cfg.crit = true
+			cfg.damage *= Config.Crit.Multiplier
+		end
 	end
 
 	local origin = head.Position
@@ -685,7 +689,7 @@ function ToolService.Start()
 	Remotes.BuyTool.OnServerInvoke = function(player, toolId, count)
 		local ok, message = ToolService.Buy(player, toolId, count)
 		Remotes.Notify:FireClient(player, message)
-		Remotes.Effects:FireClient(player, ok and "buy" or "nobuy")
+		Remotes.Effects:FireClient(player, ok and "buy" or "nobuy", toolId)
 		return ok, message
 	end
 

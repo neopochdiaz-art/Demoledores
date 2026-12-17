@@ -1586,7 +1586,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 		end
 	end
 	if touchedOwn and not tool.explosive then
-		Remotes.Effects:FireAllClients("hit", position, broken, glass, player.UserId, damage)
+		Remotes.Effects:FireAllClients("hit", position, broken, glass, player.UserId, damage, tool.crit)
 	end
 	return broken, gold
 end
@@ -1603,8 +1603,9 @@ function BuildingService.IsWorkerTarget(player: Player, part: BasePart): boolean
 end
 
 -- Bloque de la fachada más cercano para un obrero, y dónde se pone para picarlo.
--- taken = bloques que ya están picando sus compañeros
-function BuildingService.FindWorkerTarget(player: Player, from: Vector3, taken): (BasePart?, Vector3?)
+-- taken = bloques que ya están picando sus compañeros; stands = dónde están ellos
+-- Devuelve { part, stand, length = lo que anda, center, ring } o nil
+function BuildingService.FindWorkerTarget(player: Player, from: Vector3, taken, stands)
 	local building = nil
 	for _, plot in ipairs(plots) do
 		if plot.owner == player then
@@ -1612,12 +1613,13 @@ function BuildingService.FindWorkerTarget(player: Player, from: Vector3, taken):
 		end
 	end
 	if not building then
-		return nil, nil
+		return nil
 	end
 	local center = building.plot.center
 	local halfX = building.contract.width * B.CellSize / 2
 	local halfZ = building.contract.depth * B.CellSize / 2
-	local best, bestStand, bestCost = nil, nil, math.huge
+	local ring = Vector3.new(halfX + 2.8, 0, halfZ + 2.8) -- por donde andan, alrededor
+	local best, bestCost = nil, math.huge
 	for part in pairs(building.parts) do
 		if taken[part] or not BuildingService.IsWorkerTarget(player, part) then
 			continue
@@ -1628,19 +1630,33 @@ function BuildingService.FindWorkerTarget(player: Player, from: Vector3, taken):
 			continue -- está por dentro
 		end
 		-- Se pone fuera, delante de la cara que da a la calle
-		local stand
+		local stand, side
 		if gapX < gapZ then
-			stand = center + Vector3.new(math.sign(offset.X) * (halfX + 2.8), 0, offset.Z)
+			side = Vector3.new(0, 0, offset.Z > 0 and -3 or 3)
+			stand = center + Vector3.new(math.sign(offset.X) * ring.X, 0, offset.Z)
 		else
-			stand = center + Vector3.new(offset.X, 0, math.sign(offset.Z) * (halfZ + 2.8))
+			side = Vector3.new(offset.X > 0 and -3 or 3, 0, 0)
+			stand = center + Vector3.new(offset.X, 0, math.sign(offset.Z) * ring.Z)
 		end
 		-- Lo alto cuesta mucho más: primero lo que tienen a mano
-		local cost = (stand - from).Magnitude + math.max(0, offset.Y - 4) * 12
-		if cost < bestCost then
-			best, bestStand, bestCost = part, stand, cost
+		local extra = math.max(0, offset.Y - 4) * 12
+		if (stand - from).Magnitude + extra >= bestCost then
+			continue
+		end
+		-- Y cada uno en su sitio, sin meterse dentro de un compañero
+		for _, other in ipairs(stands) do
+			if (stand - other).Magnitude < 2.5 then
+				stand += side -- se pone a su lado
+				extra += 15
+			end
+		end
+		local _, length = Config.WorkerRoute(center, ring, from, stand)
+		if length + extra < bestCost then
+			best = { part = part, stand = stand, length = length, center = center, ring = ring }
+			bestCost = length + extra
 		end
 	end
-	return best, bestStand
+	return best
 end
 
 -- Golpe de un obrero a un solo bloque. Devuelve el dinero que vale si lo rompe.

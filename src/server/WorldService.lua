@@ -8,7 +8,7 @@
 	- Lo que se mueve (coches, gente, barcos, globos, pájaros, dirigible, brazo de la
 	  grúa) lo crea cada jugador en su pantalla: src/client/World.client.lua.
 	- Zonas libres: las 8 parcelas (Config.Building.PlotPositions, filas de Z 47 a 103
-	  y de -103 a -47), la tienda (X de 27 a 53, Z de -11 a 11) y el panel (-26, 11, -6).
+	  y de -103 a -47), la tienda (X de 27 a 61, Z de -20 a 20) y el panel (-26, 11, -6).
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -24,7 +24,7 @@ local ROAD_HALF_X = 160
 local ROAD_Z_MIN = -130
 local ROAD_Z_MAX = 130
 local ROAD_WIDTH = 24
-local CRANE = Vector3.new(88, 0, 0)
+local CRANE = Vector3.new(128, 0, 0)
 local CRANE_HEIGHT = 80
 local SEA_Z = 152 -- aquí empieza la playa; más allá, el mar
 local SEA_LEVEL = -3
@@ -187,8 +187,8 @@ local function buildGround(world)
 	end
 
 	-- Ni debajo de la tienda
-	local shop = Config.Shop.Position
-	fill(shop.X - 16, shop.X + 15, shop.Z - 13, shop.Z + 13, -12, -0.1, M.LeafyGrass)
+	local shop, size = Config.Shop.Position, Config.Shop.Size
+	fill(shop.X - size.X / 2 - 3, shop.X + size.X / 2 + 2, shop.Z - size.Z / 2 - 2, shop.Z + size.Z / 2 + 2, -12, -0.1, M.LeafyGrass)
 
 	if not terrain:FindFirstChildOfClass("Clouds") then
 		local clouds = Instance.new("Clouds")
@@ -250,7 +250,9 @@ local function buildPlaza(world)
 	-- Farolas de los paseos
 	for _, side in ipairs({ -1, 1 }) do
 		for _, x in ipairs({ -88, -52, -15, 15, 52, 88 }) do
-			plazaLamp(plaza, x, side * 26.5)
+			if x < 80 then -- ahí está el parque de huevos
+				plazaLamp(plaza, x, side * 26.5)
+			end
 		end
 		for _, z in ipairs({ 62, 88 }) do
 			plazaLamp(plaza, -6.2, side * z)
@@ -338,7 +340,7 @@ local function buildPlaza(world)
 
 	-- Jardineras con flores junto a la plaza
 	for _, side in ipairs({ -1, 1 }) do
-		for _, x in ipairs({ -70, -34, 34, 70 }) do
+		for _, x in ipairs({ -70, -34, 34 }) do
 			local box = group(plaza, "Jardinera")
 			block(box, Vector3.new(13, 1.2, 3.4), CFrame.new(x, 0.6, side * 25), Color3.fromRGB(225, 215, 198), M.Marble, true, true)
 			block(box, Vector3.new(12.4, 0.3, 2.8), CFrame.new(x, 1.15, side * 25), Color3.fromRGB(95, 70, 50), M.Ground)
@@ -510,8 +512,8 @@ local CLEAR = {
 	{ -118, 60, -9, 9 },
 	{ -28, 28, -28, 28 }, -- plaza redonda
 	{ -84, -40, -22, 22 }, -- fuente
-	{ 18, 62, -20, 20 }, -- tienda
-	{ 60, 125, -28, 28 }, -- material de obra
+	{ 18, 64, -22, 22 }, -- tienda
+	{ 60, 125, -28, 28 }, -- parque de huevos
 }
 local function isClear(x: number, z: number): boolean
 	if math.abs(z) > 44 then
@@ -633,7 +635,7 @@ local function buildPark(world)
 	end
 end
 
--- Grúa (la parte de arriba gira y la mueve el cliente) y material de obra
+-- Grúa (la parte de arriba gira y la mueve el cliente)
 local function buildConstruction(world)
 	local yellow = Color3.fromRGB(250, 190, 40)
 	local crane = group(world, "Grua")
@@ -652,27 +654,8 @@ local function buildConstruction(world)
 		end
 	end
 
-	local yard = group(world, "Material")
+	-- Suelo del parque de huevos (lo demás lo pone PetService)
 	fill(64, 112, -26, 26, -12, -0.05, M.Ground)
-	-- Caseta de los obreros
-	block(yard, Vector3.new(9, 8, 16), CFrame.new(104, 4.4, -14), Color3.fromRGB(60, 130, 190), M.DiamondPlate, true, true)
-	block(yard, Vector3.new(9.8, 0.6, 16.8), CFrame.new(104, 8.7, -14), Color3.fromRGB(235, 235, 235), M.Metal, true)
-	block(yard, Vector3.new(0.3, 5.6, 3), CFrame.new(99.4, 3.2, -18), Color3.fromRGB(235, 235, 235), M.Metal)
-	block(yard, Vector3.new(0.3, 2.6, 5), CFrame.new(99.4, 5, -11.5), Color3.fromRGB(255, 220, 150), M.Neon)
-	-- Tubos apilados
-	for _, tube in ipairs({ { 0, 1.5 }, { 3, 1.5 }, { 1.5, 4.1 } }) do
-		local pipe = block(yard, Vector3.new(14, 3, 3), CFrame.new(102, tube[2], 17 + tube[1]), Color3.fromRGB(215, 120, 60), M.Metal, true, true)
-		pipe.Shape = Enum.PartType.Cylinder
-	end
-	-- Palés de ladrillos y montón de arena
-	for i = 0, 2 do
-		block(yard, Vector3.new(4, 3, 4), CFrame.new(82 + i * 5, 1.9, -20), Color3.fromRGB(185, 95, 70), M.Brick, true, true)
-		block(yard, Vector3.new(4.4, 0.4, 4.4), CFrame.new(82 + i * 5, 0.2, -20), Color3.fromRGB(160, 120, 75), M.Wood)
-	end
-	ball(yard, 16, Vector3.new(72, -4, -16), Color3.fromRGB(225, 195, 135), M.Sand, true)
-	ball(yard, 11, Vector3.new(66, -3, -9), Color3.fromRGB(215, 185, 125), M.Sand, true)
-
-	model(yard, "Excavadora", CFrame.new(78, 0, 15) * CFrame.Angles(0, math.rad(35), 0), 1, true)
 end
 
 function WorldService.Start()

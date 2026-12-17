@@ -11,8 +11,9 @@ local Pets = {}
 
 Pets.MaxEquipped = 3 -- mascotas que te siguen a la vez
 Pets.MaxInventory = 60 -- mascotas guardadas como máximo
-Pets.StandPosition = Vector3.new(0, 0, -40) -- centro del parque de huevos (delante del punto de aparición)
-Pets.PerRow = 8 -- huevos por fila en el parque (5 filas de 8)
+Pets.StandPosition = Vector3.new(88, 0, 21) -- centro de la primera fila (detrás de la tienda); las demás van hacia -Z
+Pets.PerRow = 6 -- huevos por fila en el parque (7 filas)
+Pets.Spacing = Vector3.new(8, 0, 7.4) -- separación entre huevos (X) y entre filas (Z)
 
 -- Rarezas: color del nombre y del brillo
 Pets.Rarities = {

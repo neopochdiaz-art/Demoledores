@@ -132,6 +132,7 @@ local function topCenter(width: number, y: number): UDim2
 end
 local card = panel(gui, isTouch and { Size = UDim2.fromOffset(320, 62), Position = topCenter(320, -60) } or { Size = UDim2.fromOffset(250, 104), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 0.5, -6) })
 local moneyLabel = label(card, "💰 0 $", {
+	Name = "Dinero", -- Effects manda aquí las monedas
 	Size = isTouch and UDim2.new(0.5, -16, 0, 36) or UDim2.new(1, -24, 0, 40),
 	Position = UDim2.fromOffset(12, 8),
 	Font = TITLE_FONT,
@@ -147,6 +148,10 @@ local _, levelFill = bar(card, { Size = UDim2.new(1, -24, 0, 14), Position = isT
 
 local formatMoney = Config.FormatMoney
 
+-- Salta un poco cada vez que sumas dinero
+local moneyPop = Instance.new("UIScale")
+moneyPop.Parent = moneyLabel
+
 local shownMoney = 0
 local moneyTween = nil
 local counter = Instance.new("NumberValue")
@@ -161,6 +166,13 @@ local function refreshMoney()
 		moneyTween:Cancel()
 	end
 	counter.Value = shownMoney
+	if target > shownMoney then
+		-- Espera a que lleguen las monedas
+		task.delay(0.35, function()
+			moneyPop.Scale = 1.18
+			TweenService:Create(moneyPop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end)
+	end
 	moneyTween = TweenService:Create(counter, TweenInfo.new(0.4, Enum.EasingStyle.Quad), { Value = target })
 	moneyTween:Play()
 end
@@ -472,17 +484,15 @@ local function ownedSet()
 	return owned
 end
 
+local shopSigns = {} -- carteles y botones de comprar: con 40 mazos, buscarlos cada vez costaba
+
 local function refreshShopSigns()
-	local shop = workspace:FindFirstChild("Tienda")
-	if not shop then
-		return
-	end
 	local owned = ownedSet()
 	local money = player:GetAttribute("Money") or 0
 	local function itemPrice(item)
 		return Config.ItemPrice(item, player:GetAttribute("Level") or 1, player:GetAttribute("Rebirths") or 0)
 	end
-	for _, billboard in ipairs(shop:GetDescendants()) do
+	for _, billboard in ipairs(shopSigns) do
 		-- Botones de comprar explosivos
 		if billboard:IsA("ProximityPrompt") and billboard:GetAttribute("Count") then
 			local count = billboard:GetAttribute("Count")
@@ -511,9 +521,29 @@ local function refreshShopSigns()
 		end
 	end
 end
-player.AttributeChanged:Connect(refreshShopSigns)
+player.AttributeChanged:Connect(function(name)
+	if name == "Money" or name == "OwnedTools" or name == "Rebirths" or name == "Level" or string.find(name, "^Item_") then
+		refreshShopSigns()
+	end
+end)
 task.spawn(function()
-	workspace:WaitForChild("Tienda", 30)
+	local shop = workspace:WaitForChild("Tienda", 30)
+	local function add(item)
+		if item:GetAttribute("ToolId") then
+			table.insert(shopSigns, item)
+		end
+	end
+	if shop then
+		for _, item in ipairs(shop:GetDescendants()) do
+			add(item)
+		end
+		shop.DescendantAdded:Connect(function(item)
+			task.defer(function()
+				add(item)
+				refreshShopSigns()
+			end)
+		end)
+	end
 	refreshShopSigns()
 end)
 

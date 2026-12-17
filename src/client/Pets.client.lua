@@ -373,13 +373,13 @@ end)
 local windowScale = Instance.new("UIScale")
 windowScale.Parent = window
 local title = label(window, "🐾 MASCOTAS", {
-	Size = UDim2.new(1, -90, 0, 34),
+	Size = UDim2.new(1, -264, 0, 34),
 	Position = UDim2.fromOffset(20, 12),
 	Font = TITLE_FONT,
 	TextColor3 = Color3.fromRGB(255, 170, 220),
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
-local hint = label(window, "Pulsa una mascota para ponértela o quitártela. Los huevos están delante de la plaza.", {
+local hint = label(window, "Pulsa una mascota para ponértela o quitártela. Los huevos están detrás de la tienda.", {
 	Size = UDim2.new(1, -40, 0, 16),
 	Position = UDim2.fromOffset(20, 50),
 	Font = Enum.Font.GothamMedium,
@@ -398,6 +398,21 @@ close.Parent = window
 label(close, "X", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.16), Font = TITLE_FONT })
 close.Activated:Connect(function()
 	window.Visible = false
+end)
+
+-- Viaje rápido al parque de huevos (Main lo mueve en el servidor)
+local travel = Instance.new("TextButton")
+travel.Size = UDim2.fromOffset(170, 40)
+travel.Position = UDim2.new(1, -232, 0, 10)
+travel.BackgroundColor3 = Color3.new(1, 1, 1)
+travel.Text = ""
+gradient(travel, Color3.fromRGB(255, 190, 60), Color3.fromRGB(210, 120, 30))
+decorate(travel, 10)
+travel.Parent = window
+label(travel, "🥚 IR A LOS HUEVOS", { Size = UDim2.new(1, -14, 1, -14), Position = UDim2.fromOffset(7, 7), Font = TITLE_FONT })
+travel.Activated:Connect(function()
+	window.Visible = false
+	Remotes:WaitForChild("Teleport"):FireServer("pets")
 end)
 
 local list = Instance.new("ScrollingFrame")

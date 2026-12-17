@@ -55,7 +55,7 @@ end
 
 local function nearEggs(player: Player): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and (root.Position - (Pets.StandPosition + Vector3.new(0, 0, -20))).Magnitude < 60
+	return root ~= nil and (root.Position - (Pets.StandPosition + Vector3.new(0, 0, -22))).Magnitude < 45
 end
 
 -- Abre un huevo. Devuelve: éxito, id de la mascota o mensaje de error
@@ -157,17 +157,18 @@ local function buildStand()
 		return p
 	end
 	local center = Pets.StandPosition
-	-- Parque en cuadrícula: 8 huevos por fila, los caros (y con rebirth) al fondo
+	-- Parque en cuadrícula: Pets.PerRow huevos por fila, los caros (y con rebirth) al fondo
 	local perRow = Pets.PerRow
 	local rows = math.ceil(#Pets.Eggs / perRow)
-	local width = perRow * 9
-	part({ Name = "Suelo", Size = Vector3.new(width + 6, 0.4, rows * 10 + 6), CFrame = CFrame.new(center + Vector3.new(0, 0.05, -(rows - 1) * 5)), Color = Color3.fromRGB(70, 78, 110), Material = Enum.Material.Pebble })
+	local gap = Pets.Spacing
+	local width = perRow * gap.X
+	part({ Name = "Suelo", Size = Vector3.new(width + 2, 0.4, rows * gap.Z + 1), CFrame = CFrame.new(center + Vector3.new(0, 0.05, -(rows - 1) * gap.Z / 2)), Color = Color3.fromRGB(70, 78, 110), Material = Enum.Material.Pebble })
 	for i, egg in ipairs(Pets.Eggs) do
 		local col = (i - 1) % perRow
 		local row = math.floor((i - 1) / perRow)
-		local at = center + Vector3.new((col - (perRow - 1) / 2) * 9, 0, -row * 10)
-		part({ Name = "Pedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 6, 6), CFrame = CFrame.new(at + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(44, 52, 78) })
-		part({ Name = "Aro", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 6.4, 6.4), CFrame = CFrame.new(at + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = egg.color, Material = Enum.Material.Neon })
+		local at = center + Vector3.new((col - (perRow - 1) / 2) * gap.X, 0, -row * gap.Z)
+		part({ Name = "Pedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 4.4, 4.4), CFrame = CFrame.new(at + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(44, 52, 78) })
+		part({ Name = "Aro", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 4.8, 4.8), CFrame = CFrame.new(at + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = egg.color, Material = Enum.Material.Neon })
 		local shell = part({ Name = egg.id, Shape = Enum.PartType.Ball, Size = Vector3.new(3.6, 3.6, 3.6), CFrame = CFrame.new(at + Vector3.new(0, 3.6, 0)), Color = egg.color, Material = egg.material or Enum.Material.SmoothPlastic, CanCollide = false })
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
@@ -176,9 +177,9 @@ local function buildStand()
 		shell:SetAttribute("Huevo", egg.id) -- Pets.client.lua lo hace flotar y girar
 
 		local sign = Instance.new("BillboardGui")
-		sign.Size = UDim2.fromOffset(220, 70)
+		sign.Size = UDim2.fromScale(7, 2) -- en studs: de lejos se ve pequeño y no pisa a los demás
 		sign.StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0)
-		sign.MaxDistance = 60
+		sign.MaxDistance = 28
 		sign.Parent = shell
 		local function text(t, y, h, color, font)
 			local l = Instance.new("TextLabel")
@@ -206,19 +207,21 @@ local function buildStand()
 	end
 	-- Cartel grande encima
 	local board = part({ Name = "CartelHuevos", Size = Vector3.new(width, 5, 0.4), CFrame = CFrame.new(center + Vector3.new(0, 12, 5)), Color = Color3.fromRGB(30, 34, 50) })
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 30
-	gui.Parent = board
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 1)
-	title.Font = Enum.Font.LuckiestGuy
-	title.TextScaled = true
-	title.TextColor3 = Color3.fromRGB(255, 205, 60)
-	title.Text = "🥚 HUEVOS DE MASCOTAS 🥚"
-	title.Parent = gui
+	for _, face in ipairs({ Enum.NormalId.Back, Enum.NormalId.Front }) do -- se lee desde el paseo y desde dentro
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.Parent = board
+		local title = Instance.new("TextLabel")
+		title.BackgroundTransparency = 1
+		title.Size = UDim2.fromScale(1, 1)
+		title.Font = Enum.Font.LuckiestGuy
+		title.TextScaled = true
+		title.TextColor3 = Color3.fromRGB(255, 205, 60)
+		title.Text = "🥚 HUEVOS DE MASCOTAS 🥚"
+		title.Parent = gui
+	end
 	for _, side in ipairs({ -width / 2 + 0.5, width / 2 - 0.5 }) do
 		part({ Name = "Poste", Size = Vector3.new(0.6, 14.5, 0.6), CFrame = CFrame.new(center + Vector3.new(side, 7.25, 5)), Color = Color3.fromRGB(60, 60, 70) })
 	end

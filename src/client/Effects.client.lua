@@ -258,6 +258,179 @@ local function showCombo(count: number, multiplier: number, money: number)
 	end)
 end
 
+-- Monedas que vuelan desde el último bloque roto hasta el contador de dinero
+local lastHit: Vector3? = nil
+
+local function flyCoins(multiplier: number)
+	local target = player.PlayerGui:FindFirstChild("Dinero", true)
+	if not lastHit or not target then
+		return
+	end
+	local point, visible = workspace.CurrentCamera:WorldToScreenPoint(lastHit)
+	if not visible then
+		return
+	end
+	local finish = UDim2.fromOffset(target.AbsolutePosition.X + 18, target.AbsolutePosition.Y + target.AbsoluteSize.Y / 2)
+	for i = 1, player:GetAttribute("Ligero") and 2 or math.clamp(multiplier + 2, 3, 8) do
+		local coin = Instance.new("Frame")
+		coin.AnchorPoint = Vector2.new(0.5, 0.5)
+		coin.Size = UDim2.fromOffset(24, 24)
+		coin.Position = UDim2.fromOffset(point.X, point.Y)
+		coin.BackgroundColor3 = Color3.fromRGB(255, 205, 50)
+		coin.ZIndex = 5
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(1, 0)
+		round.Parent = coin
+		local edge = Instance.new("UIStroke")
+		edge.Thickness = 2
+		edge.Color = Color3.fromRGB(190, 120, 20)
+		edge.Parent = coin
+		local symbol = Instance.new("TextLabel")
+		symbol.BackgroundTransparency = 1
+		symbol.Size = UDim2.fromScale(1, 1)
+		symbol.Font = Enum.Font.LuckiestGuy
+		symbol.TextSize = 18
+		symbol.TextColor3 = Color3.fromRGB(150, 90, 10)
+		symbol.Text = "$"
+		symbol.ZIndex = 6
+		symbol.Parent = coin
+		coin.Parent = gui
+		-- Primero saltan hacia fuera y luego van al contador
+		TweenService:Create(coin, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromOffset(point.X + math.random(-80, 80), point.Y + math.random(-70, 30)),
+		}):Play()
+		task.delay(0.22 + i * 0.03, function()
+			TweenService:Create(coin, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = finish,
+				Size = UDim2.fromOffset(14, 14),
+			}):Play()
+		end)
+		Debris:AddItem(coin, 0.62 + i * 0.03)
+	end
+end
+
+-- Por encima de las ventanas: destellos, confeti y el mazo nuevo
+local partyGui = Instance.new("ScreenGui")
+partyGui.Name = "DemoledoresFiesta"
+partyGui.ResetOnSpawn = false
+partyGui.ScreenInsets = Enum.ScreenInsets.None
+partyGui.DisplayOrder = 50
+partyGui.Parent = player.PlayerGui
+
+local function flash(color: Color3, strength: number)
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BorderSizePixel = 0
+	f.BackgroundColor3 = color
+	f.BackgroundTransparency = 1 - strength
+	f.Parent = partyGui
+	TweenService:Create(f, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+	Debris:AddItem(f, 0.6)
+end
+
+local CONFETTI = {
+	Color3.fromRGB(255, 80, 80),
+	Color3.fromRGB(255, 205, 60),
+	Color3.fromRGB(80, 200, 255),
+	Color3.fromRGB(130, 235, 110),
+	Color3.fromRGB(200, 120, 255),
+}
+local function confetti(count: number)
+	for i = 1, player:GetAttribute("Ligero") and math.ceil(count / 3) or count do
+		local piece = Instance.new("Frame")
+		piece.BorderSizePixel = 0
+		piece.BackgroundColor3 = CONFETTI[i % #CONFETTI + 1]
+		piece.Size = UDim2.fromOffset(math.random(7, 12), math.random(10, 18))
+		local x = math.random()
+		piece.Position = UDim2.fromScale(x, -0.05 - math.random() * 0.25)
+		piece.Rotation = math.random(0, 360)
+		piece.Parent = partyGui
+		local time = 1.6 + math.random() * 1.2
+		TweenService:Create(piece, TweenInfo.new(time, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
+			Position = UDim2.fromScale(x + (math.random() - 0.5) * 0.25, 1.1),
+			Rotation = piece.Rotation + math.random(-540, 540),
+		}):Play()
+		Debris:AddItem(piece, time)
+	end
+end
+
+-- Mazo recién comprado: sale en grande, girando, con su nombre
+local hammerShow: Frame? = nil
+local function newHammer(cfg)
+	if hammerShow then
+		hammerShow:Destroy()
+	end
+	local size = fit()
+	local holder = Instance.new("Frame")
+	hammerShow = holder
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.54) -- debajo del aviso de compra
+	holder.Size = UDim2.fromOffset(340, 340)
+	holder.BackgroundTransparency = 1
+	holder.Parent = partyGui
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0
+	scale.Parent = holder
+
+	local glow = Instance.new("Frame")
+	glow.Size = UDim2.fromScale(1, 1)
+	glow.BackgroundColor3 = cfg.rebirths > 0 and Color3.fromRGB(110, 60, 190) or Color3.fromRGB(38, 44, 70)
+	glow.BackgroundTransparency = 0.15
+	glow.Parent = holder
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = glow
+	local edge = Instance.new("UIStroke")
+	edge.Thickness = 6
+	edge.Color = YELLOW
+	edge.Parent = glow
+
+	local view = Instance.new("ViewportFrame")
+	view.Size = UDim2.fromScale(1, 1)
+	view.BackgroundTransparency = 1
+	view.Ambient = Color3.fromRGB(180, 180, 190)
+	view.LightColor = Color3.fromRGB(255, 245, 230)
+	view.LightDirection = Vector3.new(-1, -1, -0.6)
+	view.Parent = holder
+	local previews = ReplicatedStorage:FindFirstChild("MazosVista")
+	local source = previews and previews:FindFirstChild(cfg.id)
+	local model = source and source:Clone()
+	if model then
+		model:PivotTo(CFrame.new())
+		model.Parent = view
+		local center, bounds = model:GetBoundingBox()
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 40
+		camera.CFrame = CFrame.lookAt(center.Position + Vector3.new(0, 0.6, bounds.Magnitude * 1.6), center.Position)
+		camera.Parent = view
+		view.CurrentCamera = camera
+	end
+	local title = makeLabel({ Size = UDim2.fromOffset(420, 56), Position = UDim2.fromScale(0.5, 0.02), Text = "¡MAZO NUEVO!", Rotation = -4 })
+	title.Parent = holder
+	local name = makeLabel({ Size = UDim2.fromOffset(380, 44), Position = UDim2.fromScale(0.5, 0.97), Text = cfg.name, TextColor3 = Color3.new(1, 1, 1) })
+	name.Parent = holder
+
+	flash(YELLOW, 0.3)
+	confetti(60)
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = size }):Play()
+	local start = os.clock()
+	local connection
+	connection = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - start
+		if not holder.Parent or t > 2 then
+			connection:Disconnect()
+			return
+		end
+		if model then
+			model:PivotTo(CFrame.Angles(0, t * 5, math.rad(-25)))
+		end
+	end)
+	task.delay(1.6, function()
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
+	end)
+	Debris:AddItem(holder, 1.9)
+end
+
 -- Los carteles grandes salen de uno en uno, para que no se pisen
 local bannerFreeAt = 0
 
@@ -266,6 +439,34 @@ local function celebrate(center: Vector3, name: string, reward: number)
 	-- Gran nube de polvo y confeti
 	local p, attachment = anchorAt(center + Vector3.new(0, 6, 0), 6)
 	dust(attachment, 4, 60)
+	flash(Color3.new(1, 1, 1), 0.45)
+	-- Estallidos por todo el edificio, uno detrás de otro
+	task.spawn(function()
+		for i = 1, 7 do
+			local angle = i * 2.4
+			local at = center + Vector3.new(math.cos(angle) * 9, 2 + i * 2.2, math.sin(angle) * 9)
+			local boom, spot = anchorAt(at, 4)
+			dust(spot, 3.5, 18)
+			chunks(spot, i % 2 == 0 and Color3.fromRGB(150, 110, 90) or Color3.fromRGB(190, 185, 175), 24)
+			playSound(boom, Config.Sounds.Break, 0.9, 0.7 + math.random() * 0.2)
+			addShake(1.4, center)
+			task.wait(0.16)
+		end
+		-- Y una ola de polvo a ras de suelo
+		local _, ground = anchorAt(center + Vector3.new(0, 1, 0), 5)
+		burst(ground, {
+			Texture = SMOKE,
+			Color = ColorSequence.new(Color3.fromRGB(205, 190, 170)),
+			Size = NumberSequence.new(5, 12),
+			Transparency = NumberSequence.new(0.35, 1),
+			Lifetime = NumberRange.new(1.6, 2.4),
+			Speed = NumberRange.new(28, 40),
+			EmissionDirection = Enum.NormalId.Right,
+			SpreadAngle = Vector2.new(0, 180),
+			Drag = 1.5,
+			Rotation = NumberRange.new(0, 360),
+		}, 50)
+	end)
 	local _, high = anchorAt(center + Vector3.new(0, 30, 0), 6)
 	burst(high, {
 		Texture = SPARK,
@@ -322,7 +523,7 @@ end
 local cinemaGui = Instance.new("ScreenGui")
 cinemaGui.Name = "DemoledoresCine"
 cinemaGui.ScreenInsets = Enum.ScreenInsets.None -- de borde a borde, también en móviles con muesca
-local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMisiones", "DemoledoresLogros" }
+local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMisiones", "DemoledoresLogros", "DemoledoresMascotas" }
 cinemaGui.DisplayOrder = -1 -- por detrás de la interfaz, para no taparla
 cinemaGui.ResetOnSpawn = false
 cinemaGui.Parent = player:WaitForChild("PlayerGui")
@@ -480,11 +681,12 @@ end
 -- (posiciones desde el centro de la tienda; la puerta está en -X)
 local SHOP_STEP = 3.4
 local SHOP_TOUR = {
-	{ Vector3.new(-19, 8, 0), Vector3.new(-11, 7.5, 0), Vector3.new(8, 5, 0), "¡BIENVENIDO A LA TIENDA!", "Aquí te haces más fuerte" },
-	{ Vector3.new(-3, 7.6, -4.5), Vector3.new(-3, 7.6, 4.5), Vector3.new(9, 4.6, 0), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
-	{ Vector3.new(-12, 6.6, -1), Vector3.new(-11, 6, -3), Vector3.new(-6, 4.2, -8), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
+	{ Vector3.new(-26, 8, 0), Vector3.new(-15, 7.5, 0), Vector3.new(12, 6, 0), "¡BIENVENIDO A LA TIENDA!", "Aquí te haces más fuerte" },
+	{ Vector3.new(-6, 8.5, 5), Vector3.new(-4, 8, -5), Vector3.new(14, 6, 0), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
+	{ Vector3.new(0, 8, -2), Vector3.new(6, 8, 0), Vector3.new(4.4, 6.5, 18), "¡MAZOS DE REBIRTH!", "No se pierden nunca" },
+	{ Vector3.new(-16, 6.6, -9), Vector3.new(-15, 6, -11), Vector3.new(-10, 4.2, -17), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
 	{ Vector3.new(-11.5, 6.8, 0), Vector3.new(-10, 6, 0), Vector3.new(-3, 2.6, 0), "EXPLOSIVOS", "Se compran por unidades y se gastan al usarlos" },
-	{ Vector3.new(-12, 6.6, 1), Vector3.new(-11, 6, 3), Vector3.new(-6, 4.2, 8), "LOS OBREROS DE ROSA", "Contrátalos y demolerán contigo" },
+	{ Vector3.new(-16, 6.6, 9), Vector3.new(-15, 6, 11), Vector3.new(-10, 4.2, 17), "LOS OBREROS DE ROSA", "Contrátalos y demolerán contigo" },
 }
 
 local function shopTour()
@@ -556,17 +758,17 @@ local function newContractCinematic(center: Vector3, name: string, reward: numbe
 end
 
 -- Número de daño que salta del punto del golpe (solo los tuyos)
-local function damageNumber(position: Vector3, damage: number, broke: boolean)
+local function damageNumber(position: Vector3, damage: number, broke: boolean, crit: boolean?)
 	local point, visible = workspace.CurrentCamera:WorldToScreenPoint(position)
 	if not visible then
 		return
 	end
 	local start = UDim2.fromOffset(point.X + math.random(-40, 40), point.Y - 20)
 	local l = makeLabel({
-		Size = broke and UDim2.fromOffset(120, 54) or UDim2.fromOffset(90, 38),
+		Size = crit and UDim2.fromOffset(190, 84) or broke and UDim2.fromOffset(120, 54) or UDim2.fromOffset(90, 38),
 		Position = start,
 		Rotation = math.random(-10, 10),
-		TextColor3 = broke and Color3.fromRGB(255, 120, 50) or Color3.new(1, 1, 1),
+		TextColor3 = crit and YELLOW or broke and Color3.fromRGB(255, 120, 50) or Color3.new(1, 1, 1),
 		-- 12 → "12", 1.04 → "1", 2.5 → "2.5"
 		Text = (string.format(damage < 10 and "%.1f" or "%.0f", damage):gsub("%.0$", "")) .. (broke and "!" or ""),
 	})
@@ -582,6 +784,23 @@ local function damageNumber(position: Vector3, damage: number, broke: boolean)
 		TextStrokeTransparency = 1,
 	}):Play()
 	Debris:AddItem(l, 0.9)
+	if crit then
+		local title = makeLabel({
+			Size = UDim2.fromOffset(170, 34),
+			Position = start - UDim2.fromOffset(0, 55),
+			Text = "¡CRÍTICO!",
+			TextColor3 = Color3.fromRGB(255, 110, 60),
+			Rotation = -6,
+		})
+		TweenService:Create(title, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = start - UDim2.fromOffset(0, 130),
+		}):Play()
+		TweenService:Create(title, TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.45), {
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		}):Play()
+		Debris:AddItem(title, 0.9)
+	end
 end
 
 ------------------------------------------------------------------
@@ -590,9 +809,10 @@ end
 
 Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	if kind == "hit" then
-		local position: Vector3, broken: number, glass: boolean, hitter: number?, damage: number? = ...
+		local position: Vector3, broken: number, glass: boolean, hitter: number?, damage: number?, crit: boolean? = ...
 		if hitter == player.UserId and damage then
-			damageNumber(position, damage, broken > 0)
+			damageNumber(position, damage, broken > 0, crit)
+			lastHit = position
 		end
 		local p, attachment = anchorAt(position, 3)
 		dust(attachment, 0.8, 6 + broken * 4)
@@ -613,6 +833,21 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			playSound(p, Config.Sounds.Break, 0.6 + 0.1 * broken)
 		end
 		addShake(0.25 + broken * 0.12, position)
+		if crit then
+			burst(attachment, {
+				Texture = SPARK,
+				Color = ColorSequence.new(Color3.fromRGB(255, 220, 80)),
+				LightEmission = 1,
+				Size = NumberSequence.new(0.9, 0),
+				Lifetime = NumberRange.new(0.3, 0.6),
+				Speed = NumberRange.new(18, 32),
+				SpreadAngle = Vector2.new(180, 180),
+			}, 24)
+			if hitter == player.UserId then
+				playSound(p, Config.Sounds.Sparkle, 0.5, 1.5)
+				addShake(0.9, position)
+			end
+		end
 	elseif kind == "worker" then
 		-- Golpe de un obrero: más flojo y bajito que el tuyo
 		local userId, _, _, target, swinging = ...
@@ -719,6 +954,7 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		Debris:AddItem(banner, 3.1)
 	elseif kind == "combo" then
 		showCombo(...)
+		flyCoins((select(2, ...)))
 	elseif kind == "complete" then
 		local center: Vector3 = ...
 		celebrate(...)
@@ -731,6 +967,11 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	elseif kind == "shoptour" then
 		shopTour()
 	elseif kind == "buy" then
+		local toolId = ...
+		local cfg = toolId and Config.GetTool(toolId)
+		if cfg and cfg.kind == "hammer" then
+			newHammer(cfg)
+		end
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root then
@@ -810,7 +1051,12 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 				Lifetime = NumberRange.new(0.6, 1.2),
 				Speed = NumberRange.new(10, 22),
 				SpreadAngle = Vector2.new(180, 180),
-			}, kind == "rebirth" and 120 or 50)
+			}, kind == "rebirth" and 160 or 50)
+			if kind == "rebirth" then
+				flash(Color3.fromRGB(150, 235, 255), 0.35)
+				confetti(90)
+				addShake(1.2)
+			end
 			playSound(root, (kind == "rebirth" or kind == "golden") and Config.Sounds.LevelUp or Config.Sounds.Sparkle, 0.8, 1)
 		end
 	end

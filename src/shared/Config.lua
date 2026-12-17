@@ -287,7 +287,8 @@ Config.MaxItems = 10 -- de cada explosivo. Los premios sí pueden pasar de aquí
 
 -- Tienda física
 Config.Shop = {
-	Position = Vector3.new(40, 0, 0), -- centro de la tienda (a la derecha del punto de aparición)
+	Position = Vector3.new(44, 0, 0), -- centro de la tienda (a la derecha del punto de aparición)
+	Size = Vector3.new(34, 14, 40), -- ancho (hacia el fondo), alto y largo
 	ConsumableBundles = { 1, 5 }, -- se puede comprar de 1 en 1 o de 5 en 5
 }
 
@@ -343,6 +344,9 @@ Config.Physics = {
 	MaxFragments = 160, -- límite de trozos a la vez (rendimiento)
 	FragmentLifetime = 6, -- segundos que duran los trozos
 }
+
+-- Golpe crítico: de vez en cuando, un golpe de mazo hace más daño
+Config.Crit = { Chance = 0.1, Multiplier = 2 }
 
 -- Combos: golpes seguidos rompiendo bloques suben el multiplicador
 Config.Combo = {
@@ -467,12 +471,13 @@ Config.Daily = {
 
 -- Obreros: se contratan en la tienda, te siguen y golpean solos tu obra.
 -- damage = daño a UN bloque por golpe (tu Fuerza también lo sube)
+-- share = parte del daño de tu MEJOR mazo que se suma: así sirven también en los edificios duros
 Config.Workers = {
-	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2, cooldown = 1.6, price = 500, color = Color3.fromRGB(225, 225, 235) },
-	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 3, cooldown = 1.6, price = 2500, color = Color3.fromRGB(120, 225, 130) },
-	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, cooldown = 1.5, price = 12000, color = Color3.fromRGB(110, 185, 255) },
-	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, cooldown = 1.4, price = 55000, color = Color3.fromRGB(215, 140, 255) },
-	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, cooldown = 1.3, price = 250000, color = Color3.fromRGB(255, 205, 60) },
+	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2, share = 0.25, cooldown = 1.6, price = 500, color = Color3.fromRGB(225, 225, 235) },
+	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 3, share = 0.35, cooldown = 1.6, price = 2500, color = Color3.fromRGB(120, 225, 130) },
+	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, share = 0.5, cooldown = 1.5, price = 12000, color = Color3.fromRGB(110, 185, 255) },
+	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, share = 0.7, cooldown = 1.4, price = 55000, color = Color3.fromRGB(215, 140, 255) },
+	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, share = 1, cooldown = 1.3, price = 250000, color = Color3.fromRGB(255, 205, 60) },
 }
 Config.WorkerRules = {
 	Max = 3, -- obreros a la vez (con el pase Obrero, uno más)
@@ -480,6 +485,60 @@ Config.WorkerRules = {
 	WorkDistance = 45, -- trabajan si estás a menos de esto del centro de tu obra
 	SwingDelay = 0.25, -- desde que levantan el mazo hasta que golpea
 }
+
+-- Camino de un obrero de "from" a "to" rodeando el edificio por sus esquinas.
+-- ring = distancia del centro a cada lado por donde se anda.
+-- Devuelve la lista de puntos (el último es "to") y lo que mide.
+function Config.WorkerRoute(center: Vector3, ring: Vector3, from: Vector3, to: Vector3): ({ Vector3 }, number)
+	local FLAT = Vector3.new(1, 0, 1)
+	from, to = from * FLAT, to * FLAT
+	local function blocked(a: Vector3, b: Vector3): boolean
+		local enter, leave = 0, 1
+		for _, axis in ipairs({ "X", "Z" }) do
+			local start, move, limit = a[axis] - center[axis], b[axis] - a[axis], ring[axis] - 0.5
+			if math.abs(move) < 1e-4 then
+				if math.abs(start) >= limit then
+					return false
+				end
+			else
+				local t1, t2 = (-limit - start) / move, (limit - start) / move
+				enter = math.max(enter, math.min(t1, t2))
+				leave = math.min(leave, math.max(t1, t2))
+			end
+		end
+		return enter < leave
+	end
+	if not blocked(from, to) then
+		return { to }, (to - from).Magnitude
+	end
+	local corners = {}
+	for i, sign in ipairs({ Vector3.new(1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1), Vector3.new(-1, 0, 1) }) do
+		corners[i] = center * FLAT + ring * sign
+	end
+	local best, bestLength = { to }, math.huge
+	local function try(points)
+		local length, at = 0, from
+		for _, point in ipairs(points) do
+			if blocked(at, point) then
+				return
+			end
+			length += (point - at).Magnitude
+			at = point
+		end
+		if length < bestLength then
+			best, bestLength = points, length
+		end
+	end
+	for i = 1, 4 do
+		try({ corners[i], to })
+		try({ corners[i], corners[i % 4 + 1], to })
+		try({ corners[i], corners[(i - 2) % 4 + 1], to })
+	end
+	if bestLength == math.huge then
+		bestLength = (to - from).Magnitude -- está dentro: en línea recta
+	end
+	return best, bestLength
+end
 
 -- PASES DE JUEGO (se pagan con Robux). Con id = 0 el pase está apagado: no sale en la tienda.
 -- Al publicar, crea el pase en create.roblox.com y pon aquí su número.

@@ -21,8 +21,9 @@ local EventService = require(script.Parent.EventService)
 local AchievementService = require(script.Parent.AchievementService)
 local WorkerService = require(script.Parent.WorkerService)
 local FriendService = require(script.Parent.FriendService)
-local PetService = require(script.Parent.PetService)
 local PassService = require(script.Parent.PassService)
+local PetService = require(script.Parent.PetService)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 
 -- Si el sitio está vacío, crea un suelo y un punto de aparición
 local function setupWorld()
@@ -235,8 +236,11 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 	if where == "plot" then
 		target = BuildingService.GetPlotEntrance(player)
 	elseif where == "shop" then
-		local position = Config.Shop.Position + Vector3.new(-20, 4, 0)
+		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 - 7, 4, 0)
 		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
+	elseif where == "pets" then
+		local position = Pets.StandPosition + Vector3.new(0, 4, 12)
+		target = CFrame.lookAt(position, position - Vector3.zAxis)
 	end
 	if target then
 		character:PivotTo(target)

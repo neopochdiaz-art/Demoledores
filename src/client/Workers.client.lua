@@ -133,6 +133,8 @@ local function createCrew(owner: Player, key: string, position: Vector3)
 			faded = false,
 			busyUntil = 0,
 			nextRay = 0,
+			nextWall = 0,
+			room = 1, -- parte de la formación que cabe antes de la pared
 			ground = position.Y,
 			idle = load(IDLE, Enum.AnimationPriority.Idle, true),
 			run = load(RUN, Enum.AnimationPriority.Movement, true),
@@ -146,8 +148,31 @@ local function createCrew(owner: Player, key: string, position: Vector3)
 	crews[owner] = crew
 end
 
--- El servidor manda a un obrero a un bloque (o le dice que golpee)
-Remotes.Effects.OnClientEvent:Connect(function(kind: string, userId, slot, stand, target, swinging)
+-- A lo alto no llegan con el mazo: lanzan un ladrillo
+local function throwBrick(from: Vector3, to: Vector3)
+	local brick = Instance.new("Part")
+	brick.Name = "Ladrillo"
+	brick.Size = Vector3.new(1.1, 0.7, 0.7)
+	brick.Color = Color3.fromRGB(170, 80, 60)
+	brick.Material = Enum.Material.Brick
+	brick.Anchored = true
+	brick.CanCollide = false
+	brick.CanQuery = false
+	brick.CanTouch = false
+	brick.CFrame = CFrame.new(from)
+	brick.Parent = folder
+	local tween = TweenService:Create(brick, TweenInfo.new(Config.WorkerRules.SwingDelay, Enum.EasingStyle.Linear), {
+		CFrame = CFrame.new(to) * CFrame.Angles(4, 2, 0),
+	})
+	tween.Completed:Once(function()
+		brick:Destroy()
+	end)
+	tween:Play()
+end
+
+-- El servidor manda a un obrero a un bloque (o le dice que golpee).
+-- center y ring: centro y medidas del edificio, para rodearlo
+Remotes.Effects.OnClientEvent:Connect(function(kind: string, userId, slot, stand, target, swinging, center, ring)
 	if kind ~= "worker" then
 		return
 	end
@@ -156,78 +181,104 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, userId, slot, stand
 	if not worker then
 		return
 	end
-	worker.stand, worker.target = stand, target
-	worker.busyUntil = os.clock() + 4
+	worker.stand, worker.target, worker.center, worker.ring = stand, target, center, ring
 	if swinging then
-		worker.swing:Play(0.05)
+		worker.busyUntil = os.clock() + 2.5
+		-- Si aún no ha llegado, no golpea al aire
+		if ((worker.position - stand) * Vector3.new(1, 0, 1)).Magnitude < 2 then
+			worker.swing:Play(0.05)
+			if target.Y - worker.position.Y > 7 then
+				throwBrick(worker.position + Vector3.new(0, 5, 0), target)
+			end
+		end
+	else
+		local _, length = Config.WorkerRoute(center, ring, worker.position, stand)
+		worker.busyUntil = os.clock() + length / Config.WorkerRules.Speed + 2.5
 	end
 end)
 
 local groundParams = RaycastParams.new()
 groundParams.RespectCanCollide = true
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
+local wallParams = RaycastParams.new()
+wallParams.RespectCanCollide = true
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local FLAT = Vector3.new(1, 0, 1)
+local SHOP_HALF = Config.Shop.Size / 2
 
 local function insideShop(position: Vector3): boolean
 	local offset = position - Config.Shop.Position
-	return math.abs(offset.X) < 15 and math.abs(offset.Z) < 12
+	return math.abs(offset.X) < SHOP_HALF.X + 2 and math.abs(offset.Z) < SHOP_HALF.Z + 1
 end
 
-local function moveWorker(worker, slot: number, ownerRoot: BasePart, now: number, dt: number)
-	local working = now < worker.busyUntil
-	local goal, top
-	if working then
-		goal, top = worker.stand, 4
-	elseif insideShop(ownerRoot.Position) then
+-- Dónde se pone un obrero cuando va contigo
+local function followGoal(worker, slot: number, crew, ownerRoot: BasePart, now: number): Vector3
+	if insideShop(ownerRoot.Position) then
 		-- Dentro no caben: esperan al lado de la puerta
-		goal = Config.Shop.Position + Vector3.new(-19, 0, 5 + slot * 3)
-		top = 4
-	else
-		goal = (CFrame.new(ownerRoot.Position) * CFrame.Angles(0, select(2, ownerRoot.CFrame:ToOrientation()), 0)):PointToWorldSpace(FORMATION[slot])
-		top = ownerRoot.Position.Y - 0.5 -- por debajo de los mostradores, para que no se suban
+		return Config.Shop.Position + Vector3.new(-SHOP_HALF.X - 6, 0, 8 + slot * 3)
 	end
-	local offset = (goal - worker.position) * FLAT
-	local distance = offset.Magnitude
-	if distance > 90 then
+	local offset = CFrame.lookAlong(Vector3.zero, crew.heading):VectorToWorldSpace(FORMATION[slot])
+	-- Si hay una pared en medio, se queda en tu lado
+	if now >= worker.nextWall then
+		worker.nextWall = now + 0.2
+		local hit = workspace:Raycast(ownerRoot.Position, offset, wallParams)
+		worker.room = hit and math.max(0.2, (hit.Distance - 1.5) / offset.Magnitude) or 1
+	end
+	return ownerRoot.Position + offset * worker.room
+end
+
+local function moveWorker(worker, slot: number, crew, ownerRoot: BasePart, now: number, dt: number)
+	local working = now < worker.busyUntil
+	local goal = working and worker.stand or followGoal(worker, slot, crew, ownerRoot, now)
+	if crew.jumped or ((goal - worker.position) * FLAT).Magnitude > 70 then
 		worker.position = goal -- te has teletransportado
 		worker.nextRay = 0
-		distance = 0
+	end
+	-- Camino hasta el sitio, rodeando el edificio en vez de atravesarlo
+	local nextPoint, distance = goal, ((goal - worker.position) * FLAT).Magnitude
+	if worker.center and distance > 1 then
+		local route, length = Config.WorkerRoute(worker.center, worker.ring, worker.position, goal)
+		nextPoint, distance = route[1], length
 	end
 	-- Espera a que te alejes un poco antes de andar, para que no tiemble
-	if distance > (working and 0.5 or 2.5) then
+	if distance > (working and 0.5 or 4) then
 		worker.moving = true
-	elseif distance < 0.3 then
+	elseif distance < (working and 0.2 or 0.8) then
 		worker.moving = false
 	end
-	if worker.moving and distance > 0 then
-		local speed = math.max(Config.WorkerRules.Speed, distance * 2)
-		worker.position += offset.Unit * math.min(distance, speed * dt)
+	local offset = (nextPoint - worker.position) * FLAT
+	if worker.moving and offset.Magnitude > 0.01 then
+		local speed = math.clamp(distance * 2, working and Config.WorkerRules.Speed or 9, 45)
+		worker.position += offset.Unit * math.min(offset.Magnitude, speed * dt)
 		worker.look = offset.Unit
 		if not worker.run.IsPlaying then
 			worker.run:Play(0.15)
 		end
-		worker.run:AdjustSpeed(math.min(speed / 16, 2))
+		worker.run:AdjustSpeed(math.clamp(speed / 16, 0.7, 2))
 	else
 		if worker.run.IsPlaying then
 			worker.run:Stop(0.15)
 		end
 		local facing = ((working and worker.target or ownerRoot.Position) - worker.position) * FLAT
-		if facing.Magnitude > 0.2 then
+		if facing.Magnitude > 0.5 then
 			worker.look = facing.Unit
 		end
 	end
-	-- Pies en el suelo
+	-- Pies en el suelo (sin subirse a los escombros ni a los mostradores)
 	if now >= worker.nextRay then
 		worker.nextRay = now + 0.2
+		local top = working and 4 or ownerRoot.Position.Y - 0.5
 		local hit = workspace:Raycast(Vector3.new(worker.position.X, top, worker.position.Z), Vector3.new(0, -30, 0), groundParams)
 		worker.ground = hit and hit.Position.Y or 0
 	end
-	local blend = 1 - math.exp(-14 * dt)
+	local blend = 1 - math.exp(-12 * dt)
 	worker.position = Vector3.new(worker.position.X, worker.position.Y + (worker.ground - worker.position.Y) * blend, worker.position.Z)
 	local place = CFrame.lookAlong(worker.position + Vector3.new(0, worker.height, 0), worker.look)
 	worker.root.CFrame = CFrame.new(place.Position) * worker.root.CFrame.Rotation:Lerp(place.Rotation, blend)
-	local faded = (place.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < FADE_DISTANCE
+	-- Dos distancias distintas: en el límite parpadeaban
+	local away = (place.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+	local faded = away < (worker.faded and FADE_DISTANCE + 1.5 or FADE_DISTANCE)
 	if faded ~= worker.faded then
 		worker.faded = faded
 		worker.sign.Enabled = not faded
@@ -245,12 +296,15 @@ RunService.Heartbeat:Connect(function(dt: number)
 		return
 	end
 	local now = os.clock()
-	local ignore = {}
+	local ignore = { folder } -- si no, se subían encima de sí mismos
 	for _, owner in ipairs(Players:GetPlayers()) do
 		if owner.Character then
 			table.insert(ignore, owner.Character)
 		end
 	end
+	wallParams.FilterDescendantsInstances = ignore
+	ignore = table.clone(ignore)
+	table.insert(ignore, workspace:FindFirstChild("Obras"))
 	groundParams.FilterDescendantsInstances = ignore
 	for _, owner in ipairs(Players:GetPlayers()) do
 		local key = owner:GetAttribute("Workers") or ""
@@ -265,9 +319,20 @@ RunService.Heartbeat:Connect(function(dt: number)
 		end
 		if not crews[owner] or crews[owner].key ~= key then
 			createCrew(owner, key, root.Position - Vector3.new(0, 3, 0))
+			crews[owner].heading = (root.CFrame.LookVector * FLAT + Vector3.new(0, 0, 0.001)).Unit
 		end
-		for slot, worker in ipairs(crews[owner]) do
-			moveWorker(worker, slot, root, now, dt)
+		local crew = crews[owner]
+		-- La formación mira hacia donde andas, no hacia donde giras: así no dan
+		-- vueltas a tu alrededor cada vez que te mueves un poco
+		local velocity = root.AssemblyLinearVelocity * FLAT
+		if velocity.Magnitude > 4 then
+			local turned = crew.heading:Lerp(velocity.Unit, 1 - math.exp(-3 * dt))
+			crew.heading = turned.Magnitude > 0.05 and turned.Unit or velocity.Unit
+		end
+		crew.jumped = crew.last ~= nil and (root.Position - crew.last).Magnitude > 25
+		crew.last = root.Position
+		for slot, worker in ipairs(crew) do
+			moveWorker(worker, slot, crew, root, now, dt)
 		end
 	end
 end)
@@ -461,7 +526,7 @@ for tier, cfg in ipairs(Config.Workers) do
 		Font = TITLE_FONT,
 		TextColor3 = cfg.color,
 	})
-	label(card, "💥 Daño " .. cfg.damage, {
+	label(card, "💥 " .. cfg.damage .. " + " .. cfg.share * 100 .. " % de tu mazo", {
 		Size = UDim2.new(1, -12, 0, 18),
 		Position = UDim2.fromOffset(6, 172),
 	})
@@ -539,7 +604,7 @@ end)
 RunService.Heartbeat:Connect(function()
 	if gui.Enabled then
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if not root or (root.Position - Config.Shop.Position).Magnitude > 40 then
+		if not root or (root.Position - Config.Shop.Position).Magnitude > 45 then
 			hide()
 		end
 	end

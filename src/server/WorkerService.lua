@@ -5,7 +5,8 @@
 	El servidor decide a qué bloque va cada obrero y hace el daño. Los avatares los
 	mueve cada jugador en su pantalla (Workers.client.lua) con dos cosas:
 	- Atributo "Workers" del jugador: niveles de sus obreros ("1,1,3"), lo pone Main
-	- Remotes.Effects "worker": userId, puesto, dónde se pone, bloque, ¿golpea ya?
+	- Remotes.Effects "worker": userId, puesto, dónde se pone, bloque, ¿golpea ya?,
+	  centro del edificio y medidas del camino que lo rodea
 ]]
 
 local Players = game:GetService("Players")
@@ -21,7 +22,7 @@ local W = Config.WorkerRules
 
 local WorkerService = {}
 
--- crews[player][puesto] = { part, stand, readyAt }: el bloque que está picando cada obrero
+-- crews[player][puesto] = { part, stand, readyAt, ... }: el bloque que está picando cada obrero
 local crews = {}
 
 -- Contrata un obrero. Con el equipo lleno, el nuevo ocupa el sitio del más flojo.
@@ -64,37 +65,51 @@ function WorkerService.Hire(player: Player, id): (boolean, string)
 	return true, "👷 ¡" .. cfg.name .. " se une a tu equipo!"
 end
 
+-- Daño del mejor mazo que tiene el jugador
+local function bestHammer(player: Player): number
+	local profile = DataService.Get(player)
+	local best = 0
+	for _, hammer in ipairs(Config.Hammers) do
+		if profile and profile.tools[hammer.id] then
+			best = math.max(best, hammer.damage)
+		end
+	end
+	return best
+end
+
 -- Un paso de un obrero: busca bloque, va hasta él y golpea cada cierto tiempo
 local function step(player: Player, crew, slot: number, tier: number, from: Vector3, now: number)
 	local cfg = Config.Workers[tier]
 	local job = crew[slot]
 	if not job or not BuildingService.IsWorkerTarget(player, job.part) then
-		local taken = {}
+		local taken, stands = {}, {}
 		for other, otherJob in pairs(crew) do
 			if other ~= slot then
 				taken[otherJob.part] = true
+				table.insert(stands, otherJob.stand)
 			end
 		end
 		local start = job and job.stand or from
-		local part, stand = BuildingService.FindWorkerTarget(player, start, taken)
-		if not part then
+		local found = BuildingService.FindWorkerTarget(player, start, taken, stands)
+		if not found then
 			crew[slot] = nil
 			return
 		end
 		-- Tarda en llegar andando hasta el bloque
-		crew[slot] = { part = part, stand = stand, readyAt = now + (stand - start).Magnitude / W.Speed + 0.3 }
-		Remotes.Effects:FireAllClients("worker", player.UserId, slot, stand, part.Position, false)
+		found.readyAt = now + found.length / W.Speed + 0.3
+		crew[slot] = found
+		Remotes.Effects:FireAllClients("worker", player.UserId, slot, found.stand, found.part.Position, false, found.center, found.ring)
 		return
 	end
 	if now < job.readyAt then
 		return
 	end
 	job.readyAt = now + cfg.cooldown
-	Remotes.Effects:FireAllClients("worker", player.UserId, slot, job.stand, job.part.Position, true)
+	Remotes.Effects:FireAllClients("worker", player.UserId, slot, job.stand, job.part.Position, true, job.center, job.ring)
 	-- El daño llega cuando baja el mazo
 	task.delay(W.SwingDelay, function()
 		local strength = DataService.GetStatLevel(player, "Fuerza")
-		local damage = cfg.damage * (1 + (strength - 1) * Config.Stats.DamagePerStrength)
+		local damage = (cfg.damage + cfg.share * bestHammer(player)) * (1 + (strength - 1) * Config.Stats.DamagePerStrength)
 		local money = BuildingService.WorkerHit(player, job.part, damage)
 		if money > 0 then
 			-- Sin combo ni XP de Fuerza: eso se gana golpeando tú
