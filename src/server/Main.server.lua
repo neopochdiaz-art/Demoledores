@@ -182,6 +182,14 @@ local function syncPlayer(player: Player, profile)
 		table.insert(owned, id)
 	end
 	player:SetAttribute("OwnedTools", table.concat(owned, ","))
+	local hammer = ToolService.CarriedHammer(profile)
+	player:SetAttribute("MazoPuesto", hammer and hammer.id or "")
+	local weights = {}
+	for id in pairs(profile.weights) do
+		table.insert(weights, id)
+	end
+	player:SetAttribute("Pesas", table.concat(weights, ","))
+	player:SetAttribute("PesaPuesta", profile.weight)
 	-- Sin el pase Obrero, el cuarto se queda en casa
 	player:SetAttribute("Workers", table.concat(profile.workers, ",", 1, math.min(#profile.workers, Config.MaxWorkers(player))))
 	player:SetAttribute("Level", profile.level)
@@ -207,6 +215,7 @@ local function onPlayerAdded(player: Player)
 	QuestService.Sync(player)
 	AchievementService.Sync(player)
 	PetService.Sync(player)
+	WorkerService.Welcome(player) -- después de las mascotas: su bonus cuenta
 end
 
 setupWorld()
@@ -239,7 +248,7 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 - 7, 4, 0)
 		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
 	elseif where == "pets" then
-		local position = Pets.StandPosition + Vector3.new(0, 4, 12)
+		local position = Pets.ShopPosition + Vector3.new(0, 4, Pets.ShopSize.Z / 2 + 8)
 		target = CFrame.lookAt(position, position - Vector3.zAxis)
 	end
 	if target then

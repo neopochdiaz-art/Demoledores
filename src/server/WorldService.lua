@@ -15,6 +15,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 
 local WorldService = {}
 
@@ -250,7 +251,7 @@ local function buildPlaza(world)
 	-- Farolas de los paseos
 	for _, side in ipairs({ -1, 1 }) do
 		for _, x in ipairs({ -88, -52, -15, 15, 52, 88 }) do
-			if x < 80 then -- ahí está el parque de huevos
+			if x < 80 then -- ahí está la tienda de huevos
 				plazaLamp(plaza, x, side * 26.5)
 			end
 		end
@@ -512,8 +513,8 @@ local CLEAR = {
 	{ -118, 60, -9, 9 },
 	{ -28, 28, -28, 28 }, -- plaza redonda
 	{ -84, -40, -22, 22 }, -- fuente
-	{ 18, 64, -22, 22 }, -- tienda
-	{ 60, 125, -28, 28 }, -- parque de huevos
+	{ 18, 75, -28, 28 }, -- tienda
+	{ 70, 125, -28, 28 }, -- tienda de huevos
 }
 local function isClear(x: number, z: number): boolean
 	if math.abs(z) > 44 then
@@ -654,8 +655,10 @@ local function buildConstruction(world)
 		end
 	end
 
-	-- Suelo del parque de huevos (lo demás lo pone PetService)
-	fill(64, 112, -26, 26, -12, -0.05, M.Ground)
+	-- Sin hierba debajo de la tienda de huevos, y camino hasta el paseo (la construye PetService)
+	local shop, size = Pets.ShopPosition, Pets.ShopSize
+	fill(shop.X - size.X / 2 - 2, shop.X + size.X / 2 + 2, shop.Z - size.Z / 2 - 2, shop.Z + size.Z / 2 + 2, -12, -0.1, M.LeafyGrass)
+	path(world, shop.X - 6, shop.X + 6, shop.Z + size.Z / 2, 29, 0.1)
 end
 
 function WorldService.Start()

@@ -667,7 +667,7 @@ local function collapseCinematic(center: Vector3)
 end
 
 local function shopOpen(): boolean
-	for _, name in ipairs({ "DemoledoresCatalogo", "DemoledoresObreros" }) do
+	for _, name in ipairs({ "DemoledoresCatalogo", "DemoledoresObreros", "DemoledoresTiendaHuevos", "DemoledoresInventario", "DemoledoresHuevo", "DemoledoresOffline" }) do
 		local window = player.PlayerGui:FindFirstChild(name)
 		if window and window.Enabled then
 			return true
@@ -676,17 +676,23 @@ local function shopOpen(): boolean
 	return false
 end
 
+-- ¿Estás en tu obra? Los obreros la terminan solos: si estás de compras, la cámara no se va
+local function nearPlot(center: Vector3): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and ((root.Position - center) * Vector3.new(1, 0, 1)).Magnitude < 60
+end
+
 -- La primera vez que entras en la tienda: qué se vende y dónde.
 -- Cada plano: de dónde a dónde va la cámara, qué mira, título y explicación
 -- (posiciones desde el centro de la tienda; la puerta está en -X)
 local SHOP_STEP = 3.4
 local SHOP_TOUR = {
-	{ Vector3.new(-26, 8, 0), Vector3.new(-15, 7.5, 0), Vector3.new(12, 6, 0), "¡BIENVENIDO A LA TIENDA!", "Aquí te haces más fuerte" },
-	{ Vector3.new(-6, 8.5, 5), Vector3.new(-4, 8, -5), Vector3.new(14, 6, 0), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
-	{ Vector3.new(0, 8, -2), Vector3.new(6, 8, 0), Vector3.new(4.4, 6.5, 18), "¡MAZOS DE REBIRTH!", "No se pierden nunca" },
-	{ Vector3.new(-16, 6.6, -9), Vector3.new(-15, 6, -11), Vector3.new(-10, 4.2, -17), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
-	{ Vector3.new(-11.5, 6.8, 0), Vector3.new(-10, 6, 0), Vector3.new(-3, 2.6, 0), "EXPLOSIVOS", "Se compran por unidades y se gastan al usarlos" },
-	{ Vector3.new(-16, 6.6, 9), Vector3.new(-15, 6, 11), Vector3.new(-10, 4.2, 17), "LOS OBREROS DE ROSA", "Contrátalos y demolerán contigo" },
+	{ Vector3.new(-17, 17, 13), Vector3.new(-12, 14, -9), Vector3.new(16, 8, 0), "¡BIENVENIDO A LA TIENDA!", "Aquí te haces más fuerte" },
+	{ Vector3.new(0, 11, 9), Vector3.new(2, 9, -8), Vector3.new(20, 8, 0), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
+	{ Vector3.new(0, 10, -4), Vector3.new(7, 9, 2), Vector3.new(7, 8, 22), "¡MAZOS DE REBIRTH!", "No se pierden nunca" },
+	{ Vector3.new(-21, 7.4, -11), Vector3.new(-20, 6.6, -14), Vector3.new(-15, 4.4, -21), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
+	{ Vector3.new(-17, 7.4, 1.5), Vector3.new(-15, 6.4, -1.5), Vector3.new(-6, 3, 0), "EXPLOSIVOS", "Se compran por unidades y se gastan al usarlos" },
+	{ Vector3.new(-21, 7.4, 11), Vector3.new(-20, 6.6, 14), Vector3.new(-15, 4.4, 21), "LOS OBREROS DE ROSA", "Contrátalos: trabajan aunque no estés" },
 }
 
 local function shopTour()
@@ -958,10 +964,12 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	elseif kind == "complete" then
 		local center: Vector3 = ...
 		celebrate(...)
-		collapseCinematic(center)
+		if nearPlot(center) and not shopOpen() then
+			collapseCinematic(center)
+		end
 	elseif kind == "newcontract" then
-		-- Ni en la bienvenida ni con la tienda abierta
-		if not Config.IsNewcomer(player) and not shopOpen() then
+		-- Ni en la bienvenida, ni lejos de la obra, ni con una ventana abierta
+		if not Config.IsNewcomer(player) and nearPlot((...)) and not shopOpen() then
 			newContractCinematic(...)
 		end
 	elseif kind == "shoptour" then
@@ -994,11 +1002,11 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			playSound(root, Config.Sounds.Hit, 0.6, 0.6)
 		end
 	elseif kind == "lift" then
-		-- "+1 💪" flotando al levantar la pesa
+		-- "+1 💪" flotando al levantar la pesa (más con una pesa mejor)
 		local float = makeLabel({
 			Size = UDim2.fromOffset(120, 36),
 			Position = UDim2.new(0.5 + (math.random() - 0.5) * 0.1, 0, 0.6, 0),
-			Text = "+1 💪",
+			Text = "+" .. (...) .. " 💪",
 			TextColor3 = Color3.fromRGB(255, 150, 90),
 		})
 		TweenService:Create(float, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {

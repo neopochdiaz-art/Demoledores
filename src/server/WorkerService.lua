@@ -1,6 +1,7 @@
 --[[
 	WorkerService: los OBREROS que contratas (la lista está en Config.Workers).
-	Van contigo y, cuando estás en tu obra, la golpean solos.
+	Se quedan en tu obra y la golpean solos, estés donde estés. Y si te desconectas,
+	al volver cobras una parte de lo que habrían ganado (Config.Offline).
 
 	El servidor decide a qué bloque va cada obrero y hace el daño. Los avatares los
 	mueve cada jugador en su pantalla (Workers.client.lua) con dos cosas:
@@ -120,16 +121,9 @@ end
 
 local function update(player: Player, now: number)
 	local profile = DataService.Get(player)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local center = player:GetAttribute("PlotCenter")
-	if not profile or #profile.workers == 0 or not root or not center then
+	local entrance = BuildingService.GetPlotEntrance(player)
+	if not profile or #profile.workers == 0 or not entrance then
 		crews[player] = nil
-		return
-	end
-	local offset = (root.Position - center) * Vector3.new(1, 0, 1)
-	if offset.Magnitude > W.WorkDistance then
-		crews[player] = nil -- lejos de la obra: van detrás de ti
 		return
 	end
 	local crew = crews[player]
@@ -138,11 +132,60 @@ local function update(player: Player, now: number)
 		crews[player] = crew
 	end
 	for slot = 1, math.min(#profile.workers, Config.MaxWorkers(player)) do
-		step(player, crew, slot, profile.workers[slot], root.Position * Vector3.new(1, 0, 1), now)
+		step(player, crew, slot, profile.workers[slot], entrance.Position * Vector3.new(1, 0, 1), now)
 	end
 end
 
+-- Dinero por segundo que sacan los obreros de un jugador en su contrato de ahora
+-- (sin los multiplicadores de dinero)
+local function moneyPerSecond(player: Player, profile): number
+	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
+	local health = Config.Offline.BlockHealth * (contract.toughness or 1)
+	local strength = 1 + (DataService.GetStatLevel(player, "Fuerza") - 1) * Config.Stats.DamagePerStrength
+	local hammer = bestHammer(player)
+	local total = 0
+	for slot = 1, math.min(#profile.workers, Config.MaxWorkers(player)) do
+		local cfg = Config.Workers[profile.workers[slot]]
+		local hits = math.ceil(health / ((cfg.damage + cfg.share * hammer) * strength))
+		total += (contract.blockMoney or 1) / (hits * cfg.cooldown + Config.Offline.WalkSeconds)
+	end
+	return total
+end
+
+-- Al entrar: apunta lo que han ganado los obreros mientras no estabas. Lo enseña y lo
+-- cobra Offline.client.lua. Si no se cobra, se guarda para la próxima vez.
+function WorkerService.Welcome(player: Player)
+	local profile = DataService.Get(player)
+	if not profile then
+		return
+	end
+	local away = profile.lastSeen > 0 and os.time() - profile.lastSeen or 0
+	if #profile.workers > 0 and away >= Config.Offline.MinSeconds then
+		local seconds = math.min(away, Config.Offline.MaxSeconds)
+		local money = seconds * moneyPerSecond(player, profile) * Config.Offline.Share * DataService.GetMoneyMultiplier(player)
+		profile.offline += math.floor(money)
+		profile.offlineSeconds += seconds
+	end
+	profile.lastSeen = os.time()
+	player:SetAttribute("OfflineSegundos", profile.offlineSeconds)
+	player:SetAttribute("OfflineDinero", profile.offline)
+end
+
 function WorkerService.Start()
+	local claim = Instance.new("RemoteFunction")
+	claim.Name = "ClaimOffline"
+	claim.OnServerInvoke = function(player)
+		local profile = DataService.Get(player)
+		local amount = profile and profile.offline or 0
+		if amount <= 0 then
+			return 0
+		end
+		profile.offline, profile.offlineSeconds = 0, 0
+		player:SetAttribute("OfflineDinero", 0)
+		return DataService.AddMoney(player, amount, true)
+	end
+	claim.Parent = Remotes
+
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "HireWorker"
 	remote.OnServerInvoke = function(player, id)

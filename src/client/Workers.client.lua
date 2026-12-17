@@ -1,6 +1,6 @@
 --[[
 	Workers (cliente): los obreros que has contratado.
-	1) Sus avatares: te siguen y van a picar el bloque que dice el servidor
+	1) Sus avatares: se quedan en tu obra y van a picar el bloque que dice el servidor
 	   (WorkerService). Son solo dibujo: cada jugador los mueve en su pantalla.
 	2) La ventana para contratarlos, que se abre en la tienda (atributo OpenWorkers).
 ]]
@@ -23,8 +23,6 @@ local player = Players.LocalPlayer
 ------------------------------------------------------------------
 
 local VIEW_DISTANCE = 170 -- más lejos no se dibujan
--- A los lados: detrás taparían la cámara
-local FORMATION = { Vector3.new(-4.5, 0, 2), Vector3.new(4.5, 0, 2), Vector3.new(-8.5, 0, 3.5), Vector3.new(8.5, 0, 3.5) }
 local FADE_DISTANCE = 9 -- más cerca de la cámara se ven transparentes
 
 local function animation(id: string): Animation
@@ -82,6 +80,7 @@ local function buildAvatar(cfg): Model
 end
 
 local crews = {} -- crews[player] = { key = "1,1,3", [puesto] = obrero }
+local lastStands = {} -- lastStands[player][puesto]: dónde picaba, para verlo allí al volver
 
 local function removeCrew(owner: Player)
 	local crew = crews[owner]
@@ -133,8 +132,6 @@ local function createCrew(owner: Player, key: string, position: Vector3)
 			faded = false,
 			busyUntil = 0,
 			nextRay = 0,
-			nextWall = 0,
-			room = 1, -- parte de la formación que cabe antes de la pared
 			ground = position.Y,
 			idle = load(IDLE, Enum.AnimationPriority.Idle, true),
 			run = load(RUN, Enum.AnimationPriority.Movement, true),
@@ -177,7 +174,12 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, userId, slot, stand
 		return
 	end
 	local owner = Players:GetPlayerByUserId(userId)
-	local worker = owner and crews[owner] and crews[owner][slot]
+	if not owner then
+		return
+	end
+	lastStands[owner] = lastStands[owner] or {}
+	lastStands[owner][slot] = stand
+	local worker = crews[owner] and crews[owner][slot]
 	if not worker then
 		return
 	end
@@ -200,39 +202,17 @@ end)
 local groundParams = RaycastParams.new()
 groundParams.RespectCanCollide = true
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
-local wallParams = RaycastParams.new()
-wallParams.RespectCanCollide = true
-wallParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local FLAT = Vector3.new(1, 0, 1)
-local SHOP_HALF = Config.Shop.Size / 2
-
-local function insideShop(position: Vector3): boolean
-	local offset = position - Config.Shop.Position
-	return math.abs(offset.X) < SHOP_HALF.X + 2 and math.abs(offset.Z) < SHOP_HALF.Z + 1
+-- Dónde espera un obrero cuando no hay nada que picar: delante de la obra, en la entrada
+local function idleGoal(slot: number, center: Vector3): Vector3
+	return center * FLAT + Vector3.new((slot - 2) * 4, 0, -math.sign(center.Z) * (Config.Building.PlotHalfSize - 4))
 end
-
--- Dónde se pone un obrero cuando va contigo
-local function followGoal(worker, slot: number, crew, ownerRoot: BasePart, now: number): Vector3
-	if insideShop(ownerRoot.Position) then
-		-- Dentro no caben: esperan al lado de la puerta
-		return Config.Shop.Position + Vector3.new(-SHOP_HALF.X - 6, 0, 8 + slot * 3)
-	end
-	local offset = CFrame.lookAlong(Vector3.zero, crew.heading):VectorToWorldSpace(FORMATION[slot])
-	-- Si hay una pared en medio, se queda en tu lado
-	if now >= worker.nextWall then
-		worker.nextWall = now + 0.2
-		local hit = workspace:Raycast(ownerRoot.Position, offset, wallParams)
-		worker.room = hit and math.max(0.2, (hit.Distance - 1.5) / offset.Magnitude) or 1
-	end
-	return ownerRoot.Position + offset * worker.room
-end
-
-local function moveWorker(worker, slot: number, crew, ownerRoot: BasePart, now: number, dt: number)
+local function moveWorker(worker, slot: number, center: Vector3, now: number, dt: number)
 	local working = now < worker.busyUntil
-	local goal = working and worker.stand or followGoal(worker, slot, crew, ownerRoot, now)
-	if crew.jumped or ((goal - worker.position) * FLAT).Magnitude > 70 then
-		worker.position = goal -- te has teletransportado
+	local goal = working and worker.stand or idleGoal(slot, center)
+	if ((goal - worker.position) * FLAT).Magnitude > 70 then
+		worker.position = goal -- parcela nueva
 		worker.nextRay = 0
 	end
 	-- Camino hasta el sitio, rodeando el edificio en vez de atravesarlo
@@ -241,10 +221,9 @@ local function moveWorker(worker, slot: number, crew, ownerRoot: BasePart, now: 
 		local route, length = Config.WorkerRoute(worker.center, worker.ring, worker.position, goal)
 		nextPoint, distance = route[1], length
 	end
-	-- Espera a que te alejes un poco antes de andar, para que no tiemble
-	if distance > (working and 0.5 or 4) then
+	if distance > 0.5 then
 		worker.moving = true
-	elseif distance < (working and 0.2 or 0.8) then
+	elseif distance < 0.2 then
 		worker.moving = false
 	end
 	local offset = (nextPoint - worker.position) * FLAT
@@ -260,7 +239,7 @@ local function moveWorker(worker, slot: number, crew, ownerRoot: BasePart, now: 
 		if worker.run.IsPlaying then
 			worker.run:Stop(0.15)
 		end
-		local facing = ((working and worker.target or ownerRoot.Position) - worker.position) * FLAT
+		local facing = ((working and worker.target or center) - worker.position) * FLAT
 		if facing.Magnitude > 0.5 then
 			worker.look = facing.Unit
 		end
@@ -268,8 +247,7 @@ local function moveWorker(worker, slot: number, crew, ownerRoot: BasePart, now: 
 	-- Pies en el suelo (sin subirse a los escombros ni a los mostradores)
 	if now >= worker.nextRay then
 		worker.nextRay = now + 0.2
-		local top = working and 4 or ownerRoot.Position.Y - 0.5
-		local hit = workspace:Raycast(Vector3.new(worker.position.X, top, worker.position.Z), Vector3.new(0, -30, 0), groundParams)
+		local hit = workspace:Raycast(Vector3.new(worker.position.X, 4, worker.position.Z), Vector3.new(0, -30, 0), groundParams)
 		worker.ground = hit and hit.Position.Y or 0
 	end
 	local blend = 1 - math.exp(-12 * dt)
@@ -302,41 +280,38 @@ RunService.Heartbeat:Connect(function(dt: number)
 			table.insert(ignore, owner.Character)
 		end
 	end
-	wallParams.FilterDescendantsInstances = ignore
-	ignore = table.clone(ignore)
 	table.insert(ignore, workspace:FindFirstChild("Obras"))
 	groundParams.FilterDescendantsInstances = ignore
 	for _, owner in ipairs(Players:GetPlayers()) do
 		local key = owner:GetAttribute("Workers") or ""
-		local root = owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
+		local center = owner:GetAttribute("PlotCenter") -- están en la obra, esté donde esté su dueño
 		-- En modo ligero solo se ven los tuyos
 		local hidden = owner ~= player and player:GetAttribute("Ligero")
-		if key == "" or hidden or not root or (root.Position - camera.CFrame.Position).Magnitude > VIEW_DISTANCE then
+		if key == "" or hidden or not center or (center - camera.CFrame.Position).Magnitude > VIEW_DISTANCE then
 			if crews[owner] then
 				removeCrew(owner)
 			end
 			continue
 		end
 		if not crews[owner] or crews[owner].key ~= key then
-			createCrew(owner, key, root.Position - Vector3.new(0, 3, 0))
-			crews[owner].heading = (root.CFrame.LookVector * FLAT + Vector3.new(0, 0, 0.001)).Unit
+			createCrew(owner, key, center)
+			for slot, worker in ipairs(crews[owner]) do
+				local stand = lastStands[owner] and lastStands[owner][slot]
+				if not stand or ((stand - center) * FLAT).Magnitude > 45 then
+					stand = idleGoal(slot, center) -- no hay sitio guardado, o es de otra parcela
+				end
+				worker.position = stand
+			end
 		end
-		local crew = crews[owner]
-		-- La formación mira hacia donde andas, no hacia donde giras: así no dan
-		-- vueltas a tu alrededor cada vez que te mueves un poco
-		local velocity = root.AssemblyLinearVelocity * FLAT
-		if velocity.Magnitude > 4 then
-			local turned = crew.heading:Lerp(velocity.Unit, 1 - math.exp(-3 * dt))
-			crew.heading = turned.Magnitude > 0.05 and turned.Unit or velocity.Unit
-		end
-		crew.jumped = crew.last ~= nil and (root.Position - crew.last).Magnitude > 25
-		crew.last = root.Position
-		for slot, worker in ipairs(crew) do
-			moveWorker(worker, slot, crew, root, now, dt)
+		for slot, worker in ipairs(crews[owner]) do
+			moveWorker(worker, slot, center, now, dt)
 		end
 	end
 end)
-Players.PlayerRemoving:Connect(removeCrew)
+Players.PlayerRemoving:Connect(function(owner)
+	removeCrew(owner)
+	lastStands[owner] = nil
+end)
 
 ------------------------------------------------------------------
 -- Ventana para contratar

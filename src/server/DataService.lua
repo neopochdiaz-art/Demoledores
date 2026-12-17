@@ -105,6 +105,14 @@ local function defaultProfile()
 		pets = {}, -- mascotas: { uid, id } (PetService)
 		petsEquipped = {}, -- uids de las equipadas
 		petUid = 0, -- contador para dar un uid nuevo a cada mascota
+		eggs = {}, -- huevos sin abrir: [id] = unidades
+		petsFound = {}, -- [idMascota] = true si le ha salido alguna vez
+		weights = { [Config.Weights[1].id] = true }, -- pesas que tiene
+		weight = Config.Weights[1].id, -- la que lleva
+		hammer = nil, -- mazo elegido en el inventario (nil = el mejor)
+		lastSeen = 0, -- cuándo se guardó por última vez (os.time)
+		offline = 0, -- dinero de los obreros sin cobrar, y los segundos que ha tardado
+		offlineSeconds = 0,
 		quests = nil, -- misiones del día (las gestiona QuestService)
 	}
 end
@@ -167,6 +175,35 @@ local function fromSaved(saved)
 		end
 	end
 	profile.petUid = type(saved.petUid) == "number" and saved.petUid or 0
+	for _, field in ipairs({ "lastSeen", "offline", "offlineSeconds" }) do
+		if type(saved[field]) == "number" then
+			profile[field] = math.max(0, saved[field])
+		end
+	end
+	if type(saved.eggs) == "table" then
+		for id, count in pairs(saved.eggs) do
+			if Pets.GetEgg(id) and type(count) == "number" and count >= 1 then
+				profile.eggs[id] = math.min(math.floor(count), Pets.MaxEggs)
+			end
+		end
+	end
+	for _, id in ipairs(type(saved.petsFound) == "table" and saved.petsFound or {}) do
+		if Pets.Get(id) then
+			profile.petsFound[id] = true
+		end
+	end
+	for _, pet in ipairs(profile.pets) do
+		profile.petsFound[pet.id] = true
+	end
+	for _, id in ipairs(type(saved.weights) == "table" and saved.weights or {}) do
+		local cfg = Config.GetTool(id)
+		if cfg and cfg.kind == "training" then
+			profile.weights[id] = true
+		end
+	end
+	if profile.weights[saved.weight] then
+		profile.weight = saved.weight
+	end
 	if type(saved.quests) == "table" then
 		profile.quests = saved.quests -- QuestService lo comprueba al usarlo
 	end
@@ -210,26 +247,34 @@ local function fromSaved(saved)
 			end
 		end
 	end
+	if type(saved.hammer) == "string" and profile.tools[saved.hammer] then
+		profile.hammer = saved.hammer
+	end
 	return profile
 end
 
+-- Diccionario { [id] = true } → lista de ids
+local function keysOf(set)
+	local list = {}
+	for id in pairs(set) do
+		table.insert(list, id)
+	end
+	return list
+end
+
 local function toSaved(profile)
-	local toolList = {}
-	for id in pairs(profile.tools) do
-		table.insert(toolList, id)
-	end
-	local codeList = {}
-	for code in pairs(profile.codes) do
-		table.insert(codeList, code)
-	end
-	local achievementList = {}
-	for id in pairs(profile.achievements) do
-		table.insert(achievementList, id)
-	end
 	return {
 		money = profile.money,
 		earned = profile.earned,
-		tools = toolList,
+		tools = keysOf(profile.tools),
+		hammer = profile.hammer,
+		weights = keysOf(profile.weights),
+		weight = profile.weight,
+		eggs = profile.eggs,
+		petsFound = keysOf(profile.petsFound),
+		lastSeen = os.time(),
+		offline = profile.offline,
+		offlineSeconds = profile.offlineSeconds,
 		items = profile.items,
 		contracts = profile.contracts,
 		level = profile.level,
@@ -239,8 +284,8 @@ local function toSaved(profile)
 		stats = profile.stats,
 		dailyDay = profile.dailyDay,
 		dailyStreak = profile.dailyStreak,
-		codes = codeList,
-		achievements = achievementList,
+		codes = keysOf(profile.codes),
+		achievements = keysOf(profile.achievements),
 		workers = profile.workers,
 		quests = profile.quests,
 		shopSeen = profile.shopSeen,
@@ -342,14 +387,14 @@ function DataService.SetFriendBonus(player: Player, bonus: number)
 end
 
 -- Suma dinero ganado jugando. Lo multiplican los rebirths, los amigos y la hora dorada.
--- Devuelve lo que se ha sumado de verdad.
-function DataService.AddMoney(player: Player, amount: number): number
+-- Con exact = true no se multiplica (dinero ya calculado). Devuelve lo que se ha sumado.
+function DataService.AddMoney(player: Player, amount: number, exact: boolean?): number
 	local profile = profiles[player]
 	if not profile then
 		return 0
 	end
 	if amount > 0 then
-		amount = math.floor(amount * DataService.GetMoneyMultiplier(player) * moneyBoost + 0.5)
+		amount = math.floor(amount * (exact and 1 or DataService.GetMoneyMultiplier(player) * moneyBoost) + 0.5)
 		profile.earned += amount
 		emit(player, "money", amount)
 	end
@@ -413,7 +458,8 @@ function DataService.CanRebirth(player: Player): (boolean, string?)
 end
 
 -- Hace el rebirth: empieza de cero pero con más multiplicador.
--- Se quedan los mazos de rebirth, los obreros, las estadísticas, los explosivos y los récords.
+-- Se quedan los mazos de rebirth, los obreros, las mascotas, los huevos, las pesas, las
+-- estadísticas, los explosivos y los récords.
 function DataService.Rebirth(player: Player): boolean
 	local profile = profiles[player]
 	if not profile or not DataService.CanRebirth(player) then
@@ -426,6 +472,9 @@ function DataService.Rebirth(player: Player): boolean
 		end
 	end
 	profile.tools = tools
+	if not tools[profile.hammer or ""] then
+		profile.hammer = nil -- el elegido se ha perdido: vuelve a llevar el mejor
+	end
 	profile.money = 0
 	profile.level = 1
 	profile.rebirths += 1

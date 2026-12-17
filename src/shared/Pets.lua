@@ -2,18 +2,22 @@
 	Pets: las MASCOTAS que salen de los huevos (como en los simuladores populares).
 	Todos los números están aquí: huevos, precios, probabilidades y bonus de dinero.
 
-	- Cada huevo se compra con dinero y da una mascota al azar según "chance" (suman 100).
+	- Los huevos se compran en la Tienda de huevos y se guardan; se abren en el inventario.
+	- Cada huevo da una mascota al azar según "chance" (suman 100).
 	- Cada mascota da +bonus de dinero (0.1 = +10 %). Se suman las que llevas equipadas.
-	- El resto lo hacen PetService (servidor) y Pets.client.lua (huevos, ventana y mascotas que te siguen).
+	- El resto: PetService (servidor), PetModels (los dibujos), EggShop.client.lua (catálogo),
+	  Inventory.client.lua (inventario) y Pets.client.lua (mascotas que te siguen).
 ]]
 
 local Pets = {}
 
 Pets.MaxEquipped = 3 -- mascotas que te siguen a la vez
 Pets.MaxInventory = 60 -- mascotas guardadas como máximo
-Pets.StandPosition = Vector3.new(88, 0, 21) -- centro de la primera fila (detrás de la tienda); las demás van hacia -Z
-Pets.PerRow = 6 -- huevos por fila en el parque (7 filas)
-Pets.Spacing = Vector3.new(8, 0, 7.4) -- separación entre huevos (X) y entre filas (Z)
+Pets.MaxEggs = 99 -- huevos guardados de cada clase
+Pets.Bundles = { 1, 3, 10 } -- de cuántos en cuántos se compran
+Pets.OpenAtOnce = 3 -- huevos que se pueden abrir a la vez
+Pets.ShopPosition = Vector3.new(93, 0, 3) -- Tienda de huevos (detrás de la tienda); la puerta mira a +Z
+Pets.ShopSize = Vector3.new(34, 16, 34) -- ancho, alto y fondo
 
 -- Rarezas: color del nombre y del brillo
 Pets.Rarities = {
@@ -24,7 +28,7 @@ Pets.Rarities = {
 	Mitico = { name = "Mítico", color = Color3.fromRGB(255, 70, 120), order = 5 },
 }
 
--- Especies: forma de la mascota (la dibuja Pets.client.lua). Cada huevo tiene 5,
+-- Especies: forma de la mascota (la dibuja PetModels). Cada huevo tiene 5,
 -- de la más común a la más rara, así hay muchísima variedad como en los juegos grandes.
 Pets.Species = {
 	{ id = "perro", name = "Perrito" },
@@ -113,18 +117,21 @@ for i, theme in ipairs(THEMES) do
 	local Material = string.upper(string.sub(material, 1, 1)) .. string.sub(material, 2)
 	local egg = {
 		id = "Huevo" .. i,
+		index = i,
 		name = "Huevo de " .. material,
 		price = i == 1 and 400 or nice(400 * 1.42 ^ (i - 1)),
 		rebirths = i > NORMAL_EGGS and math.ceil((i - NORMAL_EGGS) * 1.2) or 0,
 		color = body,
+		accent = accent,
 		material = partMaterial,
 		pets = {},
 	}
 	local base = 0.05 * 1.085 ^ (i - 1)
 	for r, rarity in ipairs(RARITY_ORDER) do
-		-- Las comunes van rotando por los animales normales y las raras por los especiales
+		-- Las comunes van rotando por los animales normales y las raras por los especiales.
+		-- (× 5: no tiene factores comunes con 8, 6 ni 4, así salen todas las especies)
 		local pool = r <= 2 and SPECIES_ORDER.common or r <= 4 and SPECIES_ORDER.rare or SPECIES_ORDER.top
-		local species = Pets.Species[pool[(i * 3 + r * 5) % #pool + 1]]
+		local species = Pets.Species[pool[(i + r) * 5 % #pool + 1]]
 		local pet = {
 			id = "M" .. i .. "_" .. r,
 			name = species.name .. " de " .. material,

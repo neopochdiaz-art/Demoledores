@@ -117,14 +117,14 @@ end
 -- Una pared de mazos en dos filas: abajo los primeros, arriba los siguientes.
 -- wall = pie de la pared, mirando hacia dentro de la tienda
 local function hammerWall(wall: CFrame, hammers, columns: number, title: string, accent: Color3)
-	local spacing = 3.2
+	local spacing = 4.2
 	local wide = columns * spacing + 0.4
 	local rows = {
 		{ depth = 3.4, top = 3.7, tagY = 2.75 }, -- abajo, delante
-		{ depth = 2, top = 8.4, tagY = 7.6 }, -- arriba, detrás
+		{ depth = 2, top = 10.4, tagY = 9.5 }, -- arriba, detrás
 	}
 	local dark = Color3.fromRGB(44, 52, 78)
-	part({ Name = "Panel", Size = Vector3.new(wide, 11.6, 0.3), CFrame = wall * CFrame.new(0, 6.9, -0.2), Color = Color3.fromRGB(40, 46, 62), CastShadow = false })
+	part({ Name = "Panel", Size = Vector3.new(wide, 15, 0.3), CFrame = wall * CFrame.new(0, 8.5, -0.2), Color = Color3.fromRGB(40, 46, 62), CastShadow = false })
 	for r, row in ipairs(rows) do
 		local base = r == 1 and 1 or row.top - 1.7
 		part({ Name = "Grada", Size = Vector3.new(wide, row.top - base, row.depth), CFrame = wall * CFrame.new(0, (row.top + base) / 2, -row.depth / 2), Color = dark })
@@ -137,8 +137,8 @@ local function hammerWall(wall: CFrame, hammers, columns: number, title: string,
 			end
 			-- De izquierda a derecha para quien mira la pared
 			local x = ((columns + 1) / 2 - i) * spacing
-			hang(cfg, wall * CFrame.new(x, row.top + 1.5, -row.depth + 1), 2.5, 2.8)
-			local plate = priceTag(cfg, wall * CFrame.new(x, row.tagY, -row.depth - 0.1), Vector2.new(2.9, 1.35))
+			hang(cfg, wall * CFrame.new(x, row.top + 2, -row.depth + 1), 3.3, 3.4)
+			local plate = priceTag(cfg, wall * CFrame.new(x, row.tagY, -row.depth - 0.1), Vector2.new(3.5, 1.5))
 			if r == 1 then
 				-- Abre el catálogo en la pantalla del jugador (lo hace Shop.client.lua)
 				local prompt = Instance.new("ProximityPrompt")
@@ -153,7 +153,7 @@ local function hammerWall(wall: CFrame, hammers, columns: number, title: string,
 		end
 	end
 	-- Título de la pared
-	local board = part({ Name = "Titulo", Size = Vector3.new(math.min(wide, 15), 1.5, 0.3), CFrame = wall * CFrame.new(0, 12.6, -0.6), Color = accent, CastShadow = false })
+	local board = part({ Name = "Titulo", Size = Vector3.new(math.min(wide, 18), 2.2, 0.3), CFrame = wall * CFrame.new(0, 17.4, -0.6), Color = accent, CastShadow = false })
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -173,7 +173,7 @@ local function showcase(c: Vector3, W: number, D: number)
 			table.insert(#side < 10 and side or back, cfg)
 		end
 	end
-	local x = W / 2 - 12.6 -- en el lado del fondo: delante están los mostradores
+	local x = W / 2 - 15.1 -- en el lado del fondo: delante están los mostradores
 	hammerWall(CFrame.lookAlong(c + Vector3.new(x, 0, -D / 2 + 0.6), Vector3.zAxis), side, 5, "🔨 MAZOS", GOLD)
 	hammerWall(CFrame.lookAlong(c + Vector3.new(W / 2 - 0.6, 0, 0), -Vector3.xAxis), back, 10, "🔨 MAZOS", GOLD)
 	hammerWall(CFrame.lookAlong(c + Vector3.new(x, 0, D / 2 - 0.6), -Vector3.zAxis), rebirth, 5, "¡MAZOS DE REBIRTH!", PURPLE)
@@ -223,8 +223,8 @@ local function deskSign(desk: Part, title: string, subtitle: string)
 	textLabel(gui, title, { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.12), Font = Enum.Font.LuckiestGuy })
 	textLabel(gui, subtitle, { Size = UDim2.fromScale(0.8, 0.24), Position = UDim2.fromScale(0.1, 0.66), Font = Enum.Font.FredokaOne })
 end
--- Un tendero: avatar de verdad que saluda y va diciendo sus frases
-local function shopkeeper(name: string, avatar: string, position: Vector3, facing: Vector3, lines: { string })
+-- Un tendero: avatar de verdad que saluda y va diciendo sus frases (también lo usa PetService)
+function ShopService.Shopkeeper(name: string, avatar: string, position: Vector3, facing: Vector3, lines: { string })
 	local people = ReplicatedStorage:FindFirstChild("Personas")
 	local source = people and people:FindFirstChild(avatar)
 	local head
@@ -309,7 +309,8 @@ function ShopService.Start()
 	shopModel.Name = "Tienda"
 	local c = Config.Shop.Position
 	local W, H, D = Config.Shop.Size.X, Config.Shop.Size.Y, Config.Shop.Size.Z -- ancho (X), alto, largo (Z)
-	local door = 12 -- hueco de la entrada
+	local door = 14 -- hueco de la entrada
+	local doorTop = 11 -- y su altura
 	local F = (D - door) / 2 -- fachada a cada lado
 
 	-- Suelo, paredes y techo. La entrada mira hacia el punto de aparición (-X).
@@ -321,7 +322,7 @@ function ShopService.Start()
 		part({ Name = "Pared", Size = Vector3.new(W, H, 1), CFrame = CFrame.new(c + Vector3.new(0, H / 2, side * D / 2)), Color = wallColor, Material = Enum.Material.Plaster })
 		part({ Name = "Fachada", Size = Vector3.new(1, H, F), CFrame = CFrame.new(c + Vector3.new(-W / 2, H / 2, side * (D / 2 - F / 2))), Color = brick, Material = Enum.Material.Brick })
 	end
-	part({ Name = "Dintel", Size = Vector3.new(1, H - 8, door), CFrame = CFrame.new(c + Vector3.new(-W / 2, H / 2 + 4, 0)), Color = brick, Material = Enum.Material.Brick })
+	part({ Name = "Dintel", Size = Vector3.new(1, H - doorTop, door), CFrame = CFrame.new(c + Vector3.new(-W / 2, (H + doorTop) / 2, 0)), Color = brick, Material = Enum.Material.Brick })
 	part({ Name = "Techo", Size = Vector3.new(W + 2, 1, D + 2), CFrame = CFrame.new(c + Vector3.new(0, H + 0.5, 0)), Color = Color3.fromRGB(60, 60, 70), Material = Enum.Material.Slate })
 
 	-- Toldo de rayas sobre la entrada, con su faldón
@@ -332,29 +333,29 @@ function ShopService.Start()
 		part({
 			Name = "Toldo",
 			Size = Vector3.new(4.2, 0.2, stripe),
-			CFrame = CFrame.new(c + Vector3.new(-W / 2 - 2.2, 9, z)) * CFrame.Angles(0, 0, math.rad(24)),
+			CFrame = CFrame.new(c + Vector3.new(-W / 2 - 2.2, doorTop + 1, z)) * CFrame.Angles(0, 0, math.rad(24)),
 			Color = color,
 		})
-		part({ Name = "Faldon", Size = Vector3.new(0.15, 0.8, stripe), CFrame = CFrame.new(c + Vector3.new(-W / 2 - 4.1, 7.8, z)), Color = color })
+		part({ Name = "Faldon", Size = Vector3.new(0.15, 0.8, stripe), CFrame = CFrame.new(c + Vector3.new(-W / 2 - 4.1, doorTop - 0.2, z)), Color = color })
 	end
 
 	-- Escaparates y pilares de la fachada
 	for _, side in ipairs({ -1, 1 }) do
 		local z = side * (D / 2 - F / 2)
 		local front = -W / 2 - 0.6
-		part({ Name = "MarcoEscaparate", Size = Vector3.new(0.5, 5.6, F - 3), CFrame = CFrame.new(c + Vector3.new(front, 5.4, z)), Color = Color3.fromRGB(240, 236, 226) })
-		part({ Name = "Escaparate", Size = Vector3.new(0.6, 5, F - 3.6), CFrame = CFrame.new(c + Vector3.new(front, 5.4, z)), Color = Color3.fromRGB(92, 140, 168), Material = Enum.Material.Glass, Reflectance = 0.2 })
+		part({ Name = "MarcoEscaparate", Size = Vector3.new(0.5, 8.2, F - 3), CFrame = CFrame.new(c + Vector3.new(front, 6.7, z)), Color = Color3.fromRGB(240, 236, 226) })
+		part({ Name = "Escaparate", Size = Vector3.new(0.6, 7.6, F - 3.6), CFrame = CFrame.new(c + Vector3.new(front, 6.7, z)), Color = Color3.fromRGB(92, 140, 168), Material = Enum.Material.Glass, Reflectance = 0.2 })
 		part({ Name = "Repisa", Size = Vector3.new(1.1, 0.35, F - 2.4), CFrame = CFrame.new(c + Vector3.new(front - 0.1, 2.5, z)), Color = Color3.fromRGB(240, 236, 226) })
 		part({ Name = "Pilar", Size = Vector3.new(1.4, H, 1), CFrame = CFrame.new(c + Vector3.new(-W / 2, H / 2, side * (D / 2 - 0.2))), Color = Color3.fromRGB(240, 236, 226) })
-		part({ Name = "Jamba", Size = Vector3.new(1.4, 8, 0.6), CFrame = CFrame.new(c + Vector3.new(-W / 2, 4, side * (D / 2 - F - 0.2))), Color = Color3.fromRGB(240, 236, 226) })
+		part({ Name = "Jamba", Size = Vector3.new(1.4, doorTop, 0.6), CFrame = CFrame.new(c + Vector3.new(-W / 2, doorTop / 2, side * (D / 2 - F - 0.2))), Color = Color3.fromRGB(240, 236, 226) })
 	end
 	part({ Name = "Cornisa", Size = Vector3.new(1.8, 0.7, D + 2.4), CFrame = CFrame.new(c + Vector3.new(-W / 2 - 0.2, H - 0.2, 0)), Color = Color3.fromRGB(240, 236, 226) })
 
 	-- Carteles en los laterales, que estaban vacíos
 	for _, side in ipairs({ -1, 1 }) do
-		local at = c + Vector3.new(0, 6.6, side * (D / 2 + 0.55))
-		part({ Name = "MarcoCartel", Size = Vector3.new(15, 7, 0.3), CFrame = CFrame.new(at), Color = Color3.fromRGB(255, 200, 40) })
-		local poster = part({ Name = "Cartel", Size = Vector3.new(14.4, 6.4, 0.4), CFrame = CFrame.new(at), Color = Color3.fromRGB(34, 42, 66) })
+		local at = c + Vector3.new(0, 12, side * (D / 2 + 0.55))
+		part({ Name = "MarcoCartel", Size = Vector3.new(24.6, 11.6, 0.3), CFrame = CFrame.new(at), Color = Color3.fromRGB(255, 200, 40) })
+		local poster = part({ Name = "Cartel", Size = Vector3.new(24, 11, 0.4), CFrame = CFrame.new(at), Color = Color3.fromRGB(34, 42, 66) })
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = side == 1 and Enum.NormalId.Back or Enum.NormalId.Front
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -371,10 +372,22 @@ function ShopService.Start()
 		part({ Name = "Zocalo", Size = Vector3.new(W - 1, 3, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 2.5, side * (D / 2 - 0.65))), Color = wood, Material = Enum.Material.WoodPlanks })
 	end
 
-	-- Letrero luminoso
-	local signAt = c + Vector3.new(-W / 2 - 0.6, H + 3.2, 0)
-	part({ Name = "MarcoLetrero", Size = Vector3.new(0.6, 5.2, 18), CFrame = CFrame.new(signAt + Vector3.new(0.2, 0, 0)), Color = Color3.fromRGB(255, 200, 40) })
-	local sign = part({ Name = "Letrero", Size = Vector3.new(0.6, 4.6, 17.4), CFrame = CFrame.new(signAt), Color = Color3.fromRGB(30, 30, 35) })
+	-- Techo alto: vigas de madera y una fila de ventanas arriba, por donde entra la luz
+	for i = -1, 1 do
+		part({ Name = "Viga", Size = Vector3.new(1.2, 1.4, D - 1), CFrame = CFrame.new(c + Vector3.new(i * 12, H - 0.9, 0)), Color = wood, Material = Enum.Material.WoodPlanks })
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		for i = -1, 1 do
+			local at = CFrame.new(c + Vector3.new(i * 13, H - 3.4, side * (D / 2 - 0.5)))
+			part({ Name = "MarcoVentana", Size = Vector3.new(9.6, 3.2, 0.3), CFrame = at, Color = Color3.fromRGB(240, 236, 226), CastShadow = false })
+			part({ Name = "Ventana", Size = Vector3.new(9, 2.6, 0.4), CFrame = at, Color = Color3.fromRGB(190, 225, 245), Material = Enum.Material.Neon, CastShadow = false })
+		end
+	end
+
+	-- Letrero luminoso, en la fachada
+	local signAt = c + Vector3.new(-W / 2 - 1.1, H - 5.6, 0)
+	part({ Name = "MarcoLetrero", Size = Vector3.new(0.6, 7, 27), CFrame = CFrame.new(signAt + Vector3.new(0.2, 0, 0)), Color = Color3.fromRGB(255, 200, 40) })
+	local sign = part({ Name = "Letrero", Size = Vector3.new(0.6, 6.3, 26.3), CFrame = CFrame.new(signAt), Color = Color3.fromRGB(30, 30, 35) })
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Left
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -390,12 +403,15 @@ function ShopService.Start()
 	textLabel(back, "🔨 TIENDA", { Size = UDim2.fromScale(0.94, 0.62), Position = UDim2.fromScale(0.03, 0.05), Font = Enum.Font.LuckiestGuy })
 	textLabel(back, "40 mazos y explosivos", { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.7), Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(255, 220, 110), TextStrokeTransparency = 1 })
 	-- Luces del techo: pocas y grandes, ninguna por mazo
-	for _, z in ipairs({ -10, 10 }) do
-		for _, x in ipairs({ -8, 8 }) do
-			local lamp = part({ Name = "Lampara", Size = Vector3.new(3, 0.3, 3), CFrame = CFrame.new(c + Vector3.new(x, H - 0.2, z)), Material = Enum.Material.Neon, Color = Color3.fromRGB(205, 190, 160) })
+	for _, z in ipairs({ -12, 12 }) do
+		for _, x in ipairs({ -10, 8 }) do
+			-- Cuelgan de un cable, para que la luz llegue abajo
+			part({ Name = "Cable", Size = Vector3.new(0.15, H - 17.5, 0.15), CFrame = CFrame.new(c + Vector3.new(x, (H + 17.5) / 2, z)), Color = Color3.fromRGB(30, 30, 35), CastShadow = false })
+			part({ Name = "Pantalla", Size = Vector3.new(3.8, 0.5, 3.8), CFrame = CFrame.new(c + Vector3.new(x, 17.5, z)), Color = Color3.fromRGB(40, 44, 56), CastShadow = false })
+			local lamp = part({ Name = "Lampara", Size = Vector3.new(3.2, 0.3, 3.2), CFrame = CFrame.new(c + Vector3.new(x, 17.2, z)), Material = Enum.Material.Neon, Color = Color3.fromRGB(205, 190, 160) })
 			local light = Instance.new("PointLight")
-			light.Range = 24
-			light.Brightness = 0.5
+			light.Range = 32
+			light.Brightness = 0.6
 			light.Color = Color3.fromRGB(255, 235, 200)
 			light.Parent = lamp
 		end
@@ -446,11 +462,11 @@ function ShopService.Start()
 	-- Explosivos junto a la entrada
 	for i, item in ipairs(Config.Consumables) do
 		local side = i == 1 and -1 or 1
-		pedestal(item, c + Vector3.new(-3, 1, side * 4.4))
+		pedestal(item, c + Vector3.new(-6, 1, side * 5))
 	end
 
 	-- Paco, detrás del mostrador, mirando a la puerta
-	shopkeeper("Paco", "Paco", c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3), {
+	ShopService.Shopkeeper("Paco", "Paco", c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3), {
 		"¡Bienvenido, demoledor!",
 		"¡Tengo 40 mazos! Mira el catálogo",
 		"La dinamita se compra por unidades",
@@ -471,10 +487,11 @@ function ShopService.Start()
 	hirePrompt.RequiresLineOfSight = false
 	hirePrompt:SetAttribute("OpenWorkers", true)
 	hirePrompt.Parent = desk
-	shopkeeper("Rosa", "Rosa", c + Vector3.new(-W / 2 + 8, 1, D / 2 - 2.5), Vector3.new(-1, 0, -0.3), {
+	ShopService.Shopkeeper("Rosa", "Rosa", c + Vector3.new(-W / 2 + 8, 1, D / 2 - 2.5), Vector3.new(-1, 0, -0.3), {
 		"¿Te echamos una mano?",
 		"Contrata hasta 3 obreros",
-		"¡Golpean tu obra ellos solos!",
+		"¡Siguen picando aunque te vayas!",
+		"Ganan dinero hasta cuando no juegas",
 		"Si haces rebirth, se quedan contigo",
 	})
 

@@ -9,7 +9,7 @@ local Config = {}
 Config.StartingMoney = 0
 
 -- Mazos (se compran una vez y son tuyos para siempre).
--- En la mochila solo llevas el MEJOR que tengas (el que más daño hace).
+-- En la mochila solo llevas uno: el que elijas en el inventario o, si no, el mejor.
 --   price    = precio en la tienda (0 = gratis, se da al empezar)
 --   damage   = vida que quita a cada bloque golpeado
 --   radius   = radio (en studs) del golpe: rompe varios bloques cerca del impacto
@@ -183,16 +183,21 @@ Config.Consumables = {
 	},
 }
 
--- Pesa para entrenar la fuerza: todos la llevan siempre en la mochila
-Config.Training = {
-	id = "Pesa",
-	name = "Pesa",
-	cooldown = 0.7, -- segundos entre levantamientos
-	xp = 1, -- experiencia de Fuerza por levantamiento
-	range = 0,
+-- Pesas para entrenar la fuerza. La primera la tienen todos; las demás se compran
+-- en el inventario. Se lleva una en la mochila y no se pierden con el rebirth.
+--   xp = experiencia de Fuerza por levantamiento, plates/size = discos por lado y su tamaño
+Config.Weights = {
+	{ id = "Pesa", name = "Pesa de hierro", xp = 1, price = 0, rebirths = 0, plates = 1, size = 1.4, color = Color3.fromRGB(45, 45, 52) },
+	{ id = "PesaRoja", name = "Pesa roja", xp = 1.5, price = 2000, rebirths = 0, plates = 1, size = 1.7, color = Color3.fromRGB(215, 55, 50) },
+	{ id = "PesaAzul", name = "Pesa azul", xp = 2, price = 12000, rebirths = 0, plates = 2, size = 1.8, color = Color3.fromRGB(50, 120, 230) },
+	{ id = "PesaVerde", name = "Pesa verde", xp = 3, price = 70000, rebirths = 0, plates = 2, size = 2, color = Color3.fromRGB(60, 190, 90) },
+	{ id = "PesaCromo", name = "Pesa de cromo", xp = 4, price = 400000, rebirths = 0, plates = 2, size = 2.2, color = Color3.fromRGB(205, 215, 230), material = Enum.Material.Metal },
+	{ id = "PesaOro", name = "Pesa de oro", xp = 6, price = 2500000, rebirths = 0, plates = 3, size = 2.2, color = Color3.fromRGB(255, 200, 50), material = Enum.Material.Foil },
+	{ id = "PesaLava", name = "Pesa de lava", xp = 9, price = 12000000, rebirths = 3, plates = 3, size = 2.4, color = Color3.fromRGB(255, 95, 30), material = Enum.Material.Neon },
+	{ id = "PesaGalaxia", name = "Pesa galáctica", xp = 14, price = 60000000, rebirths = 8, plates = 3, size = 2.6, color = Color3.fromRGB(150, 80, 255), material = Enum.Material.Neon },
 }
 
--- Todas las herramientas juntas (mazos + consumibles + pesa)
+-- Todas las herramientas juntas (mazos + consumibles + pesas)
 Config.Tools = {}
 for _, hammer in ipairs(Config.Hammers) do
 	hammer.kind = "hammer"
@@ -202,8 +207,12 @@ for _, item in ipairs(Config.Consumables) do
 	item.kind = "consumable"
 	table.insert(Config.Tools, item)
 end
-Config.Training.kind = "training"
-table.insert(Config.Tools, Config.Training)
+for _, weight in ipairs(Config.Weights) do
+	weight.kind = "training"
+	weight.cooldown = 0.7 -- segundos entre levantamientos
+	weight.range = 0
+	table.insert(Config.Tools, weight)
+end
 
 -- Mazos para el catálogo de la tienda, de más flojo a más fuerte
 Config.HammersByPower = table.clone(Config.Hammers)
@@ -287,8 +296,8 @@ Config.MaxItems = 10 -- de cada explosivo. Los premios sí pueden pasar de aquí
 
 -- Tienda física
 Config.Shop = {
-	Position = Vector3.new(44, 0, 0), -- centro de la tienda (a la derecha del punto de aparición)
-	Size = Vector3.new(34, 14, 40), -- ancho (hacia el fondo), alto y largo
+	Position = Vector3.new(49, 0, 0), -- centro de la tienda (a la derecha del punto de aparición)
+	Size = Vector3.new(44, 24, 48), -- ancho (hacia el fondo), alto y largo
 	ConsumableBundles = { 1, 5 }, -- se puede comprar de 1 en 1 o de 5 en 5
 }
 
@@ -482,8 +491,15 @@ Config.Workers = {
 Config.WorkerRules = {
 	Max = 3, -- obreros a la vez (con el pase Obrero, uno más)
 	Speed = 18, -- studs por segundo
-	WorkDistance = 45, -- trabajan si estás a menos de esto del centro de tu obra
 	SwingDelay = 0.25, -- desde que levantan el mazo hasta que golpea
+}
+-- Dinero que ganan los obreros mientras no estás conectado
+Config.Offline = {
+	Share = 0.5, -- parte de lo que ganarían contigo dentro
+	MaxSeconds = 8 * 3600, -- como mucho, 8 horas
+	MinSeconds = 60, -- menos de esto no cuenta
+	BlockHealth = 2, -- vida media de un bloque (× la resistencia del edificio)
+	WalkSeconds = 0.8, -- lo que tardan en ir de un bloque a otro
 }
 
 -- Camino de un obrero de "from" a "to" rodeando el edificio por sus esquinas.

@@ -409,7 +409,7 @@ local function createBallTool(cfg)
 	return tool
 end
 
--- Pesa: una barra con dos discos
+-- Pesa: una barra con sus discos (más y más grandes cuanto mejor es)
 local function createTrainingTool(cfg)
 	local tool = newTool(cfg, "¡Haz clic para levantarla y ganar Fuerza!")
 	tool.Grip = CFrame.new() -- la barra queda en horizontal
@@ -421,21 +421,29 @@ local function createTrainingTool(cfg)
 	handle.Color = Color3.fromRGB(190, 190, 200)
 	handle.CanCollide = false
 	handle.Parent = tool
-	for _, side in ipairs({ -1, 1 }) do
+	local function disc(x: number, width: number, size: number, color: Color3, material: Enum.Material?)
 		local plate = Instance.new("Part")
 		plate.Name = "Disco"
 		plate.Shape = Enum.PartType.Cylinder
-		plate.Size = Vector3.new(0.4, 1.4, 1.4)
-		plate.Material = Enum.Material.SmoothPlastic
-		plate.Color = Color3.fromRGB(35, 35, 40)
+		plate.Size = Vector3.new(width, size, size)
+		plate.Material = material or Enum.Material.SmoothPlastic
+		plate.Color = color
 		plate.CanCollide = false
 		plate.Massless = true
-		plate.CFrame = handle.CFrame * CFrame.new(side * 1.2, 0, 0)
+		plate.CFrame = handle.CFrame * CFrame.new(x, 0, 0)
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = handle
 		weld.Part1 = plate
 		weld.Parent = plate
 		plate.Parent = tool
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		for i = 1, cfg.plates do
+			local size = cfg.size * (1 - (i - 1) * 0.18) -- los de fuera, más pequeños
+			local x = side * (0.85 + (i - 1) * 0.34)
+			disc(x, 0.3, size, cfg.color, cfg.material)
+			disc(x + side * 0.02, 0.32, size * 0.45, Color3.fromRGB(230, 230, 235), Enum.Material.Metal)
+		end
 	end
 	return tool
 end
@@ -469,8 +477,11 @@ function ToolService.BuildDisplay(cfg): Model
 	return model
 end
 
--- El mejor mazo que tiene el jugador (el que más daño hace)
-local function bestHammer(profile)
+-- El mazo que lleva el jugador: el que ha elegido o, si no, el que más daño hace
+function ToolService.CarriedHammer(profile)
+	if profile.hammer and profile.tools[profile.hammer] then
+		return Config.GetTool(profile.hammer)
+	end
 	local best = nil
 	for _, hammer in ipairs(Config.Hammers) do
 		if profile.tools[hammer.id] and (not best or hammer.damage > best.damage) then
@@ -481,7 +492,7 @@ local function bestHammer(profile)
 end
 
 --[[
-	Pone en la mochila lo que toca: el mejor mazo y los consumibles que tenga
+	Pone en la mochila lo que toca: su mazo, su pesa y los consumibles que tenga
 	(con el número de unidades en el nombre). Quita lo que sobre.
 	- StarterGear: Roblox copia esto a la mochila cada vez que reaparece.
 	- Backpack: para que las tenga ya, sin esperar a reaparecer.
@@ -492,11 +503,11 @@ function ToolService.RefreshTools(player: Player)
 		return
 	end
 	local wanted = {} -- [toolId] = nombre que debe tener
-	local best = bestHammer(profile)
-	if best then
-		wanted[best.id] = best.name
+	local hammer = ToolService.CarriedHammer(profile)
+	if hammer then
+		wanted[hammer.id] = hammer.name
 	end
-	wanted[Config.Training.id] = Config.Training.name
+	wanted[profile.weight] = Config.GetTool(profile.weight).name
 	for _, item in ipairs(Config.Consumables) do
 		local count = profile.items[item.id] or 0
 		if count > 0 then
@@ -564,6 +575,9 @@ local function onSwing(player: Player, target)
 	if cfg.kind == "consumable" and (profile.items[cfg.id] or 0) <= 0 then
 		return
 	end
+	if cfg.kind == "training" and profile.weight ~= cfg.id then
+		return
+	end
 
 	local now = os.clock()
 	local swings = lastSwing[player]
@@ -571,14 +585,15 @@ local function onSwing(player: Player, target)
 		swings = {}
 		lastSwing[player] = swings
 	end
-	if swings[cfg.id] and now - swings[cfg.id] < cfg.cooldown * 0.85 then
+	local key = cfg.kind == "training" and "training" or cfg.id -- cambiar de pesa no salta la espera
+	if swings[key] and now - swings[key] < cfg.cooldown * 0.85 then
 		return
 	end
-	swings[cfg.id] = now
+	swings[key] = now
 
 	if cfg.kind == "training" then
 		local level = DataService.AddXp(player, "Fuerza", cfg.xp)
-		Remotes.Effects:FireClient(player, "lift", level)
+		Remotes.Effects:FireClient(player, "lift", cfg.xp)
 		if level then
 			Remotes.Effects:FireClient(player, "statup", "Fuerza", level)
 		end
@@ -642,7 +657,21 @@ function ToolService.Buy(player: Player, toolId, count)
 		return false, "Herramienta no encontrada"
 	end
 	if cfg.kind == "training" then
-		return false, "La pesa no se vende"
+		-- Las pesas se compran en el inventario, desde cualquier sitio
+		if profile.weights[cfg.id] then
+			return false, "Ya tienes la " .. cfg.name
+		end
+		if cfg.rebirths > profile.rebirths then
+			return false, "🔒 Necesitas " .. cfg.rebirths .. " rebirths"
+		end
+		if not DataService.SpendMoney(player, cfg.price) then
+			return false, "Te faltan " .. Config.FormatMoney(cfg.price - profile.money) .. " $"
+		end
+		profile.weights[cfg.id] = true
+		profile.weight = cfg.id
+		DataService.MarkChanged(player)
+		ToolService.RefreshTools(player)
+		return true, "🏋️ ¡" .. cfg.name .. "! Entrenas x" .. cfg.xp
 	end
 	-- Hay que estar en la tienda para comprar
 	local character = player.Character
@@ -659,6 +688,11 @@ function ToolService.Buy(player: Player, toolId, count)
 		end
 		if not DataService.SpendMoney(player, cfg.price) then
 			return false, "Te faltan " .. Config.FormatMoney(cfg.price - profile.money) .. " $ para el " .. cfg.name
+		end
+		-- Si es mejor que el que lleva, se lo pone
+		local carried = ToolService.CarriedHammer(profile)
+		if not carried or cfg.damage > carried.damage then
+			profile.hammer = cfg.id
 		end
 		DataService.GiveTool(player, cfg.id)
 		ToolService.RefreshTools(player)
@@ -682,7 +716,30 @@ function ToolService.Buy(player: Player, toolId, count)
 	return true, "💥 +" .. count .. " " .. cfg.name
 end
 
+-- Elige qué mazo o qué pesa lleva en la mochila (tiene que ser suyo)
+function ToolService.Equip(player: Player, toolId): boolean
+	local profile = DataService.Get(player)
+	local cfg = type(toolId) == "string" and Config.GetTool(toolId)
+	if not profile or not cfg then
+		return false
+	end
+	if cfg.kind == "hammer" and profile.tools[cfg.id] then
+		profile.hammer = cfg.id
+	elseif cfg.kind == "training" and profile.weights[cfg.id] then
+		profile.weight = cfg.id
+	else
+		return false
+	end
+	DataService.MarkChanged(player)
+	ToolService.RefreshTools(player)
+	return true
+end
+
 function ToolService.Start()
+	local equip = Instance.new("RemoteFunction")
+	equip.Name = "EquipTool"
+	equip.OnServerInvoke = ToolService.Equip
+	equip.Parent = Remotes
 	Remotes.SwingTool.OnServerEvent:Connect(onSwing)
 	BuildingService.SetRewardHandler(rewardBlocks)
 	BuildingService.SetChestHandler(rewardChest)

@@ -196,26 +196,16 @@ local function ownedSet()
 	return owned
 end
 
-local function bestOwned(owned)
-	local best = nil
-	for _, hammer in ipairs(Config.Hammers) do
-		if owned[hammer.id] and (not best or hammer.damage > best.damage) then
-			best = hammer
-		end
-	end
-	return best
-end
-
 local function refresh()
 	local owned = ownedSet()
-	local best = bestOwned(owned)
+	local carried = player:GetAttribute("MazoPuesto")
 	local money = player:GetAttribute("Money") or 0
 	local rebirths = player:GetAttribute("Rebirths") or 0
 	moneyLabel.Text = "💰 " .. short(money) .. " $   🔁 " .. rebirths
 	for id, card in pairs(cards) do
 		local cfg = card.cfg
 		local text, color
-		if best and best.id == id then
+		if carried == id then
 			text, color = "⭐ EQUIPADO", Color3.fromRGB(255, 170, 40)
 		elseif owned[id] then
 			text, color = "✔ TUYO", GREEN
@@ -447,7 +437,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	end
 end)
 player.AttributeChanged:Connect(function(name)
-	if gui.Enabled and (name == "Money" or name == "OwnedTools" or name == "Rebirths") then
+	if gui.Enabled and (name == "Money" or name == "OwnedTools" or name == "MazoPuesto" or name == "Rebirths") then
 		refresh()
 	end
 end)

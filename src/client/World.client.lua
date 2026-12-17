@@ -185,6 +185,14 @@ local PHRASES = {
 	"¿Has visto el bloque dorado?",
 	"¡Menudo golpe!",
 	"¡Hoy cae el Rascacielos!",
+	"¡Cuidado, que no se caiga todo!",
+	"¿Alguien ha visto mi casco?",
+	"¡Cinco minutos y seguimos!",
+	"Con un obrero trabajas la mitad",
+	"¡Qué ganas de derribar algo!",
+	"Lola vende huevos muy raros...",
+	"¡Levanta la pesa y pega más fuerte!",
+	"¡Esa pared no aguanta ni un golpe!",
 }
 
 local people = {}
@@ -230,7 +238,7 @@ local function addPerson(worker: boolean, info)
 	info.track.TimePosition = random:NextNumber(0, 0.6)
 	info.animated = false
 	if worker then
-		-- Bocadillo: solo se enseña cuando el jugador está cerca
+		-- Bocadillo: de vez en cuando suelta una frase, si hay un jugador cerca
 		local gui = Instance.new("BillboardGui")
 		gui.Size = UDim2.fromOffset(200, 36)
 		gui.StudsOffset = Vector3.new(0, 2.2, 0)
@@ -254,6 +262,7 @@ local function addPerson(worker: boolean, info)
 		corner.Parent = text
 		info.bubble, info.bubbleText = gui, text
 		info.talking = false
+		info.nextTalk = random:NextNumber(0, 8)
 	end
 	table.insert(people, info)
 end
@@ -276,10 +285,20 @@ local siteWalk = makeLoop(8, CRANE_Z - 9, CRANE_Z + 9, 3, CRANE_X)
 for i = 1, 3 do
 	addPerson(true, { loop = siteWalk, s = i * siteWalk.length / 3, reverse = i == 2, height = 0 })
 end
+-- Y seis pasean por delante de las obras, la plaza y las aceras
+local workerWalk = makeLoop(114.5, -35, 35, 4) -- pegado a las parcelas
+for i = 1, 4 do
+	addPerson(true, { loop = workerWalk, s = (i - 0.5) * workerWalk.length / 4, reverse = i % 2 == 0, height = 0.14 })
+end
+for i = 1, 2 do
+	addPerson(true, { loop = innerWalk, s = (i - 0.4) * innerWalk.length / 2, reverse = i == 1, height = 0.4 })
+end
 addPerson(true, { place = CFrame.lookAlong(Vector3.new(CRANE_X - 1, 0, CRANE_Z - 15.5), Vector3.new(0, 0, -1)) })
 addPerson(true, { place = CFrame.lookAlong(Vector3.new(CRANE_X + 9, 0, CRANE_Z + 13), Vector3.new(0, 0, 1)) })
 
+local TALK_DISTANCE = 45
 local function updatePeople(dt: number, characterPosition: Vector3?)
+	local now = os.clock()
 	local eye = workspace.CurrentCamera.CFrame.Position
 	for _, person in ipairs(people) do
 		local base
@@ -296,13 +315,16 @@ local function updatePeople(dt: number, characterPosition: Vector3?)
 			person.track:AdjustSpeed(if not animated then 0 elseif person.loop then person.speed / 7 else 0.8)
 		end
 		if person.bubble then
-			local near = characterPosition ~= nil and (characterPosition - base.Position).Magnitude < 16
-			if near and not person.talking then
+			local near = characterPosition ~= nil and (characterPosition - base.Position).Magnitude < TALK_DISTANCE
+			if person.talking and (now > person.quietAt or not near) then
+				person.talking = false
+				person.bubble.Enabled = false
+				person.nextTalk = now + random:NextNumber(5, 12)
+			elseif near and not person.talking and now > person.nextTalk then
+				person.talking = true
+				person.quietAt = now + 4
 				person.bubbleText.Text = PHRASES[random:NextInteger(1, #PHRASES)]
-			end
-			if near ~= person.talking then
-				person.talking = near
-				person.bubble.Enabled = near
+				person.bubble.Enabled = true
 			end
 		end
 	end
