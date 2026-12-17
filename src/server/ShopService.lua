@@ -1,0 +1,519 @@
+--[[
+	ShopService: la tienda física. Es un edificio al que vas andando.
+	Dentro están los 40 mazos en las paredes (los de rebirth en la morada), los
+	explosivos y el mostrador de Paco. En el mostrador (o en cualquier mazo) se
+	abre el catálogo (src/client/Shop.client.lua).
+	Los explosivos se compran en su pedestal, por unidades.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+local DataService = require(script.Parent.DataService)
+local ToolService = require(script.Parent.ToolService)
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local GOLD = Color3.fromRGB(255, 196, 40)
+local PURPLE = Color3.fromRGB(160, 90, 255)
+local ShopService = {}
+
+local shopModel: Model
+
+local function part(props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in pairs(props) do
+		p[k] = v
+	end
+	p.Parent = props.Parent or shopModel
+	return p
+end
+
+local function textLabel(parent, text, props)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBold
+	l.TextScaled = true
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextStrokeTransparency = 0.4
+	l.Text = text
+	for k, v in pairs(props or {}) do
+		l[k] = v
+	end
+	l.Parent = parent
+	return l
+end
+
+local function onBuy(player: Player, toolId: string, count: number?)
+	local ok, message = ToolService.Buy(player, toolId, count)
+	Remotes.Notify:FireClient(player, message)
+	Remotes.Effects:FireClient(player, ok and "buy" or "nobuy", toolId)
+end
+
+-- Cartelito con el nombre y el precio, debajo de lo que se vende (se lee desde donde mira "at").
+-- El precio lo actualiza Hud.client.lua según lo que tenga cada jugador.
+local function priceTag(cfg, at: CFrame, size: Vector2): Part
+	local accent = cfg.kind ~= "hammer" and Color3.fromRGB(225, 70, 50) or cfg.rebirths > 0 and PURPLE or GOLD
+	part({ Name = "MarcoPrecio", Size = Vector3.new(size.X + 0.2, size.Y + 0.2, 0.12), CFrame = at, Color = accent, CastShadow = false })
+	local plate = part({ Name = "Precio", Size = Vector3.new(size.X, size.Y, 0.2), CFrame = at, Color = Color3.fromRGB(26, 32, 52), CastShadow = false })
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Cartel"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.LightInfluence = 0
+	gui.MaxDistance = 70
+	gui:SetAttribute("ToolId", cfg.id)
+	gui.Parent = plate
+	textLabel(gui, cfg.name, { Name = "Nombre", Size = UDim2.fromScale(0.94, 0.4), Position = UDim2.fromScale(0.03, 0.06), Font = Enum.Font.FredokaOne })
+	local priceText = cfg.price == 0 and "GRATIS" or cfg.price and Config.FormatMoney(cfg.price) .. " $" or ""
+	textLabel(gui, priceText, {
+		Name = "Precio",
+		Size = UDim2.fromScale(0.94, 0.46),
+		Position = UDim2.fromScale(0.03, 0.48),
+		Font = Enum.Font.LuckiestGuy,
+		TextColor3 = Color3.fromRGB(255, 210, 60),
+	})
+	return plate
+end
+
+-- Un explosivo expuesto, girando (el giro lo hace cada jugador en su pantalla).
+-- Se ajusta a un tamaño fijo: así no tapa los carteles ni a lo de al lado.
+local function exhibit(cfg, floor: Vector3, height: number, width: number)
+	local display = ToolService.BuildDisplay(cfg)
+	local _, size = display:GetBoundingBox()
+	display:ScaleTo(math.min(height / size.Y, width / math.max(size.X, size.Z)))
+	display:PivotTo(CFrame.new(floor))
+	local center, fitted = display:GetBoundingBox()
+	display:PivotTo(CFrame.new(floor + Vector3.new(0, floor.Y - (center.Position.Y - fitted.Y / 2) + 0.3, 0)))
+	display.Parent = shopModel
+	CollectionService:AddTag(display, "ShopSpin")
+end
+
+-- Un mazo colgado en la pared: quieto, sin luces ni chispas (son 40)
+local function hang(cfg, at: CFrame, height: number, width: number)
+	local display = ToolService.BuildDisplay(cfg)
+	for _, item in ipairs(display:GetDescendants()) do
+		if item:IsA("Light") or item:IsA("ParticleEmitter") or item:IsA("Trail") then
+			item:Destroy()
+		elseif item:IsA("BasePart") then
+			item.CastShadow = false
+			item.CanTouch = false
+		end
+	end
+	local _, size = display:GetBoundingBox()
+	display:ScaleTo(math.min(height / size.Y, width / math.max(size.X, size.Z)))
+	-- De lado, para que se vea bien la cabeza
+	local turn = at * CFrame.Angles(0, math.rad(68), 0)
+	display:PivotTo(turn)
+	local center = display:GetBoundingBox()
+	display:PivotTo(turn + (at.Position - center.Position))
+	display.Parent = shopModel
+end
+
+-- Una pared de mazos en dos filas: abajo los primeros, arriba los siguientes.
+-- wall = pie de la pared, mirando hacia dentro de la tienda
+local function hammerWall(wall: CFrame, hammers, columns: number, title: string, accent: Color3)
+	local spacing = 4.2
+	local wide = columns * spacing + 0.4
+	local rows = {
+		{ depth = 3.4, top = 3.7, tagY = 2.75 }, -- abajo, delante
+		{ depth = 2, top = 10.4, tagY = 9.5 }, -- arriba, detrás
+	}
+	local dark = Color3.fromRGB(44, 52, 78)
+	part({ Name = "Panel", Size = Vector3.new(wide, 15, 0.3), CFrame = wall * CFrame.new(0, 8.5, -0.2), Color = Color3.fromRGB(40, 46, 62), CastShadow = false })
+	for r, row in ipairs(rows) do
+		local base = r == 1 and 1 or row.top - 1.7
+		part({ Name = "Grada", Size = Vector3.new(wide, row.top - base, row.depth), CFrame = wall * CFrame.new(0, (row.top + base) / 2, -row.depth / 2), Color = dark })
+		part({ Name = "Tapa", Size = Vector3.new(wide, 0.15, row.depth), CFrame = wall * CFrame.new(0, row.top + 0.07, -row.depth / 2), Color = Color3.fromRGB(225, 228, 238) })
+		part({ Name = "LuzGrada", Size = Vector3.new(wide, 0.15, 0.15), CFrame = wall * CFrame.new(0, row.top + 0.07, -row.depth - 0.05), Color = accent, Material = Enum.Material.Neon })
+		for i = 1, columns do
+			local cfg = hammers[(r - 1) * columns + i]
+			if not cfg then
+				break
+			end
+			-- De izquierda a derecha para quien mira la pared
+			local x = ((columns + 1) / 2 - i) * spacing
+			hang(cfg, wall * CFrame.new(x, row.top + 2, -row.depth + 1), 3.3, 3.4)
+			local plate = priceTag(cfg, wall * CFrame.new(x, row.tagY, -row.depth - 0.1), Vector2.new(3.5, 1.5))
+			if r == 1 then
+				-- Abre el catálogo en la pantalla del jugador (lo hace Shop.client.lua)
+				local prompt = Instance.new("ProximityPrompt")
+				prompt.ActionText = "Ver catálogo"
+				prompt.ObjectText = "Mazos"
+				prompt.HoldDuration = 0
+				prompt.MaxActivationDistance = 7
+				prompt.RequiresLineOfSight = false
+				prompt:SetAttribute("OpenCatalog", true)
+				prompt.Parent = plate
+			end
+		end
+	end
+	-- Título de la pared
+	local board = part({ Name = "Titulo", Size = Vector3.new(math.min(wide, 18), 2.2, 0.3), CFrame = wall * CFrame.new(0, 17.4, -0.6), Color = accent, CastShadow = false })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = board
+	textLabel(gui, title, { Size = UDim2.fromScale(0.94, 0.8), Position = UDim2.fromScale(0.03, 0.1), Font = Enum.Font.LuckiestGuy })
+end
+
+-- Los 40 mazos: los normales por precio (izquierda y fondo) y los de rebirth a la derecha
+local function showcase(c: Vector3, W: number, D: number)
+	local side, back, rebirth = {}, {}, {}
+	for _, cfg in ipairs(Config.HammersByPower) do
+		if cfg.rebirths > 0 then
+			table.insert(rebirth, cfg)
+		else
+			table.insert(#side < 10 and side or back, cfg)
+		end
+	end
+	local x = W / 2 - 15.1 -- en el lado del fondo: delante están los mostradores
+	hammerWall(CFrame.lookAlong(c + Vector3.new(x, 0, -D / 2 + 0.6), Vector3.zAxis), side, 5, "🔨 MAZOS", GOLD)
+	hammerWall(CFrame.lookAlong(c + Vector3.new(W / 2 - 0.6, 0, 0), -Vector3.xAxis), back, 10, "🔨 MAZOS", GOLD)
+	hammerWall(CFrame.lookAlong(c + Vector3.new(x, 0, D / 2 - 0.6), -Vector3.zAxis), rebirth, 5, "¡MAZOS DE REBIRTH!", PURPLE)
+end
+
+-- Un pedestal con un explosivo, su cartel y los botones de comprar
+local function pedestal(cfg, position: Vector3)
+	local accent = Color3.fromRGB(205, 60, 45)
+	local base = part({
+		Name = "Pedestal",
+		Size = Vector3.new(3, 2.6, 3.6),
+		CFrame = CFrame.new(position + Vector3.new(0, 1.3, 0)),
+		Color = Color3.fromRGB(44, 52, 78),
+	})
+	part({ Name = "Borde", Size = Vector3.new(3.3, 0.25, 3.9), CFrame = CFrame.new(position + Vector3.new(0, 2.7, 0)), Color = accent })
+	part({ Name = "Tapa", Size = Vector3.new(2.9, 0.1, 3.5), CFrame = CFrame.new(position + Vector3.new(0, 2.86, 0)), Color = Color3.fromRGB(235, 235, 240) })
+	exhibit(cfg, position + Vector3.new(0, 2.9, 0), 2.4, 2.6)
+	priceTag(cfg, CFrame.lookAlong(position + Vector3.new(-1.6, 1.4, 0), -Vector3.xAxis), Vector2.new(3.4, 1.7))
+
+	for i, count in ipairs(Config.Shop.ConsumableBundles) do
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Comprar " .. count
+		prompt:SetAttribute("ToolId", cfg.id)
+		prompt:SetAttribute("Count", count)
+		prompt.ObjectText = cfg.name
+		prompt.KeyboardKeyCode = i == 1 and Enum.KeyCode.E or Enum.KeyCode.F
+		prompt.GamepadKeyCode = i == 1 and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
+		prompt.UIOffset = Vector2.new(0, (i - 1) * 75)
+		prompt.HoldDuration = 0.2
+		prompt.MaxActivationDistance = 8
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = base
+		prompt.Triggered:Connect(function(player)
+			onBuy(player, cfg.id, count)
+		end)
+	end
+end
+
+-- Letrero en la parte de delante de un mostrador
+local function deskSign(desk: Part, title: string, subtitle: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Left
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 0.2
+	gui.Parent = desk
+	textLabel(gui, title, { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.12), Font = Enum.Font.LuckiestGuy })
+	textLabel(gui, subtitle, { Size = UDim2.fromScale(0.8, 0.24), Position = UDim2.fromScale(0.1, 0.66), Font = Enum.Font.FredokaOne })
+end
+-- Un tendero: avatar de verdad que saluda y va diciendo sus frases (también lo usa PetService)
+function ShopService.Shopkeeper(name: string, avatar: string, position: Vector3, facing: Vector3, lines: { string })
+	local people = ReplicatedStorage:FindFirstChild("Personas")
+	local source = people and people:FindFirstChild(avatar)
+	local head
+	if source then
+		local paco = source:Clone()
+		paco.Name = name
+		paco:PivotTo(CFrame.lookAt(position, position + facing))
+		-- Los pies, justo en el suelo
+		local center, size = paco:GetBoundingBox()
+		paco:PivotTo(paco:GetPivot() + Vector3.new(0, position.Y - (center.Position.Y - size.Y / 2), 0))
+		local root = paco:FindFirstChild("HumanoidRootPart")
+		root.Anchored = true
+		local humanoid = paco:FindFirstChildOfClass("Humanoid")
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		paco.Parent = workspace
+		head = paco:FindFirstChild("Head")
+
+		local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+		animator.Parent = humanoid
+		local function load(id: string, looped: boolean)
+			local animation = Instance.new("Animation")
+			animation.AnimationId = id
+			local track = animator:LoadAnimation(animation)
+			track.Looped = looped
+			return track
+		end
+		load("rbxassetid://507766388", true):Play()
+		local wave = load("rbxassetid://507770239", false)
+		task.spawn(function()
+			while paco.Parent do
+				wave:Play()
+				task.wait(9)
+			end
+		end)
+	else
+		head = part({ Name = name, Size = Vector3.new(2, 5, 1), CFrame = CFrame.lookAt(position, position + facing) + Vector3.new(0, 2.5, 0), Color = Color3.fromRGB(255, 170, 30) })
+	end
+
+	-- Bocadillo en píxeles: con tamaño en studs, de lejos la letra encogía hasta
+	-- desaparecer y se veía un cartel en blanco
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Bocadillo"
+	billboard.Size = UDim2.fromOffset(200, 62)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 0.6, 0)
+	billboard.SizeOffset = Vector2.new(0, 0.5)
+	billboard.StudsOffset = Vector3.new(0, 0, 2) -- hacia la cámara: si no, la pared de al lado lo corta
+	billboard.MaxDistance = 24
+	billboard.Parent = head
+	local tail = Instance.new("Frame")
+	tail.AnchorPoint = Vector2.new(0.5, 0.5)
+	tail.Position = UDim2.new(0.5, 0, 1, -13)
+	tail.Size = UDim2.fromOffset(14, 14)
+	tail.Rotation = 45
+	tail.BorderSizePixel = 0
+	tail.BackgroundColor3 = Color3.new(1, 1, 1)
+	tail.Parent = billboard
+	local bubble = textLabel(billboard, lines[1], {
+		Size = UDim2.new(1, 0, 1, -12),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		TextColor3 = Color3.fromRGB(30, 30, 35),
+		TextStrokeTransparency = 1,
+		TextScaled = false,
+		TextSize = 17,
+		TextWrapped = true,
+	})
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 14)
+	corner.Parent = bubble
+	task.spawn(function()
+		local i = 0
+		while true do
+			i = i % #lines + 1
+			bubble.Text = lines[i]
+			task.wait(5)
+		end
+	end)
+end
+
+function ShopService.Start()
+	shopModel = Instance.new("Model")
+	shopModel.Name = "Tienda"
+	local c = Config.Shop.Position
+	local W, H, D = Config.Shop.Size.X, Config.Shop.Size.Y, Config.Shop.Size.Z -- ancho (X), alto, largo (Z)
+	local door = 14 -- hueco de la entrada
+	local doorTop = 11 -- y su altura
+	local F = (D - door) / 2 -- fachada a cada lado
+
+	-- Suelo, paredes y techo. La entrada mira hacia el punto de aparición (-X).
+	part({ Name = "Suelo", Size = Vector3.new(W, 1, D), CFrame = CFrame.new(c + Vector3.new(0, 0.5, 0)), Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(122, 92, 68) })
+	local wallColor = Color3.fromRGB(104, 128, 138)
+	local brick = Color3.fromRGB(142, 66, 54)
+	part({ Name = "Pared", Size = Vector3.new(1, H, D), CFrame = CFrame.new(c + Vector3.new(W / 2, H / 2, 0)), Color = wallColor, Material = Enum.Material.Plaster })
+	for _, side in ipairs({ -1, 1 }) do
+		part({ Name = "Pared", Size = Vector3.new(W, H, 1), CFrame = CFrame.new(c + Vector3.new(0, H / 2, side * D / 2)), Color = wallColor, Material = Enum.Material.Plaster })
+		part({ Name = "Fachada", Size = Vector3.new(1, H, F), CFrame = CFrame.new(c + Vector3.new(-W / 2, H / 2, side * (D / 2 - F / 2))), Color = brick, Material = Enum.Material.Brick })
+	end
+	part({ Name = "Dintel", Size = Vector3.new(1, H - doorTop, door), CFrame = CFrame.new(c + Vector3.new(-W / 2, (H + doorTop) / 2, 0)), Color = brick, Material = Enum.Material.Brick })
+	part({ Name = "Techo", Size = Vector3.new(W + 2, 1, D + 2), CFrame = CFrame.new(c + Vector3.new(0, H + 0.5, 0)), Color = Color3.fromRGB(60, 60, 70), Material = Enum.Material.Slate })
+
+	-- Toldo de rayas sobre la entrada, con su faldón
+	local stripe = (door + 2) / 8
+	for i = 0, 7 do
+		local z = -(door + 2) / 2 + (i + 0.5) * stripe
+		local color = i % 2 == 0 and Color3.fromRGB(190, 48, 42) or Color3.fromRGB(240, 236, 226)
+		part({
+			Name = "Toldo",
+			Size = Vector3.new(4.2, 0.2, stripe),
+			CFrame = CFrame.new(c + Vector3.new(-W / 2 - 2.2, doorTop + 1, z)) * CFrame.Angles(0, 0, math.rad(24)),
+			Color = color,
+		})
+		part({ Name = "Faldon", Size = Vector3.new(0.15, 0.8, stripe), CFrame = CFrame.new(c + Vector3.new(-W / 2 - 4.1, doorTop - 0.2, z)), Color = color })
+	end
+
+	-- Escaparates y pilares de la fachada
+	for _, side in ipairs({ -1, 1 }) do
+		local z = side * (D / 2 - F / 2)
+		local front = -W / 2 - 0.6
+		part({ Name = "MarcoEscaparate", Size = Vector3.new(0.5, 8.2, F - 3), CFrame = CFrame.new(c + Vector3.new(front, 6.7, z)), Color = Color3.fromRGB(240, 236, 226) })
+		part({ Name = "Escaparate", Size = Vector3.new(0.6, 7.6, F - 3.6), CFrame = CFrame.new(c + Vector3.new(front, 6.7, z)), Color = Color3.fromRGB(92, 140, 168), Material = Enum.Material.Glass, Reflectance = 0.2 })
+		part({ Name = "Repisa", Size = Vector3.new(1.1, 0.35, F - 2.4), CFrame = CFrame.new(c + Vector3.new(front - 0.1, 2.5, z)), Color = Color3.fromRGB(240, 236, 226) })
+		part({ Name = "Pilar", Size = Vector3.new(1.4, H, 1), CFrame = CFrame.new(c + Vector3.new(-W / 2, H / 2, side * (D / 2 - 0.2))), Color = Color3.fromRGB(240, 236, 226) })
+		part({ Name = "Jamba", Size = Vector3.new(1.4, doorTop, 0.6), CFrame = CFrame.new(c + Vector3.new(-W / 2, doorTop / 2, side * (D / 2 - F - 0.2))), Color = Color3.fromRGB(240, 236, 226) })
+	end
+	part({ Name = "Cornisa", Size = Vector3.new(1.8, 0.7, D + 2.4), CFrame = CFrame.new(c + Vector3.new(-W / 2 - 0.2, H - 0.2, 0)), Color = Color3.fromRGB(240, 236, 226) })
+
+	-- Carteles en los laterales, que estaban vacíos
+	for _, side in ipairs({ -1, 1 }) do
+		local at = c + Vector3.new(0, 12, side * (D / 2 + 0.55))
+		part({ Name = "MarcoCartel", Size = Vector3.new(24.6, 11.6, 0.3), CFrame = CFrame.new(at), Color = Color3.fromRGB(255, 200, 40) })
+		local poster = part({ Name = "Cartel", Size = Vector3.new(24, 11, 0.4), CFrame = CFrame.new(at), Color = Color3.fromRGB(34, 42, 66) })
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = side == 1 and Enum.NormalId.Back or Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0.2
+		gui.Parent = poster
+		textLabel(gui, side == 1 and "¡MAZOS DE REBIRTH!" or "¡BOOM! DINAMITA", { Size = UDim2.fromScale(0.92, 0.46), Position = UDim2.fromScale(0.04, 0.1), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 205, 70) })
+		textLabel(gui, side == 1 and "No se pierden nunca" or "Derriba media casa de un golpe", { Size = UDim2.fromScale(0.86, 0.24), Position = UDim2.fromScale(0.07, 0.62), Font = Enum.Font.FredokaOne, TextStrokeTransparency = 1 })
+	end
+
+	-- Interior: zócalo de madera
+	local wood = Color3.fromRGB(96, 68, 48)
+	for _, side in ipairs({ -1, 1 }) do
+		part({ Name = "Zocalo", Size = Vector3.new(W - 1, 3, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 2.5, side * (D / 2 - 0.65))), Color = wood, Material = Enum.Material.WoodPlanks })
+	end
+
+	-- Techo alto: vigas de madera y una fila de ventanas arriba, por donde entra la luz
+	for i = -1, 1 do
+		part({ Name = "Viga", Size = Vector3.new(1.2, 1.4, D - 1), CFrame = CFrame.new(c + Vector3.new(i * 12, H - 0.9, 0)), Color = wood, Material = Enum.Material.WoodPlanks })
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		for i = -1, 1 do
+			local at = CFrame.new(c + Vector3.new(i * 13, H - 3.4, side * (D / 2 - 0.5)))
+			part({ Name = "MarcoVentana", Size = Vector3.new(9.6, 3.2, 0.3), CFrame = at, Color = Color3.fromRGB(240, 236, 226), CastShadow = false })
+			part({ Name = "Ventana", Size = Vector3.new(9, 2.6, 0.4), CFrame = at, Color = Color3.fromRGB(190, 225, 245), Material = Enum.Material.Neon, CastShadow = false })
+		end
+	end
+
+	-- Letrero luminoso, en la fachada
+	local signAt = c + Vector3.new(-W / 2 - 1.1, H - 5.6, 0)
+	part({ Name = "MarcoLetrero", Size = Vector3.new(0.6, 7, 27), CFrame = CFrame.new(signAt + Vector3.new(0.2, 0, 0)), Color = Color3.fromRGB(255, 200, 40) })
+	local sign = part({ Name = "Letrero", Size = Vector3.new(0.6, 6.3, 26.3), CFrame = CFrame.new(signAt), Color = Color3.fromRGB(30, 30, 35) })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Left
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = sign
+	-- Fondo propio: la madera de la pieza se aclara con el sol y el texto no se leía
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(196, 44, 40)
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	textLabel(back, "🔨 TIENDA", { Size = UDim2.fromScale(0.94, 0.62), Position = UDim2.fromScale(0.03, 0.05), Font = Enum.Font.LuckiestGuy })
+	textLabel(back, "40 mazos y explosivos", { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.7), Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(255, 220, 110), TextStrokeTransparency = 1 })
+	-- Luces del techo: pocas y grandes, ninguna por mazo
+	for _, z in ipairs({ -12, 12 }) do
+		for _, x in ipairs({ -10, 8 }) do
+			-- Cuelgan de un cable, para que la luz llegue abajo
+			part({ Name = "Cable", Size = Vector3.new(0.15, H - 17.5, 0.15), CFrame = CFrame.new(c + Vector3.new(x, (H + 17.5) / 2, z)), Color = Color3.fromRGB(30, 30, 35), CastShadow = false })
+			part({ Name = "Pantalla", Size = Vector3.new(3.8, 0.5, 3.8), CFrame = CFrame.new(c + Vector3.new(x, 17.5, z)), Color = Color3.fromRGB(40, 44, 56), CastShadow = false })
+			local lamp = part({ Name = "Lampara", Size = Vector3.new(3.2, 0.3, 3.2), CFrame = CFrame.new(c + Vector3.new(x, 17.2, z)), Material = Enum.Material.Neon, Color = Color3.fromRGB(205, 190, 160) })
+			local light = Instance.new("PointLight")
+			light.Range = 32
+			light.Brightness = 0.6
+			light.Color = Color3.fromRGB(255, 235, 200)
+			light.Parent = lamp
+		end
+	end
+
+	-- Camino desde el punto de aparición hasta la puerta
+	local doorX = c.X - W / 2
+	part({ Name = "Camino", Size = Vector3.new(doorX - 5, 0.2, 6), CFrame = CFrame.new((doorX + 5) / 2, 0.1, c.Z), Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(180, 170, 150), CanCollide = false })
+
+	showcase(c, W, D)
+	-- Mostrador de Paco: aquí se abre el catálogo con todos los mazos
+	local counter = part({
+		Name = "Mostrador",
+		Size = Vector3.new(3, 3.4, 6),
+		CFrame = CFrame.new(c + Vector3.new(-W / 2 + 5, 2.2, -D / 2 + 3.5)),
+		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(120, 80, 50),
+	})
+	part({
+		Name = "Encimera",
+		Size = Vector3.new(3.4, 0.3, 6.4),
+		CFrame = CFrame.new(c + Vector3.new(-W / 2 + 5, 4.05, -D / 2 + 3.5)),
+		Material = Enum.Material.Marble,
+		Color = Color3.fromRGB(235, 230, 220),
+	})
+	deskSign(counter, "📖 CATÁLOGO", "¡Los " .. #Config.Hammers .. " mazos!")
+	local register = CFrame.new(c + Vector3.new(-W / 2 + 5, 4.2, -D / 2 + 1.7)) * CFrame.Angles(0, math.rad(90), 0)
+	part({ Name = "Caja", Size = Vector3.new(1.5, 0.7, 1.3), CFrame = register * CFrame.new(0, 0.35, 0), Color = Color3.fromRGB(60, 64, 76) })
+	part({ Name = "Pantalla", Size = Vector3.new(1.1, 0.7, 0.12), CFrame = register * CFrame.new(0, 1.05, 0.2) * CFrame.Angles(math.rad(-15), 0, 0), Color = Color3.fromRGB(90, 200, 150), Material = Enum.Material.Neon })
+	local catalogPrompt = Instance.new("ProximityPrompt")
+	catalogPrompt.ActionText = "Ver los " .. #Config.Hammers .. " mazos"
+	catalogPrompt.ObjectText = "Catálogo de Paco"
+	catalogPrompt.HoldDuration = 0
+	catalogPrompt.MaxActivationDistance = 10
+	catalogPrompt.RequiresLineOfSight = false
+	catalogPrompt:SetAttribute("OpenCatalog", true)
+	catalogPrompt.Parent = counter
+
+	-- Modelos de cada mazo para las fotos del catálogo
+	local previews = Instance.new("Folder")
+	previews.Name = "MazosVista"
+	for _, hammer in ipairs(Config.Hammers) do
+		local display = ToolService.BuildDisplay(hammer)
+		display.Name = hammer.id
+		display.Parent = previews
+	end
+	previews.Parent = ReplicatedStorage
+	-- Explosivos junto a la entrada
+	for i, item in ipairs(Config.Consumables) do
+		local side = i == 1 and -1 or 1
+		pedestal(item, c + Vector3.new(-6, 1, side * 5))
+	end
+
+	-- Paco, detrás del mostrador, mirando a la puerta
+	ShopService.Shopkeeper("Paco", "Paco", c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3), {
+		"¡Bienvenido, demoledor!",
+		"¡Tengo 40 mazos! Mira el catálogo",
+		"La dinamita se compra por unidades",
+		"Los mazos de rebirth no se pierden nunca",
+		"Cuanto mejor el mazo, más dinero",
+	})
+
+	-- Puesto de obreros, enfrente de Paco: abre su ventana (Workers.client.lua)
+	local deskAt = c + Vector3.new(-W / 2 + 5, 0, D / 2 - 3.5)
+	local desk = part({ Name = "PuestoObreros", Size = Vector3.new(3, 3.4, 6), CFrame = CFrame.new(deskAt + Vector3.new(0, 2.2, 0)), Color = Color3.fromRGB(235, 170, 40) })
+	part({ Name = "Encimera", Size = Vector3.new(3.4, 0.3, 6.4), CFrame = CFrame.new(deskAt + Vector3.new(0, 4.05, 0)), Color = Color3.fromRGB(40, 44, 56) })
+	deskSign(desk, "👷 OBREROS", "Trabajan para ti")
+	local hirePrompt = Instance.new("ProximityPrompt")
+	hirePrompt.ActionText = "Contratar obreros"
+	hirePrompt.ObjectText = "Rosa, la capataz"
+	hirePrompt.HoldDuration = 0
+	hirePrompt.MaxActivationDistance = 10
+	hirePrompt.RequiresLineOfSight = false
+	hirePrompt:SetAttribute("OpenWorkers", true)
+	hirePrompt.Parent = desk
+	ShopService.Shopkeeper("Rosa", "Rosa", c + Vector3.new(-W / 2 + 8, 1, D / 2 - 2.5), Vector3.new(-1, 0, -0.3), {
+		"¿Te echamos una mano?",
+		"Contrata hasta 3 obreros",
+		"¡Siguen picando aunque te vayas!",
+		"Ganan dinero hasta cuando no juegas",
+		"Si haces rebirth, se quedan contigo",
+	})
+
+	shopModel.Parent = workspace
+
+	-- La primera vez que entras: una cinemática te explica la tienda (Effects.client.lua)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, player in ipairs(Players:GetPlayers()) do
+				local profile = DataService.Get(player)
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if profile and not profile.shopSeen and root then
+					local offset = root.Position - c
+					if math.abs(offset.X) < W / 2 and math.abs(offset.Z) < D / 2 then
+						profile.shopSeen = true
+						DataService.MarkChanged(player)
+						Remotes.Effects:FireClient(player, "shoptour")
+					end
+				end
+			end
+		end
+	end)
+end
+return ShopService

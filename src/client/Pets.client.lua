@@ -1,0 +1,130 @@
+--[[
+	Pets (cliente): las mascotas equipadas de cada jugador van detrás de él.
+	Las de tierra andan a saltitos y las que tienen alas vuelan. Son solo dibujo: cada
+	jugador las mueve en su pantalla. Los modelos están en PetModels.
+	Los datos llegan en el atributo "Mascotas" (JSON) que pone PetService.
+]]
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Pets = require(Shared:WaitForChild("Pets"))
+local PetModels = require(Shared:WaitForChild("PetModels"))
+
+local player = Players.LocalPlayer
+
+local VIEW_DISTANCE = 150 -- más lejos no se dibujan
+local SIZE = 0.62 -- pequeñas, como en los juegos grandes: que no tapen tu obra
+local FEET = 1.58 * SIZE -- de los pies al centro de la mascota
+local SLOTS = {
+	Vector3.new(-3.4, 0, 3.4), Vector3.new(3.4, 0, 3.4), Vector3.new(0, 0, 5.2),
+	Vector3.new(-5.4, 0, 6.2), Vector3.new(5.4, 0, 6.2), Vector3.new(-2.6, 0, 8), Vector3.new(2.6, 0, 8),
+}
+
+local followers = {} -- followers[player] = { key, pets = { { model, rig, position, look, speed } } }
+local folder = Instance.new("Folder")
+folder.Name = "MascotasVisibles"
+folder.Parent = workspace
+
+local function clear(owner: Player)
+	local entry = followers[owner]
+	followers[owner] = nil
+	for _, pet in ipairs(entry and entry.pets or {}) do
+		pet.model:Destroy()
+	end
+end
+
+local function refresh(owner: Player, root: BasePart)
+	local key = owner:GetAttribute("Mascotas") or ""
+	local entry = followers[owner]
+	if entry and entry.key == key then
+		return
+	end
+	local ok, data = pcall(HttpService.JSONDecode, HttpService, key)
+	data = ok and type(data) == "table" and data or {}
+	local byUid, old, pets = {}, {}, {}
+	for _, saved in ipairs(data.list or {}) do
+		byUid[saved.uid] = saved
+	end
+	for _, pet in ipairs(entry and entry.pets or {}) do
+		old[pet.uid] = pet
+	end
+	for _, uid in ipairs(data.equipped or {}) do
+		local saved = byUid[uid]
+		local cfg = saved and Pets.Get(saved.id)
+		if old[uid] then -- esta ya te seguía
+			table.insert(pets, old[uid])
+			old[uid] = nil
+		elseif cfg then
+			local model = PetModels.BuildPet(cfg, saved.v)
+			local size = cfg.rarity == "Secreto" and 1.3 or cfg.rarity == "Mitico" and 1.12 or 1
+			PetModels.Scale(model, SIZE * size)
+			model.Parent = folder
+			table.insert(pets, {
+				uid = uid,
+				model = model,
+				rig = PetModels.Rig(model),
+				feet = FEET * size,
+				position = root.Position,
+				look = root.CFrame.LookVector,
+				speed = 0,
+			})
+		end
+	end
+	for _, pet in pairs(old) do
+		pet.model:Destroy()
+	end
+	followers[owner] = { key = key, pets = pets }
+end
+
+local FLAT = Vector3.new(1, 0, 1)
+RunService.RenderStepped:Connect(function(dt: number)
+	local camera = workspace.CurrentCamera
+	local t = os.clock()
+	for _, owner in ipairs(Players:GetPlayers()) do
+		local root = owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
+		local humanoid = owner.Character and owner.Character:FindFirstChildOfClass("Humanoid")
+		local far = not root or not humanoid or not camera or (root.Position - camera.CFrame.Position).Magnitude > VIEW_DISTANCE
+		-- En modo ligero solo se ven las tuyas
+		if far or (owner ~= player and player:GetAttribute("Ligero")) then
+			if followers[owner] then
+				clear(owner)
+			end
+			continue
+		end
+		refresh(owner, root)
+		local floor = root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
+		for i, pet in ipairs(followers[owner].pets) do
+			local goal = (root.CFrame * CFrame.new(SLOTS[i] or SLOTS[1])).Position
+			goal = Vector3.new(goal.X, floor + pet.feet, goal.Z)
+			local before = pet.position
+			if (goal - before).Magnitude > 45 then
+				pet.position = goal -- te has teletransportado
+			else
+				pet.position = before:Lerp(goal, 1 - math.exp(-7 * dt))
+			end
+			local moved = (pet.position - before) * FLAT
+			local walking = math.clamp(moved.Magnitude / math.max(dt, 1e-3) / 8, 0, 1)
+			pet.speed += (walking - pet.speed) * (1 - math.exp(-10 * dt))
+			-- Mira hacia donde anda; parada, hacia donde miras tú
+			local look = walking > 0.15 and moved.Unit or root.CFrame.LookVector * FLAT
+			if look.Magnitude > 0.1 then
+				local turned = pet.look:Lerp(look.Unit, 1 - math.exp(-9 * dt)) * FLAT
+				pet.look = turned.Magnitude > 0.05 and turned.Unit or look.Unit
+			end
+			local lift, tilt
+			if pet.rig.flies then
+				lift, tilt = 1.7 + math.sin(t * 2.6 + i * 2) * 0.35, -0.14 * pet.speed
+			else
+				local hop = t * 11 + i * 1.7
+				lift = math.abs(math.sin(hop)) * 0.85 * pet.speed + (1 + math.sin(t * 3 + i)) * 0.03
+				tilt = math.cos(hop) * 0.16 * pet.speed
+			end
+			PetModels.Animate(pet.rig, CFrame.lookAlong(pet.position + Vector3.new(0, lift, 0), pet.look) * CFrame.Angles(tilt, 0, 0), t + i * 0.7, pet.speed)
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(clear)

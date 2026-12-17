@@ -1,0 +1,751 @@
+--[[
+	Config: todos los números del juego en un solo sitio.
+	Si quieres cambiar precios, daño, tamaños o recompensas, cámbialos aquí.
+]]
+
+local Config = {}
+
+-- Dinero con el que empieza un jugador nuevo
+Config.StartingMoney = 0
+
+-- Mazos (se compran una vez y son tuyos para siempre).
+-- En la mochila solo llevas uno: el que elijas en el inventario o, si no, el mejor.
+--   price    = precio en la tienda (0 = gratis, se da al empezar)
+--   damage   = vida que quita a cada bloque golpeado
+--   radius   = radio (en studs) del golpe: rompe varios bloques cerca del impacto
+--   range    = distancia máxima desde el jugador hasta el punto golpeado
+--   cooldown = segundos entre golpes
+--   force    = empuje que reciben los bloques que se sueltan
+--   rebirths = rebirths que necesitas para poder comprarlo (los mazos de rebirth
+--              no se pierden al hacer rebirth)
+--   look     = aspecto: colores, materiales, forma y efectos
+--     shape = "block" (normal), "round" (cabeza redonda) o "double" (cabeza enorme)
+--     cap = remates en los extremos, grip = empuñadura, ring = aro en el centro,
+--     spike = pincho por detrás, orb = bola en la punta del mango,
+--     glow = luz, sparkles = destellos, trail = estela, rainbow = arcoíris
+--
+-- Los números de daño, radio, precio... salen de una fórmula según el puesto del
+-- mazo en la lista. Para cambiar la dificultad, toca HAMMER_CURVE.
+local C = Color3.fromRGB
+local Mat = Enum.Material
+
+local HAMMER_CURVE = {
+	-- Los primeros mazos, muy baratos: que compres uno casi seguido del otro
+	startPrices = { 0, 30, 70, 130, 220, 360, 600 },
+	firstPrice = 150, -- desde ahí: firstPrice × priceGrowth ^ (puesto - 2)
+	priceGrowth = 1.38, -- cada mazo cuesta esto × el anterior
+	damageGrowth = 1.21, -- cada mazo hace esto × el daño del anterior
+	firstRadius = 2.5,
+	radiusStep = 0.12,
+	firstCooldown = 0.6,
+	lastCooldown = 0.35,
+}
+
+-- Redondea a 2 cifras significativas: 12345 → 12000
+local function nice(n: number): number
+	if n < 100 then
+		return math.floor(n + 0.5)
+	end
+	local magnitude = 10 ^ (math.floor(math.log10(n)) - 1)
+	return math.floor(n / magnitude + 0.5) * magnitude
+end
+
+local function round1(n: number): number
+	return math.floor(n * 10 + 0.5) / 10
+end
+
+-- 30 mazos normales, de más flojo a más fuerte
+local NORMAL_HAMMERS = {
+	{ "MazoMadera", "Mazo de madera", { handle = C(120, 80, 45), handleMaterial = Mat.Wood, head = C(170, 125, 80), headMaterial = Mat.WoodPlanks } },
+	{ "MazoPiedra", "Mazo de piedra", { handle = C(110, 75, 45), handleMaterial = Mat.Wood, head = C(120, 120, 115), headMaterial = Mat.Slate, cap = C(90, 90, 85) } },
+	{ "MazoCobre", "Mazo de cobre", { handle = C(100, 70, 45), handleMaterial = Mat.Wood, head = C(190, 110, 70), headMaterial = Mat.Metal, shape = "round" } },
+	{ "MazoHierro", "Mazo de hierro", { handle = C(90, 60, 40), handleMaterial = Mat.Wood, head = C(70, 70, 75), headMaterial = Mat.Metal, cap = C(40, 40, 45), grip = C(30, 30, 30) } },
+	{ "MazoBronce", "Mazo de bronce", { handle = C(80, 55, 35), handleMaterial = Mat.Wood, head = C(175, 130, 70), headMaterial = Mat.Metal, ring = C(120, 85, 45), grip = C(60, 40, 25) } },
+	{ "MazoAcero", "Mazo de acero", { handle = C(35, 35, 40), handleMaterial = Mat.Metal, head = C(90, 120, 160), headMaterial = Mat.DiamondPlate, cap = C(255, 200, 40), capMaterial = Mat.Neon, grip = C(255, 200, 40) } },
+	{ "MazoObra", "Mazo de obra", { handle = C(30, 30, 30), handleMaterial = Mat.Metal, head = C(255, 190, 30), headMaterial = Mat.SmoothPlastic, cap = C(30, 30, 30), grip = C(30, 30, 30), spike = C(60, 60, 65) } },
+	{ "MazoPlata", "Mazo de plata", { handle = C(40, 40, 50), handleMaterial = Mat.Metal, head = C(210, 215, 225), headMaterial = Mat.Foil, cap = C(160, 170, 190), grip = C(90, 30, 40), shape = "round" } },
+	{ "MazoOro", "Mazo de oro", { handle = C(25, 25, 30), handleMaterial = Mat.SmoothPlastic, head = C(255, 195, 50), headMaterial = Mat.Foil, cap = C(255, 240, 180), grip = C(255, 195, 50), glow = C(255, 210, 100), sparkles = C(255, 230, 120) } },
+	{ "MazoJade", "Mazo de jade", { handle = C(60, 40, 30), handleMaterial = Mat.Wood, head = C(60, 170, 110), headMaterial = Mat.Marble, ring = C(255, 200, 60), orb = C(255, 200, 60), grip = C(150, 40, 40) } },
+	{ "MazoRubi", "Mazo de rubí", { handle = C(20, 20, 25), handleMaterial = Mat.Metal, head = C(220, 20, 60), headMaterial = Mat.Glass, cap = C(255, 80, 110), capMaterial = Mat.Neon, grip = C(200, 200, 210), glow = C(255, 60, 90), sparkles = C(255, 120, 150) } },
+	{ "MazoZafiro", "Mazo de zafiro", { handle = C(20, 25, 40), handleMaterial = Mat.Metal, head = C(30, 80, 220), headMaterial = Mat.Glass, cap = C(220, 225, 235), capMaterial = Mat.Foil, grip = C(220, 225, 235), glow = C(80, 130, 255), shape = "round" } },
+	{ "MazoEsmeralda", "Mazo de esmeralda", { handle = C(25, 35, 25), handleMaterial = Mat.Metal, head = C(20, 200, 90), headMaterial = Mat.Glass, cap = C(255, 210, 80), capMaterial = Mat.Foil, grip = C(255, 210, 80), glow = C(60, 255, 140), sparkles = C(160, 255, 190) } },
+	{ "MazoAmatista", "Mazo de amatista", { handle = C(35, 20, 45), handleMaterial = Mat.Metal, head = C(150, 70, 220), headMaterial = Mat.Glass, spike = C(220, 180, 255), orb = C(200, 140, 255), glow = C(170, 90, 255) } },
+	{ "MazoObsidiana", "Mazo de obsidiana", { handle = C(20, 20, 22), handleMaterial = Mat.Basalt, head = C(25, 20, 35), headMaterial = Mat.Glass, cap = C(150, 60, 255), capMaterial = Mat.Neon, grip = C(150, 60, 255), shape = "double" } },
+	{ "MazoHielo", "Mazo de hielo", { handle = C(200, 230, 255), handleMaterial = Mat.Ice, head = C(170, 225, 255), headMaterial = Mat.Ice, spike = C(220, 245, 255), glow = C(150, 210, 255), sparkles = C(220, 245, 255), trail = C(170, 225, 255) } },
+	{ "MazoLava", "Mazo de lava", { handle = C(40, 25, 20), handleMaterial = Mat.Basalt, head = C(60, 30, 25), headMaterial = Mat.CrackedLava, cap = C(255, 110, 20), capMaterial = Mat.Neon, glow = C(255, 100, 20), sparkles = C(255, 150, 40), trail = C(255, 90, 20) } },
+	{ "MazoToxico", "Mazo tóxico", { handle = C(30, 35, 30), handleMaterial = Mat.Metal, head = C(110, 255, 60), headMaterial = Mat.Neon, ring = C(30, 30, 30), orb = C(160, 255, 90), glow = C(110, 255, 60), sparkles = C(160, 255, 90), shape = "round" } },
+	{ "MazoElectrico", "Mazo eléctrico", { handle = C(25, 25, 35), handleMaterial = Mat.Metal, head = C(60, 200, 255), headMaterial = Mat.ForceField, cap = C(255, 255, 120), capMaterial = Mat.Neon, glow = C(120, 220, 255), sparkles = C(255, 255, 160), trail = C(120, 220, 255) } },
+	{ "MazoDiamante", "Mazo de diamante", { handle = C(230, 235, 245), handleMaterial = Mat.Foil, head = C(185, 240, 255), headMaterial = Mat.Glass, cap = C(255, 255, 255), capMaterial = Mat.Neon, spike = C(220, 250, 255), glow = C(200, 245, 255), sparkles = C(255, 255, 255), shape = "double" } },
+	{ "MazoNeon", "Mazo de neón", { handle = C(20, 20, 25), handleMaterial = Mat.Metal, head = C(255, 40, 200), headMaterial = Mat.Neon, cap = C(40, 255, 240), capMaterial = Mat.Neon, ring = C(255, 255, 80), glow = C(255, 60, 220), trail = C(40, 255, 240) } },
+	{ "MazoPlasma", "Mazo de plasma", { handle = C(30, 20, 40), handleMaterial = Mat.Metal, head = C(255, 90, 255), headMaterial = Mat.ForceField, orb = C(255, 160, 255), glow = C(255, 90, 255), sparkles = C(255, 180, 255), trail = C(200, 80, 255), shape = "round" } },
+	{ "MazoSolar", "Mazo solar", { handle = C(255, 220, 120), handleMaterial = Mat.Foil, head = C(255, 170, 30), headMaterial = Mat.Neon, cap = C(255, 245, 200), capMaterial = Mat.Neon, ring = C(255, 120, 20), glow = C(255, 190, 60), sparkles = C(255, 230, 140), trail = C(255, 170, 30) } },
+	{ "MazoLunar", "Mazo lunar", { handle = C(60, 65, 90), handleMaterial = Mat.Metal, head = C(215, 220, 235), headMaterial = Mat.Slate, cap = C(140, 170, 255), capMaterial = Mat.Neon, orb = C(230, 235, 255), glow = C(170, 190, 255), sparkles = C(200, 215, 255), shape = "round" } },
+	{ "MazoTrueno", "Mazo del trueno", { handle = C(70, 50, 30), handleMaterial = Mat.Wood, head = C(150, 155, 170), headMaterial = Mat.Metal, cap = C(90, 200, 255), capMaterial = Mat.Neon, grip = C(120, 40, 30), spike = C(255, 255, 140), glow = C(120, 210, 255), trail = C(160, 230, 255), shape = "double" } },
+	{ "MazoDragon", "Mazo de dragón", { handle = C(60, 20, 20), handleMaterial = Mat.Slate, head = C(150, 20, 20), headMaterial = Mat.Slate, cap = C(255, 170, 40), capMaterial = Mat.Foil, spike = C(255, 200, 80), orb = C(255, 90, 20), glow = C(255, 80, 30), sparkles = C(255, 140, 40), trail = C(255, 60, 20) } },
+	{ "MazoGalactico", "Mazo galáctico", { handle = C(20, 15, 40), handleMaterial = Mat.Neon, head = C(60, 30, 140), headMaterial = Mat.Glass, cap = C(255, 120, 220), capMaterial = Mat.Neon, ring = C(120, 220, 255), glow = C(140, 90, 255), sparkles = C(200, 180, 255), trail = C(120, 90, 255), shape = "double" } },
+	{ "MazoCosmico", "Mazo cósmico", { handle = C(30, 10, 50), handleMaterial = Mat.Neon, head = C(130, 60, 255), headMaterial = Mat.Neon, cap = C(80, 220, 255), capMaterial = Mat.Neon, grip = C(255, 255, 255), glow = C(150, 100, 255), sparkles = C(180, 220, 255), trail = C(80, 220, 255), rainbow = true } },
+	{ "MazoVacio", "Mazo del vacío", { handle = C(10, 10, 12), handleMaterial = Mat.Neon, head = C(5, 5, 8), headMaterial = Mat.Glass, cap = C(170, 0, 255), capMaterial = Mat.Neon, ring = C(170, 0, 255), spike = C(20, 20, 25), orb = C(170, 0, 255), glow = C(140, 0, 255), sparkles = C(120, 40, 200), trail = C(90, 0, 180), shape = "double" } },
+	{ "MazoInfinito", "Mazo infinito", { handle = C(255, 255, 255), handleMaterial = Mat.Neon, head = C(255, 255, 255), headMaterial = Mat.Glass, cap = C(255, 220, 90), capMaterial = Mat.Neon, ring = C(255, 220, 90), orb = C(255, 255, 255), glow = C(255, 245, 200), sparkles = C(255, 255, 255), trail = C(255, 255, 255), rainbow = true, shape = "double" } },
+}
+
+-- 10 mazos de rebirth: solo se pueden comprar tras hacer rebirths y no se pierden.
+-- { id, nombre, rebirths necesarios, puesto de fuerza (como el mazo normal nº...), aspecto }
+local REBIRTH_HAMMERS = {
+	{ "MazoFenix", "Mazo del fénix", 1, 14, { handle = C(80, 30, 20), handleMaterial = Mat.Wood, head = C(255, 120, 30), headMaterial = Mat.Neon, cap = C(255, 220, 80), capMaterial = Mat.Neon, spike = C(255, 70, 30), glow = C(255, 130, 40), sparkles = C(255, 200, 80), trail = C(255, 90, 30) } },
+	{ "MazoKraken", "Mazo del kraken", 1, 17, { handle = C(20, 60, 70), handleMaterial = Mat.Slate, head = C(20, 140, 150), headMaterial = Mat.Glass, ring = C(240, 210, 130), orb = C(80, 255, 230), glow = C(60, 230, 220), sparkles = C(150, 255, 240), trail = C(40, 200, 220), shape = "round" } },
+	{ "MazoTitan", "Mazo del titán", 2, 20, { handle = C(70, 70, 75), handleMaterial = Mat.Metal, head = C(110, 110, 120), headMaterial = Mat.DiamondPlate, cap = C(255, 170, 30), capMaterial = Mat.Neon, ring = C(255, 170, 30), grip = C(40, 40, 40), glow = C(255, 170, 30), shape = "double" } },
+	{ "MazoSamurai", "Mazo samurái", 3, 22, { handle = C(25, 25, 30), handleMaterial = Mat.Fabric, head = C(200, 30, 40), headMaterial = Mat.SmoothPlastic, cap = C(240, 200, 90), capMaterial = Mat.Foil, grip = C(240, 240, 240), spike = C(230, 230, 235), sparkles = C(255, 180, 200), trail = C(255, 120, 160) } },
+	{ "MazoCyber", "Mazo cibernético", 4, 24, { handle = C(15, 15, 20), handleMaterial = Mat.Metal, head = C(25, 25, 35), headMaterial = Mat.Metal, cap = C(0, 255, 200), capMaterial = Mat.Neon, ring = C(255, 0, 140), orb = C(0, 255, 200), glow = C(0, 255, 200), trail = C(0, 255, 200), shape = "double" } },
+	{ "MazoAngel", "Mazo del ángel", 5, 26, { handle = C(250, 245, 230), handleMaterial = Mat.Marble, head = C(255, 255, 255), headMaterial = Mat.Marble, cap = C(255, 215, 100), capMaterial = Mat.Foil, ring = C(255, 230, 140), orb = C(255, 240, 180), glow = C(255, 240, 200), sparkles = C(255, 250, 220), trail = C(255, 245, 210), shape = "round" } },
+	{ "MazoDemonio", "Mazo del demonio", 6, 28, { handle = C(30, 5, 5), handleMaterial = Mat.Basalt, head = C(90, 0, 0), headMaterial = Mat.CrackedLava, cap = C(255, 30, 0), capMaterial = Mat.Neon, spike = C(20, 20, 20), orb = C(255, 30, 0), glow = C(255, 20, 0), sparkles = C(255, 80, 20), trail = C(200, 0, 0), shape = "double" } },
+	{ "MazoReyDorado", "Mazo del rey dorado", 8, 29, { handle = C(120, 20, 40), handleMaterial = Mat.Fabric, head = C(255, 200, 40), headMaterial = Mat.Foil, cap = C(255, 245, 200), capMaterial = Mat.Neon, ring = C(220, 30, 60), orb = C(255, 60, 90), grip = C(255, 200, 40), glow = C(255, 210, 90), sparkles = C(255, 235, 150), trail = C(255, 200, 40), shape = "double" } },
+	{ "MazoSupernova", "Mazo supernova", 10, 31, { handle = C(255, 200, 120), handleMaterial = Mat.Neon, head = C(255, 120, 40), headMaterial = Mat.ForceField, cap = C(255, 255, 220), capMaterial = Mat.Neon, ring = C(120, 200, 255), orb = C(255, 255, 255), spike = C(255, 230, 160), glow = C(255, 190, 120), sparkles = C(255, 240, 200), trail = C(255, 150, 60), rainbow = true, shape = "double" } },
+	{ "MazoOmega", "Mazo omega", 15, 33, { handle = C(5, 5, 5), handleMaterial = Mat.Neon, head = C(0, 0, 0), headMaterial = Mat.ForceField, cap = C(255, 255, 255), capMaterial = Mat.Neon, ring = C(255, 255, 255), orb = C(255, 255, 255), spike = C(255, 255, 255), glow = C(255, 255, 255), sparkles = C(255, 255, 255), trail = C(255, 255, 255), rainbow = true, shape = "double" } },
+}
+
+-- Daño, radio, etc. del mazo que estaría en el puesto "tier" de la lista
+local function tierStats(tier: number)
+	local K = HAMMER_CURVE
+	local t = math.clamp((tier - 1) / 29, 0, 1)
+	-- Al principio sube de medio en medio; luego crece cada vez más rápido
+	local damage = round1(math.max(0.5 + tier * 0.5, K.damageGrowth ^ (tier - 1)))
+	local radius = round1(K.firstRadius + (tier - 1) * K.radiusStep)
+	return {
+		damage = damage,
+		radius = radius,
+		range = math.floor(14 + radius * 0.8),
+		cooldown = round1((K.firstCooldown + (K.lastCooldown - K.firstCooldown) * t) * 100) / 100,
+		force = math.min(260, math.floor(40 + damage * 1.5 + tier * 3)),
+	}
+end
+
+local function headSizeFor(tier: number, shape: string?): Vector3
+	local s = 1 + math.min(tier, 33) * 0.025
+	if shape == "double" then
+		return Vector3.new(1.5 * s, 1.5 * s, 2.6 * s)
+	elseif shape == "round" then
+		return Vector3.new(1.3 * s, 1.3 * s, 2.3 * s)
+	end
+	return Vector3.new(1.2 * s, 1.2 * s, 2.1 * s)
+end
+
+Config.Hammers = {}
+for i, row in ipairs(NORMAL_HAMMERS) do
+	local hammer = tierStats(i)
+	hammer.id, hammer.name, hammer.look = row[1], row[2], row[3]
+	hammer.tier = i
+	hammer.rebirths = 0
+	hammer.price = HAMMER_CURVE.startPrices[i] or nice(HAMMER_CURVE.firstPrice * HAMMER_CURVE.priceGrowth ^ (i - 2))
+	hammer.look.headSize = hammer.look.headSize or headSizeFor(i, hammer.look.shape)
+	table.insert(Config.Hammers, hammer)
+end
+for k, row in ipairs(REBIRTH_HAMMERS) do
+	local tier = row[4]
+	local hammer = tierStats(tier)
+	hammer.id, hammer.name, hammer.rebirths, hammer.look = row[1], row[2], row[3], row[5]
+	hammer.tier = tier
+	hammer.price = nice(2000 * 2.2 ^ (k - 1))
+	hammer.look.headSize = hammer.look.headSize or headSizeFor(tier, hammer.look.shape)
+	table.insert(Config.Hammers, hammer)
+end
+
+-- Consumibles: se compran por unidades y se gastan al usarlos.
+--   power      = vida que quitan × la resistencia (toughness) del edificio: 2 rompe cualquier
+--                pared de un golpe, así que valen igual en la Caseta que en el Palacio
+--   priceShare = precio = esta parte de lo que paga tu contrato (ver Config.ItemPrice)
+Config.Consumables = {
+	{
+		id = "Dinamita",
+		name = "Dinamita",
+		power = 2,
+		priceShare = 0.1,
+		radius = 8,
+		range = 60,
+		cooldown = 1,
+		force = 130,
+		color = Color3.fromRGB(200, 40, 40),
+		explosive = true, -- se coloca donde apuntas y explota tras la mecha
+		fuse = 1.5, -- segundos de mecha
+	},
+	{
+		id = "Bola",
+		name = "Bola de demolición",
+		power = 2,
+		priceShare = 0.2,
+		radius = 9,
+		range = 0,
+		cooldown = 1.5,
+		force = 90,
+		color = Color3.fromRGB(45, 45, 50),
+		projectile = true, -- lanza una bola de hierro gigante con física real
+		speed = 130, -- velocidad de lanzamiento
+		lifetime = 5, -- segundos hasta que la bola desaparece
+	},
+}
+
+-- Pesas: multiplican la Fuerza que ganas al entrenar (en el GIMNASIO o con la pesa en la mano).
+-- La primera la tienen todos; las demás se compran a Bruno, en el gimnasio (o en el inventario).
+-- Se lleva una puesta y no se pierden con el rebirth.
+--   xp = experiencia de Fuerza por levantamiento, plates/size = discos por lado y su tamaño
+local function weight(id, name, xp, price, rebirths, plates, size, color, material)
+	return { id = id, name = name, xp = xp, price = price, rebirths = rebirths, plates = plates, size = size, color = color, material = material }
+end
+local RGB, MAT = Color3.fromRGB, Enum.Material
+Config.Weights = {
+	weight("Pesa", "Pesa de hierro", 1, 0, 0, 1, 1.4, RGB(45, 45, 52)),
+	weight("PesaLadrillo", "Pesa de ladrillo", 1.3, 800, 0, 1, 1.5, RGB(190, 90, 60), MAT.Brick),
+	weight("PesaRoja", "Pesa roja", 1.6, 2500, 0, 1, 1.7, RGB(215, 55, 50)),
+	weight("PesaTuberia", "Pesa de tubería", 2, 7000, 0, 2, 1.6, RGB(120, 130, 140), MAT.DiamondPlate),
+	weight("PesaAzul", "Pesa azul", 2.5, 15000, 0, 2, 1.8, RGB(50, 120, 230)),
+	weight("PesaHormigon", "Pesa de hormigón", 3, 35000, 0, 2, 1.9, RGB(165, 165, 160), MAT.Concrete),
+	weight("PesaVerde", "Pesa verde", 3.6, 80000, 0, 2, 2, RGB(60, 190, 90)),
+	weight("PesaHielo", "Pesa de hielo", 4.3, 180000, 0, 2, 2, RGB(150, 220, 255), MAT.Ice),
+	weight("PesaCromo", "Pesa de cromo", 5, 400000, 0, 2, 2.2, RGB(205, 215, 230), MAT.Metal),
+	weight("PesaRubi", "Pesa de rubí", 6, 900000, 0, 3, 2.1, RGB(230, 30, 80), MAT.Glass),
+	weight("PesaOro", "Pesa de oro", 7, 2500000, 0, 3, 2.2, RGB(255, 200, 50), MAT.Foil),
+	weight("PesaAcero", "Pesa de acero de viga", 8.5, 6000000, 1, 3, 2.3, RGB(90, 100, 115), MAT.Metal),
+	weight("PesaLava", "Pesa de lava", 10, 12000000, 2, 3, 2.4, RGB(255, 95, 30), MAT.Neon),
+	weight("PesaDiamante", "Pesa de diamante", 12, 25000000, 3, 3, 2.4, RGB(140, 240, 255), MAT.Glass),
+	weight("PesaEsmeralda", "Pesa de esmeralda", 14, 45000000, 4, 3, 2.5, RGB(40, 220, 120), MAT.Glass),
+	weight("PesaGalaxia", "Pesa galáctica", 16, 60000000, 5, 3, 2.6, RGB(150, 80, 255), MAT.Neon),
+	weight("PesaPlasma", "Pesa de plasma", 19, 120000000, 6, 3, 2.6, RGB(255, 80, 220), MAT.Neon),
+	weight("PesaYunque", "Yunque cósmico", 22, 250000000, 8, 4, 2.6, RGB(30, 30, 60), MAT.Neon),
+	weight("PesaSol", "Pesa del sol", 26, 500000000, 10, 4, 2.8, RGB(255, 230, 90), MAT.Neon),
+	weight("PesaInfinita", "Pesa infinita", 32, 1000000000, 12, 4, 3, RGB(255, 255, 255), MAT.Neon),
+}
+
+-- GIMNASIO DE OBRA (GymService): puestos compartidos. Cada repetición da
+-- Fuerza = xp de tu pesa × mult del puesto. Los mejores piden Fuerza o rebirths.
+Config.Gym = {
+	Position = Vector3.new(-104, 0, 0), -- al oeste del parque; la entrada mira a +X (hacia el spawn)
+	Size = Vector3.new(50, 0, 44),
+	RepCooldown = 0.6, -- segundos entre repeticiones
+	Stations = { -- x = posición a lo largo del gimnasio (de la entrada hacia dentro)
+		{ kind = "sacos", name = "Sacos de cemento", mult = 1.5, strength = 1, rebirths = 0, x = 15 },
+		{ kind = "neumatico", name = "Neumático de grúa", mult = 2.5, strength = 8, rebirths = 0, x = 8 },
+		{ kind = "sentadilla", name = "Sentadilla con viga", mult = 4, strength = 20, rebirths = 0, x = 1 },
+		{ kind = "dominadas", name = "Dominadas en andamio", mult = 6, strength = 35, rebirths = 0, x = -6 },
+		{ kind = "banco", name = "Press de banca de obra", mult = 9, strength = 50, rebirths = 1, x = -13 },
+	},
+}
+
+-- Todas las herramientas juntas (mazos + consumibles + pesas)
+Config.Tools = {}
+for _, hammer in ipairs(Config.Hammers) do
+	hammer.kind = "hammer"
+	table.insert(Config.Tools, hammer)
+end
+for _, item in ipairs(Config.Consumables) do
+	item.kind = "consumable"
+	table.insert(Config.Tools, item)
+end
+for _, weight in ipairs(Config.Weights) do
+	weight.kind = "training"
+	weight.cooldown = 0.7 -- segundos entre levantamientos
+	weight.range = 0
+	table.insert(Config.Tools, weight)
+end
+
+-- Mazos para el catálogo de la tienda, de más flojo a más fuerte
+Config.HammersByPower = table.clone(Config.Hammers)
+table.sort(Config.HammersByPower, function(a, b)
+	if a.tier ~= b.tier then
+		return a.tier < b.tier
+	end
+	return a.rebirths < b.rebirths
+end)
+
+-- Busca una herramienta por su id
+function Config.GetTool(id: string)
+	for _, tool in ipairs(Config.Tools) do
+		if tool.id == id then
+			return tool
+		end
+	end
+	return nil
+end
+
+-- Contratos de demolición: cada uno desbloquea el siguiente.
+-- La obra construye el contrato más alto que tenga desbloqueado algún jugador del servidor.
+--   floors = plantas, width/depth = bloques de ancho/fondo
+--   reward = dinero para CADA jugador que haya ayudado a demolerlo
+--   blockMoney = dinero por cada bloque que rompes
+--   toughness = multiplica la vida de los bloques (edificios más duros)
+--   tnt = bloques de TNT escondidos en las paredes
+--   style = ladrillo, acero, cristal, piedra u oro
+Config.Contracts = {
+	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 60, blockMoney = 4, toughness = 4, tnt = 0, style = "ladrillo" },
+	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 180, blockMoney = 4, toughness = 5, tnt = 1, style = "ladrillo" },
+	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 400, blockMoney = 5, toughness = 10, tnt = 2, style = "ladrillo" },
+	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 900, blockMoney = 6, toughness = 22, tnt = 2, style = "ladrillo" },
+	{ name = "Hotel", floors = 4, width = 6, depth = 5, reward = 1800, blockMoney = 10, toughness = 40, tnt = 2, style = "ladrillo" },
+	{ name = "Rascacielos de acero", floors = 5, width = 5, depth = 4, reward = 3500, blockMoney = 18, toughness = 125, tnt = 2, style = "acero" },
+	{ name = "Torre de cristal", floors = 6, width = 5, depth = 4, reward = 7000, blockMoney = 30, toughness = 200, tnt = 2, style = "cristal" },
+	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 12000, blockMoney = 45, toughness = 280, tnt = 3, style = "piedra" },
+	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 20000, blockMoney = 70, toughness = 560, tnt = 3, style = "acero" },
+	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 40000, blockMoney = 110, toughness = 720, tnt = 3, style = "oro" },
+}
+
+-- Rangos: tu nivel es el contrato más alto que tienes desbloqueado.
+-- ¡El objetivo final es demoler el Palacio dorado y ser "Dios de la demolición"!
+Config.Ranks = {
+	"Aprendiz",
+	"Peón",
+	"Albañil",
+	"Capataz",
+	"Jefe de obra",
+	"Ingeniero",
+	"Experto en explosivos",
+	"Maestro demoledor",
+	"Leyenda",
+	"Leyenda de oro",
+	"Dios de la demolición", -- tras completar el último contrato
+}
+
+function Config.GetRank(level: number): string
+	return Config.Ranks[math.clamp(level, 1, #Config.Ranks)]
+end
+
+-- Clasificación global (por dinero ganado en total)
+Config.LeaderboardName = "Demoledores_Ranking_v1"
+Config.BlocksLeaderboardName = "Demoledores_Bloques_v1" -- la otra vista: bloques rotos
+Config.LeaderboardFlip = 10 -- segundos que se ve cada vista
+Config.LeaderboardRefresh = 30 -- segundos entre actualizaciones del panel
+
+-- ¿Es su primera vez? Sale la bienvenida (Welcome.client.lua) en vez de la
+-- presentación del contrato (Effects.client.lua)
+function Config.IsNewcomer(player: Player): boolean
+	return (player:GetAttribute("Earned") or 0) == 0 and (player:GetAttribute("Rebirths") or 0) == 0
+end
+
+-- Precio de un explosivo: sube con tu contrato y tus rebirths, igual que lo que ganas
+function Config.ItemPrice(item, level: number, rebirths: number): number
+	local contract = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
+	return math.max(Config.MinItemPrice, nice(contract.reward * item.priceShare * Config.MoneyMultiplier(rebirths)))
+end
+Config.MinItemPrice = 15
+Config.MaxItems = 10 -- de cada explosivo. Los premios sí pueden pasar de aquí
+
+-- Tienda física
+Config.Shop = {
+	Position = Vector3.new(49, 0, 0), -- centro de la tienda (a la derecha del punto de aparición)
+	Size = Vector3.new(44, 24, 48), -- ancho (hacia el fondo), alto y largo
+	ConsumableBundles = { 1, 5 }, -- se puede comprar de 1 en 1 o de 5 en 5
+}
+
+-- Bloque dorado: uno por edificio, en la planta baja. ¡Rómpelo tú para ganar el premio!
+-- Premio = esta parte de la recompensa del contrato
+Config.GoldBonusShare = 0.25
+
+-- Construcción
+Config.Building = {
+	CellSize = 4, -- ancho y fondo de cada bloque (studs)
+	WallHeight = 4, -- alto de cada bloque de pared
+	WallThickness = 1, -- grosor de las paredes (las esquinas son pilares macizos)
+	WallBlocksPerFloor = 2, -- bloques de pared apilados por planta
+	SlabHeight = 1, -- grosor del suelo/techo
+	WindowChance = 0.25, -- probabilidad de que un bloque de pared sea ventana
+	MaxParts = 340, -- límite de piezas por edificio (rendimiento en móvil)
+	FurniturePerFloor = 3, -- muebles por planta
+	MaxFurnitureParts = 70, -- límite de piezas de muebles por edificio
+	WallHealth = 2,
+	SlabHealth = 2,
+	WindowHealth = 1,
+	-- Parcelas: 8 obras, una por jugador, en dos filas a los lados de la plaza
+	PlotPositions = {
+		Vector3.new(-105, 0, -75),
+		Vector3.new(-35, 0, -75),
+		Vector3.new(35, 0, -75),
+		Vector3.new(105, 0, -75),
+		Vector3.new(-105, 0, 75),
+		Vector3.new(-35, 0, 75),
+		Vector3.new(35, 0, 75),
+		Vector3.new(105, 0, 75),
+	},
+	PlotHalfSize = 26, -- cada parcela mide 52x52 studs
+}
+
+-- Demolición
+Config.Demolition = {
+	CompletePercent = 0.8, -- 80% destruido = contrato completado
+	ImpactSpeed = 30, -- velocidad a la que un trozo que cae rompe lo que toca
+	CheckInterval = 0.5, -- cada cuánto se calcula el progreso (segundos)
+	DebrisLifetime = 10, -- segundos que duran los escombros sueltos
+	MaxLooseDebris = 150, -- si hay más escombros que esto, se borran los más viejos
+	NextBuildingDelay = 5, -- segundos hasta que aparece el siguiente edificio
+}
+
+-- Física de la demolición
+Config.Physics = {
+	MaxOverhang = 3, -- pasos en horizontal que aguanta un bloque sin apoyo debajo
+	CollapseBatch = 25, -- bloques que se sueltan por vuelta (derrumbe en cascada)
+	DetachShrink = 0.96, -- al soltarse, el bloque encoge un poco para no atascarse
+	Spin = 8, -- giro que reciben los bloques que salen volando
+	FragmentScatter = 12, -- fuerza con la que se separan los trozos
+	MaxFragments = 160, -- límite de trozos a la vez (rendimiento)
+	FragmentLifetime = 6, -- segundos que duran los trozos
+}
+
+-- Golpe crítico: de vez en cuando, un golpe de mazo hace más daño
+Config.Crit = { Chance = 0.1, Multiplier = 2 }
+
+-- Combos: golpes seguidos rompiendo bloques suben el multiplicador
+Config.Combo = {
+	Window = 2, -- segundos para seguir el combo
+	BlocksPerLevel = 5, -- cada 5 bloques seguidos, +1 al multiplicador
+	MaxMultiplier = 5,
+}
+
+-- Estadísticas: suben de nivel con experiencia (XP).
+--   Fuerza:      más daño con todo. Se entrena en el GIMNASIO, con la pesa y rompiendo bloques.
+--   Resistencia: tu estamina para esprintar (más y se recarga antes). Sube sola corriendo.
+-- (Velocidad ya no existe: lo que tuviera una partida guardada se ignora.)
+Config.Stats = {
+	Order = { "Fuerza", "Resistencia" },
+	MaxLevel = 100,
+	Info = {
+		Fuerza = { icon = "💪", how = "Entrena en el GIMNASIO, levanta la pesa y rompe bloques" },
+		Resistencia = { icon = "❤️", how = "Corre (Shift o el botón 🏃): sube sola" },
+	},
+	DamagePerStrength = 0.04, -- +4 % de daño por cada nivel de Fuerza
+	StaminaPerLevel = 5, -- +5 de stamina máxima por nivel de Resistencia
+	RegenPerLevel = 0.02, -- +2 % de recarga de stamina por nivel de Resistencia
+	XpPerBlock = 0.5, -- XP de Fuerza por bloque roto
+	XpPerSprintSecond = 1, -- XP de Resistencia por segundo esprintando
+}
+
+-- XP necesaria para pasar del nivel "level" al siguiente
+function Config.XpToNext(level: number): number
+	return math.floor(8 * level ^ 1.55)
+end
+
+-- Correr
+Config.Sprint = {
+	WalkSpeed = 16,
+	SprintSpeed = 26, -- igual para todos
+	BaseStamina = 100,
+	Drain = 20, -- stamina por segundo esprintando
+	Regen = 18, -- stamina por segundo descansando
+	RegenDelay = 1, -- segundos sin correr antes de recuperar
+	MinToRestart = 20, -- si te quedas a 0, necesitas esto para volver a correr
+}
+
+-- Rebirth: vuelves a empezar (dinero, mazos normales y contratos) a cambio de
+-- ganar más dinero para siempre y poder comprar los mazos de rebirth.
+-- Se conservan: mazos de rebirth, obreros, estadísticas, explosivos y récords.
+Config.Rebirth = {
+	MoneyBonus = 0.75, -- +75 % de dinero por cada rebirth
+	XpBonus = 0.25, -- +25 % de XP de entrenamiento por cada rebirth
+	BaseCost = 300000, -- dinero que necesitas para el primer rebirth
+	CostGrowth = 1.25, -- cada rebirth cuesta esto × el anterior
+}
+
+-- Lo que cuesta hacer el rebirth número rebirths + 1
+function Config.RebirthCost(rebirths: number): number
+	local cost = Config.Rebirth.BaseCost * Config.Rebirth.CostGrowth ^ rebirths
+	local magnitude = 10 ^ (math.floor(math.log10(cost)) - 1)
+	return math.floor(cost / magnitude + 0.5) * magnitude
+end
+
+-- Multiplicador de dinero según los rebirths
+function Config.MoneyMultiplier(rebirths: number): number
+	return 1 + rebirths * Config.Rebirth.MoneyBonus
+end
+
+-- Cada rebirth cambia el estilo de los edificios. Al acabar la lista, vuelve al principio.
+-- Los materiales de cada estilo están en BuildingService (THEMES, con el mismo id).
+Config.RebirthThemes = {
+	{ id = "neon", name = "NEÓN", color = Color3.fromRGB(110, 235, 255) },
+	{ id = "hielo", name = "HIELO", color = Color3.fromRGB(190, 230, 255) },
+	{ id = "lava", name = "LAVA", color = Color3.fromRGB(255, 140, 60) },
+	{ id = "oro", name = "ORO", color = Color3.fromRGB(255, 215, 80) },
+}
+
+-- Estilo de los edificios con esos rebirths (nil = el normal, sin rebirths)
+function Config.RebirthTheme(rebirths: number)
+	return rebirths > 0 and Config.RebirthThemes[(rebirths - 1) % #Config.RebirthThemes + 1] or nil
+end
+
+-- Estrellas de rebirth: "⭐⭐", y a partir de 4, "⭐x4"
+function Config.RebirthStars(rebirths: number): string
+	return rebirths > 3 and "⭐x" .. rebirths or string.rep("⭐", rebirths)
+end
+
+-- Cofre de obra: a veces hay uno dentro del edificio. Se ve brillar a través de las paredes.
+Config.Chest = {
+	Chance = 0.25, -- probabilidad en cada edificio
+	Hits = 3, -- golpes de mazo para abrirlo (una explosión lo abre de una vez)
+	MoneyShare = 0.5, -- premio en dinero = esta parte de la recompensa del contrato
+	MinMoney = 50,
+	ItemChance = 0.35, -- probabilidad de que dé explosivos en vez de dinero
+}
+
+-- AUTO-GOLPE: el mazo golpea solo mientras miras tu obra, al mismo ritmo que a mano.
+-- Se desbloquea al llegar a este nivel o con el primer rebirth (así no se pierde al hacerlo).
+Config.AutoSwing = { Level = 5, Rebirths = 1 }
+
+function Config.HasAutoSwing(player: Player): boolean
+	return (player:GetAttribute("Level") or 1) >= Config.AutoSwing.Level
+		or (player:GetAttribute("Rebirths") or 0) >= Config.AutoSwing.Rebirths
+end
+
+-- Bonus de amigos: más dinero por cada amigo de Roblox en el mismo servidor
+Config.Friends = { Bonus = 0.1, Max = 0.3 }
+
+function Config.FriendBonus(friends: number): number
+	return math.min(friends * Config.Friends.Bonus, Config.Friends.Max)
+end
+
+-- Regalo diario: entra cada día para ganar más. Si fallas un día, vuelves al día 1.
+-- money = dinero de cada día (se multiplica por tu nivel y tus rebirths)
+Config.Daily = {
+	{ money = 100 },
+	{ money = 150 },
+	{ money = 200, items = { Dinamita = 2 } },
+	{ money = 300 },
+	{ money = 400, items = { Bola = 1 } },
+	{ money = 500 },
+	{ money = 1000, items = { Dinamita = 5, Bola = 3 } }, -- día 7 y siguientes
+}
+
+-- Regalos por jugar: se desbloquean con los minutos jugados hoy (cada día empiezan de cero).
+--   share = dinero: esta parte de lo que paga tu contrato · eggs = huevos (Pets.GiftEgg)
+--   items = explosivos · luck = minutos de suerte x2
+Config.PlayGifts = {
+	{ minutes = 1, share = 1 },
+	{ minutes = 3, eggs = 1 },
+	{ minutes = 6, items = { Dinamita = 2 } },
+	{ minutes = 10, share = 3 },
+	{ minutes = 15, eggs = 3 },
+	{ minutes = 22, items = { Bola = 2 } },
+	{ minutes = 30, share = 8 },
+	{ minutes = 45, eggs = 3, luck = 10 },
+}
+
+-- Obreros: se contratan en la tienda, te siguen y golpean solos tu obra.
+-- damage = daño a UN bloque por golpe (tu Fuerza también lo sube)
+-- share = parte del daño de tu MEJOR mazo que se suma: así sirven también en los edificios duros
+-- income = sueldo fijo que te da cada WorkerRules.PayEvery segundos, estés donde estés
+Config.Workers = {
+	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2, share = 0.25, cooldown = 1.6, price = 500, income = 5, color = Color3.fromRGB(225, 225, 235) },
+	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 3, share = 0.35, cooldown = 1.6, price = 2500, income = 20, color = Color3.fromRGB(120, 225, 130) },
+	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, share = 0.5, cooldown = 1.5, price = 12000, income = 80, color = Color3.fromRGB(110, 185, 255) },
+	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, share = 0.7, cooldown = 1.4, price = 55000, income = 300, color = Color3.fromRGB(215, 140, 255) },
+	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, share = 1, cooldown = 1.3, price = 250000, income = 1200, color = Color3.fromRGB(255, 205, 60) },
+}
+Config.WorkerRules = {
+	Max = 3, -- obreros a la vez (con el pase Obrero, uno más)
+	ExtraAtRebirths = { 1, 3 }, -- y uno más al llegar a cada uno de estos rebirths
+	PayEvery = 10, -- segundos entre sueldos
+	Speed = 18, -- studs por segundo
+	SwingDelay = 0.25, -- desde que levantan el mazo hasta que golpea
+}
+-- Dinero que ganan los obreros mientras no estás conectado
+Config.Offline = {
+	Share = 0.5, -- parte de lo que ganarían contigo dentro
+	MaxSeconds = 8 * 3600, -- como mucho, 8 horas
+	MinSeconds = 60, -- menos de esto no cuenta
+	BlockHealth = 2, -- vida media de un bloque (× la resistencia del edificio)
+	WalkSeconds = 0.8, -- lo que tardan en ir de un bloque a otro
+}
+
+-- Camino de un obrero de "from" a "to" rodeando el edificio por sus esquinas.
+-- ring = distancia del centro a cada lado por donde se anda.
+-- Devuelve la lista de puntos (el último es "to") y lo que mide.
+function Config.WorkerRoute(center: Vector3, ring: Vector3, from: Vector3, to: Vector3): ({ Vector3 }, number)
+	local FLAT = Vector3.new(1, 0, 1)
+	from, to = from * FLAT, to * FLAT
+	local function blocked(a: Vector3, b: Vector3): boolean
+		local enter, leave = 0, 1
+		for _, axis in ipairs({ "X", "Z" }) do
+			local start, move, limit = a[axis] - center[axis], b[axis] - a[axis], ring[axis] - 0.5
+			if math.abs(move) < 1e-4 then
+				if math.abs(start) >= limit then
+					return false
+				end
+			else
+				local t1, t2 = (-limit - start) / move, (limit - start) / move
+				enter = math.max(enter, math.min(t1, t2))
+				leave = math.min(leave, math.max(t1, t2))
+			end
+		end
+		return enter < leave
+	end
+	if not blocked(from, to) then
+		return { to }, (to - from).Magnitude
+	end
+	local corners = {}
+	for i, sign in ipairs({ Vector3.new(1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1), Vector3.new(-1, 0, 1) }) do
+		corners[i] = center * FLAT + ring * sign
+	end
+	local best, bestLength = { to }, math.huge
+	local function try(points)
+		local length, at = 0, from
+		for _, point in ipairs(points) do
+			if blocked(at, point) then
+				return
+			end
+			length += (point - at).Magnitude
+			at = point
+		end
+		if length < bestLength then
+			best, bestLength = points, length
+		end
+	end
+	for i = 1, 4 do
+		try({ corners[i], to })
+		try({ corners[i], corners[i % 4 + 1], to })
+		try({ corners[i], corners[(i - 2) % 4 + 1], to })
+	end
+	if bestLength == math.huge then
+		bestLength = (to - from).Magnitude -- está dentro: en línea recta
+	end
+	return best, bestLength
+end
+
+-- PASES DE JUEGO (se pagan con Robux). Con id = 0 el pase está apagado: no sale en la tienda.
+-- Al publicar, crea el pase en create.roblox.com y pon aquí su número.
+Config.GamePasses = {
+	{ key = "Dinero", id = 0, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
+	{ key = "Obrero", id = 0, icon = "👷", name = "Un obrero más", text = "Tu equipo puede tener un obrero más, siempre" },
+	{ key = "Huevos", id = 0, icon = "🥚", name = "Abrir x8", text = "Abre 8 huevos de golpe en vez de 3" },
+	{ key = "Mascotas", id = 0, icon = "🐾", name = "+2 mascotas", text = "Lleva 2 mascotas más contigo, siempre" },
+	{ key = "VIP", id = 0, icon = "⭐", name = "VIP", text = "Etiqueta VIP dorada en el chat y encima de tu cabeza" },
+}
+Config.PassMoney = 2 -- por cuánto multiplica el dinero el pase Dinero
+
+-- INSIGNIAS de Roblox de cada logro (los ids de Config.Achievements). 0 = apagada.
+Config.Badges = {
+	bloques1 = 0,
+	bloques2 = 0,
+	bloques3 = 0,
+	edificios1 = 0,
+	edificios2 = 0,
+	edificios3 = 0,
+	dinero1 = 0,
+	dinero2 = 0,
+	dinero3 = 0,
+	mazos1 = 0,
+	mazos2 = 0,
+	obreros1 = 0,
+	fuerza1 = 0,
+	fuerza2 = 0,
+	rebirths1 = 0,
+	rebirths2 = 0,
+}
+
+-- ¿Tiene este pase ahora mismo? (el atributo "Pases" lo pone PassService)
+function Config.HasPass(player: Player, key: string): boolean
+	return string.find("," .. (player:GetAttribute("Pases") or "") .. ",", "," .. key .. ",", 1, true) ~= nil
+end
+
+function Config.MaxWorkers(player: Player): number
+	local max = Config.WorkerRules.Max + (Config.HasPass(player, "Obrero") and 1 or 0)
+	for _, rebirths in ipairs(Config.WorkerRules.ExtraAtRebirths) do
+		max += (player:GetAttribute("Rebirths") or 0) >= rebirths and 1 or 0
+	end
+	return max
+end
+
+-- Hora dorada: cada Every segundos de reloj, Duration segundos de dinero x Multiplier
+Config.GoldenHour = { Every = 15 * 60, Duration = 2 * 60, Multiplier = 2 }
+-- Hora de la suerte: igual, pero con más probabilidad de mascotas raras (empieza Offset segundos después)
+Config.LuckyHour = { Every = 20 * 60, Duration = 3 * 60, Offset = 7 * 60, Multiplier = 2 }
+
+-- Logros: cada uno se cobra una vez. stat = lo que cuenta (ver AchievementService)
+Config.Achievements = {
+	{ id = "bloques1", stat = "bloques", goal = 100, reward = 100, icon = "🧱", name = "Rompe 100 bloques" },
+	{ id = "bloques2", stat = "bloques", goal = 1000, reward = 1500, icon = "🧱", name = "Rompe 1.000 bloques" },
+	{ id = "bloques3", stat = "bloques", goal = 10000, reward = 20000, icon = "🧱", name = "Rompe 10.000 bloques" },
+	{ id = "edificios1", stat = "edificios", goal = 3, reward = 200, icon = "🏠", name = "Demuele 3 edificios" },
+	{ id = "edificios2", stat = "edificios", goal = 15, reward = 3000, icon = "🏢", name = "Demuele 15 edificios" },
+	{ id = "edificios3", stat = "edificios", goal = 50, reward = 25000, icon = "🏰", name = "Demuele 50 edificios" },
+	{ id = "dinero1", stat = "dinero", goal = 1000, reward = 200, icon = "💰", name = "Gana 1.000 $ en total" },
+	{ id = "dinero2", stat = "dinero", goal = 100000, reward = 10000, icon = "💰", name = "Gana 100.000 $ en total" },
+	{ id = "dinero3", stat = "dinero", goal = 1000000, reward = 50000, icon = "💎", name = "Gana 1 millón de $ en total" },
+	{ id = "mazos1", stat = "mazos", goal = 3, reward = 300, icon = "🔨", name = "Ten 3 mazos" },
+	{ id = "mazos2", stat = "mazos", goal = 10, reward = 5000, icon = "🔨", name = "Ten 10 mazos" },
+	{ id = "obreros1", stat = "obreros", goal = 3, reward = 1000, icon = "👷", name = "Ten 3 obreros" },
+	{ id = "fuerza1", stat = "fuerza", goal = 5, reward = 250, icon = "💪", name = "Llega a Fuerza 5" },
+	{ id = "fuerza2", stat = "fuerza", goal = 25, reward = 10000, icon = "💪", name = "Llega a Fuerza 25" },
+	{ id = "rebirths1", stat = "rebirths", goal = 1, reward = 5000, icon = "🔁", name = "Haz tu primer rebirth" },
+	{ id = "rebirths2", stat = "rebirths", goal = 5, reward = 50000, icon = "🔁", name = "Haz 5 rebirths" },
+}
+
+-- Códigos: se escriben en el botón 🎟️ CÓDIGOS. Cada uno se canjea una vez.
+-- Para añadir uno nuevo, copia una línea y cambia el texto (en MAYÚSCULAS).
+Config.Codes = {
+	DEMOLEDORES = { money = 500 },
+	MAZAZO = { items = { Dinamita = 3 } },
+	BOLAGIGANTE = { items = { Bola = 2 } },
+	PALACIODORADO = { money = 2500 },
+}
+
+-- Siguiente mazo normal más potente que los que ya tiene (owned = "MazoMadera,MazoPiedra…")
+function Config.NextHammer(owned: string?)
+	local has = {}
+	for id in string.gmatch(owned or "", "[^,]+") do
+		has[id] = true
+	end
+	local candidate = nil
+	for _, hammer in ipairs(Config.HammersByPower) do -- de menos a más potente
+		if has[hammer.id] then
+			candidate = nil
+		elseif hammer.rebirths == 0 and not candidate then
+			candidate = hammer
+		end
+	end
+	return candidate
+end
+
+-- 1234567 → "1.23M", 45678 → "45.678": que se lea bien aunque sea mucho dinero
+function Config.FormatMoney(value: number): string
+	value = math.floor(value)
+	if value >= 1e9 then
+		return string.format("%.2fB", value / 1e9)
+	elseif value >= 1e6 then
+		return string.format("%.2fM", value / 1e6)
+	end
+	local text = tostring(value)
+	while true do
+		local replaced, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1.%2")
+		text = replaced
+		if count == 0 then
+			break
+		end
+	end
+	return text
+end
+
+-- Volumen general de los efectos (1 = normal, 0.5 = la mitad)
+Config.SoundVolume = 0.35
+
+-- Música de fondo (biblioteca APM, con licencia para juegos de Roblox)
+Config.Music = {
+	"rbxassetid://1837324424", -- Stepping Up
+	"rbxassetid://9038367768", -- Funky Disco Beats
+	"rbxassetid://1843404009", -- Happy Song
+	"rbxassetid://1837324500", -- Sunrise Workout
+}
+
+-- Sonidos (ids de la Creator Store de Roblox)
+Config.Sounds = {
+	Hit = "rbxassetid://9119049891",
+	Break = "rbxassetid://9118588165",
+	Debris = "rbxassetid://9118691958",
+	Glass = "rbxassetid://9120369181",
+	Explosion = "rbxassetid://138533090376585",
+	-- Biblioteca oficial de Roblox (Pro Sound Effects y APM): se pueden usar en cualquier juego
+	Click = "rbxassetid://9119717523", -- botones
+	Cash = "rbxassetid://9113728049", -- comprar
+	Sparkle = "rbxassetid://9126073001", -- premios y bloques dorados
+	Swing = "rbxassetid://9120972444", -- mazo al aire
+	Win = "rbxassetid://1844584698", -- edificio demolido
+	LevelUp = "rbxassetid://1845411858", -- rebirth
+}
+
+-- Guardado
+Config.DataStoreName = "Demoledores_v2" -- v2: nueva progresión (empieza de cero)
+Config.AutoSaveInterval = 120
+
+return Config

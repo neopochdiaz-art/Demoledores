@@ -1,0 +1,205 @@
+--[[
+	Shop (cliente): el catálogo con todos los mazos.
+	Se abre en la tienda, en el mostrador de Paco o en cualquier mazo del escaparate
+	(los botones que tienen el atributo OpenCatalog).
+	Cada tarjeta enseña el mazo en 3D, su daño, su alcance y el precio.
+	Al comprar, el servidor lo comprueba todo (ToolService.Buy).
+	Los pases de juego (Config.GamePasses) salen en su propia pestaña, si tienen id.
+]]
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Ui = require(Shared:WaitForChild("Ui"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local player = Players.LocalPlayer
+
+local window = Ui.window({
+	id = "catalogo",
+	gui = "DemoledoresCatalogo",
+	size = Vector2.new(880, 560),
+	title = "MAZOS",
+	icon = "mazo",
+	color = Ui.Colors.blue,
+	near = { Config.Shop.Position, 40 },
+})
+local moneyLabel = Ui.pill(window.header, "moneda", { Size = UDim2.fromOffset(190, 34), Position = UDim2.new(1, -250, 0, 13) })
+local list = Ui.grid(window.body, Vector2.new(194, 232), 10, { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6) })
+
+------------------------------------------------------------------
+-- Tarjetas
+------------------------------------------------------------------
+
+local cards = {} -- [hammerId] = { cfg, button, edge }
+local previews = ReplicatedStorage:WaitForChild("MazosVista", 60)
+
+-- Foto 3D del mazo dentro de la tarjeta
+local function preview(parent, cfg)
+	local viewport = Ui.new("ViewportFrame", parent, {
+		Size = UDim2.new(1, -12, 0, 112),
+		Position = UDim2.fromOffset(6, 6),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(170, 170, 180),
+		LightColor = Color3.fromRGB(255, 245, 230),
+		LightDirection = Vector3.new(-1, -1, -0.6),
+	})
+	local source = previews and previews:FindFirstChild(cfg.id)
+	if not source then
+		return
+	end
+	local model = source:Clone()
+	-- Tumbado en diagonal, como en las tiendas de los simuladores
+	model:PivotTo(CFrame.Angles(0, 0, math.rad(-38)) * CFrame.Angles(0, math.rad(58), 0))
+	model.Parent = viewport
+	local center, size = model:GetBoundingBox()
+	local distance = math.max(size.X, size.Y, size.Z) * 1.42
+	local middle = center.Position + Vector3.new(0, 0.25, 0)
+	viewport.CurrentCamera = Ui.new("Camera", viewport, { FieldOfView = 40, CFrame = CFrame.lookAt(middle + Vector3.new(0, 0.3, distance), middle) })
+end
+
+local function ownedSet()
+	local owned = {}
+	for id in string.gmatch(player:GetAttribute("OwnedTools") or "", "[^,]+") do
+		owned[id] = true
+	end
+	return owned
+end
+
+local function refresh()
+	local owned = ownedSet()
+	local carried = player:GetAttribute("MazoPuesto")
+	local money = player:GetAttribute("Money") or 0
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	moneyLabel.Text = Ui.short(money) .. " $"
+	for id, card in pairs(cards) do
+		local cfg = card.cfg
+		if carried == id then
+			card.button.set("LO LLEVAS", Ui.Colors.dark)
+		elseif owned[id] then
+			card.button.set("LLEVAR", Ui.Colors.blue)
+		elseif cfg.rebirths > rebirths then
+			card.button.set("🔒 " .. cfg.rebirths .. " REBIRTH" .. (cfg.rebirths == 1 and "" or "S"), Ui.Colors.grey)
+		else
+			card.button.set(Ui.short(cfg.price) .. " $", money >= cfg.price and Ui.Colors.green or Ui.Colors.red)
+		end
+		card.edge.Color = carried == id and Ui.Colors.green or Ui.OUTLINE
+		card.edge.Thickness = carried == id and 5 or 3
+	end
+end
+
+local buying = false
+local function buy(cfg)
+	if buying then
+		return
+	end
+	buying = true
+	pcall(function()
+		if ownedSet()[cfg.id] then
+			Remotes:WaitForChild("EquipTool"):InvokeServer(cfg.id)
+		else
+			Remotes.BuyTool:InvokeServer(cfg.id)
+		end
+	end)
+	buying = false
+	refresh()
+end
+
+for order, cfg in ipairs(Config.HammersByPower) do
+	local card = Ui.panel(list, cfg.rebirths > 0 and Color3.fromRGB(140, 84, 220) or Color3.fromRGB(96, 150, 235), 14, { LayoutOrder = order })
+	local edge = Ui.outline(card, 3)
+	preview(card, cfg)
+	Ui.text(card, cfg.name, { Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 118), Font = Ui.TITLE })
+	Ui.text(card, "💥 " .. cfg.damage .. "   ⭕ " .. cfg.radius, { Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 146), TextColor3 = Color3.fromRGB(255, 240, 150) })
+	cards[cfg.id] = {
+		cfg = cfg,
+		edge = edge,
+		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 46), Position = UDim2.new(0, 8, 1, -54) }, function()
+			buy(cfg)
+		end),
+	}
+end
+
+------------------------------------------------------------------
+-- Pases de juego: solo si alguno tiene id en Config.GamePasses
+------------------------------------------------------------------
+
+local function setPassTab(_on: boolean) end -- cambia entre mazos y pases
+
+local activePasses = {}
+for _, pass in ipairs(Config.GamePasses) do
+	if pass.id ~= 0 then
+		table.insert(activePasses, pass)
+	end
+end
+
+if #activePasses > 0 then
+	local passList = Ui.grid(window.body, Vector2.new(262, 226), 12, { Size = list.Size, Position = list.Position, Visible = false })
+	for _, pass in ipairs(activePasses) do
+		local card = Ui.panel(passList, Ui.Colors.orange, 16)
+		Ui.outline(card, 4, Ui.Colors.yellow)
+		Ui.text(card, pass.icon, { Size = UDim2.new(1, 0, 0, 66), Position = UDim2.fromOffset(0, 8) })
+		Ui.text(card, pass.name, { Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 76), Font = Ui.TITLE })
+		Ui.text(card, pass.text, { Size = UDim2.new(1, -24, 0, 52), Position = UDim2.fromOffset(12, 108), TextWrapped = true })
+		local price = "COMPRAR"
+		local button = Ui.button(card, price, Ui.Colors.green, { Size = UDim2.new(1, -20, 0, 48), Position = UDim2.new(0, 10, 1, -56) }, function()
+			if not Config.HasPass(player, pass.key) then
+				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			end
+		end)
+		local function show()
+			local has = Config.HasPass(player, pass.key)
+			button.set(has and "TUYO" or price, has and Ui.Colors.dark or Ui.Colors.green)
+		end
+		show()
+		player:GetAttributeChangedSignal("Pases"):Connect(show)
+		task.spawn(function()
+			local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, pass.id, Enum.InfoType.GamePass)
+			if ok and info.PriceInRobux then
+				price = "\u{E002} " .. info.PriceInRobux -- símbolo de Robux
+				show()
+			end
+		end)
+	end
+	local tab
+	tab = Ui.button(window.header, "", Ui.Colors.yellow, { Size = UDim2.fromOffset(170, 42), Position = UDim2.fromOffset(250, 9) }, function()
+		setPassTab(list.Visible)
+	end)
+	function setPassTab(on: boolean)
+		list.Visible = not on
+		passList.Visible = on
+		window.title.Text = on and "PASES" or "MAZOS"
+		tab.set(on and "MAZOS" or "PASES")
+	end
+end
+
+------------------------------------------------------------------
+-- Abrir
+------------------------------------------------------------------
+
+function window.onOpen()
+	refresh()
+	setPassTab(false)
+	-- Baja hasta el siguiente mazo que puedes comprar
+	local owned = ownedSet()
+	for order, cfg in ipairs(Config.HammersByPower) do
+		if not owned[cfg.id] and cfg.rebirths == 0 then
+			list.CanvasPosition = Vector2.new(0, math.max(0, math.floor((order - 1) / 4) - 1) * 242)
+			break
+		end
+	end
+end
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	if prompt:GetAttribute("OpenCatalog") then
+		window.open()
+	end
+end)
+player.AttributeChanged:Connect(function(name)
+	if window.gui.Enabled and (name == "Money" or name == "OwnedTools" or name == "MazoPuesto" or name == "Rebirths") then
+		refresh()
+	end
+end)

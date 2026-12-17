@@ -1,0 +1,458 @@
+--[[
+	Workers (cliente): los obreros que has contratado.
+	1) Sus avatares: se quedan en tu obra y van a picar el bloque que dice el servidor
+	   (WorkerService). Son solo dibujo: cada jugador los mueve en su pantalla.
+	2) La ventana para contratarlos, que se abre en la tienda (atributo OpenWorkers).
+]]
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Ui = require(Shared:WaitForChild("Ui"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local characters = ReplicatedStorage:WaitForChild("Personas")
+local hammers = ReplicatedStorage:WaitForChild("MazosVista", 60)
+
+local player = Players.LocalPlayer
+
+------------------------------------------------------------------
+-- Avatares
+------------------------------------------------------------------
+
+local VIEW_DISTANCE = 170 -- más lejos no se dibujan
+local FADE_DISTANCE = 9 -- más cerca de la cámara se ven transparentes
+
+local function animation(id: string): Animation
+	local a = Instance.new("Animation")
+	a.AnimationId = id
+	return a
+end
+local IDLE = animation("rbxassetid://507766388")
+local RUN = animation("rbxassetid://913376220")
+local HOLD = animation("rbxassetid://507768375") -- brazo levantado con la herramienta
+local SWING = animation("rbxassetid://522635514")
+
+local folder = Instance.new("Folder")
+folder.Name = "ObrerosContratados"
+folder.Parent = workspace
+
+-- Avatar con su mazo en la mano
+local function buildAvatar(cfg): Model
+	local character = characters:WaitForChild(cfg.avatar):Clone()
+	character.Name = cfg.name
+	character:ScaleTo(0.85) -- algo más bajitos que tú, para que no tapen
+	character.HumanoidRootPart.Anchored = true
+	local humanoid = character.Humanoid
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.EvaluateStateMachine = false -- si no, vuelve a chocar con los jugadores
+	local hand = character:FindFirstChild("RightHand")
+	local grip = hand and hand:FindFirstChild("RightGripAttachment")
+	local source = hammers and hammers:FindFirstChild(cfg.hammer)
+	if grip and source then
+		local hammer = source:Clone()
+		hammer:ScaleTo(0.7)
+		hammer:PivotTo(hand.CFrame * grip.CFrame * CFrame.new(0, 1.1, 0))
+		for _, item in ipairs(hammer:GetDescendants()) do
+			if item:IsA("BasePart") then
+				local joint = Instance.new("WeldConstraint")
+				joint.Part0 = hand
+				joint.Part1 = item
+				joint.Parent = item
+				item.Anchored = false
+			elseif item:IsA("Light") or item:IsA("Trail") then
+				item:Destroy()
+			end
+		end
+		hammer.Parent = character
+	end
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+		end
+	end
+	return character
+end
+
+local crews = {} -- crews[player] = { key = "1,1,3", [puesto] = obrero }
+local lastStands = {} -- lastStands[player][puesto]: dónde picaba, para verlo allí al volver
+
+local function removeCrew(owner: Player)
+	local crew = crews[owner]
+	crews[owner] = nil
+	for _, worker in ipairs(crew or {}) do
+		worker.character:Destroy()
+	end
+end
+
+local function createCrew(owner: Player, key: string, position: Vector3)
+	removeCrew(owner)
+	local crew = { key = key }
+	for text in string.gmatch(key, "%d+") do
+		local cfg = Config.Workers[tonumber(text)]
+		local character = buildAvatar(cfg)
+		local root, humanoid = character.HumanoidRootPart, character.Humanoid
+		character.Parent = folder
+
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromScale(4.4, 0.75)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0)
+		gui.MaxDistance = 45
+		gui.Parent = character.Head
+		local name = Instance.new("TextLabel")
+		name.Size = UDim2.fromScale(1, 1)
+		name.BackgroundTransparency = 1
+		name.Font = Enum.Font.FredokaOne
+		name.TextScaled = true
+		name.TextColor3 = cfg.color
+		name.TextStrokeTransparency = 0.2
+		name.Text = cfg.name
+		name.Parent = gui
+
+		local animator = humanoid:FindFirstChildOfClass("Animator")
+		local function load(a: Animation, priority, looped: boolean)
+			local track = animator:LoadAnimation(a)
+			track.Priority = priority
+			track.Looped = looped
+			return track
+		end
+		local worker = {
+			character = character,
+			root = root,
+			sign = gui,
+			height = humanoid.HipHeight + root.Size.Y / 2,
+			position = position,
+			look = Vector3.zAxis,
+			moving = false,
+			faded = false,
+			busyUntil = 0,
+			nextRay = 0,
+			ground = position.Y,
+			idle = load(IDLE, Enum.AnimationPriority.Idle, true),
+			run = load(RUN, Enum.AnimationPriority.Movement, true),
+			hold = load(HOLD, Enum.AnimationPriority.Action, true),
+			swing = load(SWING, Enum.AnimationPriority.Action3, false),
+		}
+		worker.idle:Play()
+		worker.hold:Play()
+		table.insert(crew, worker)
+	end
+	crews[owner] = crew
+end
+
+-- A lo alto no llegan con el mazo: lanzan un ladrillo
+local function throwBrick(from: Vector3, to: Vector3)
+	local brick = Instance.new("Part")
+	brick.Name = "Ladrillo"
+	brick.Size = Vector3.new(1.1, 0.7, 0.7)
+	brick.Color = Color3.fromRGB(170, 80, 60)
+	brick.Material = Enum.Material.Brick
+	brick.Anchored = true
+	brick.CanCollide = false
+	brick.CanQuery = false
+	brick.CanTouch = false
+	brick.CFrame = CFrame.new(from)
+	brick.Parent = folder
+	local tween = TweenService:Create(brick, TweenInfo.new(Config.WorkerRules.SwingDelay, Enum.EasingStyle.Linear), {
+		CFrame = CFrame.new(to) * CFrame.Angles(4, 2, 0),
+	})
+	tween.Completed:Once(function()
+		brick:Destroy()
+	end)
+	tween:Play()
+end
+
+-- El servidor manda a un obrero a un bloque (o le dice que golpee).
+-- center y ring: centro y medidas del edificio, para rodearlo
+Remotes.Effects.OnClientEvent:Connect(function(kind: string, userId, slot, stand, target, swinging, center, ring)
+	if kind ~= "worker" then
+		return
+	end
+	local owner = Players:GetPlayerByUserId(userId)
+	if not owner then
+		return
+	end
+	lastStands[owner] = lastStands[owner] or {}
+	lastStands[owner][slot] = stand
+	local worker = crews[owner] and crews[owner][slot]
+	if not worker then
+		return
+	end
+	worker.stand, worker.target, worker.center, worker.ring = stand, target, center, ring
+	if swinging then
+		worker.busyUntil = os.clock() + 2.5
+		-- Si aún no ha llegado, no golpea al aire
+		if ((worker.position - stand) * Vector3.new(1, 0, 1)).Magnitude < 2 then
+			worker.swing:Play(0.05)
+			if target.Y - worker.position.Y > 7 then
+				throwBrick(worker.position + Vector3.new(0, 5, 0), target)
+			end
+		end
+	else
+		local _, length = Config.WorkerRoute(center, ring, worker.position, stand)
+		worker.busyUntil = os.clock() + length / Config.WorkerRules.Speed + 2.5
+	end
+end)
+
+local groundParams = RaycastParams.new()
+groundParams.RespectCanCollide = true
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local FLAT = Vector3.new(1, 0, 1)
+-- Dónde espera un obrero cuando no hay nada que picar: delante de la obra, en la entrada
+local function idleGoal(slot: number, center: Vector3): Vector3
+	return center * FLAT + Vector3.new((slot - 2) * 4, 0, -math.sign(center.Z) * (Config.Building.PlotHalfSize - 4))
+end
+local function moveWorker(worker, slot: number, center: Vector3, now: number, dt: number)
+	local working = now < worker.busyUntil
+	local goal = working and worker.stand or idleGoal(slot, center)
+	if ((goal - worker.position) * FLAT).Magnitude > 70 then
+		worker.position = goal -- parcela nueva
+		worker.nextRay = 0
+	end
+	-- Camino hasta el sitio, rodeando el edificio en vez de atravesarlo
+	local nextPoint, distance = goal, ((goal - worker.position) * FLAT).Magnitude
+	if worker.center and distance > 1 then
+		local route, length = Config.WorkerRoute(worker.center, worker.ring, worker.position, goal)
+		nextPoint, distance = route[1], length
+	end
+	if distance > 0.5 then
+		worker.moving = true
+	elseif distance < 0.2 then
+		worker.moving = false
+	end
+	local offset = (nextPoint - worker.position) * FLAT
+	if worker.moving and offset.Magnitude > 0.01 then
+		local speed = math.clamp(distance * 2, working and Config.WorkerRules.Speed or 9, 45)
+		worker.position += offset.Unit * math.min(offset.Magnitude, speed * dt)
+		worker.look = offset.Unit
+		if not worker.run.IsPlaying then
+			worker.run:Play(0.15)
+		end
+		worker.run:AdjustSpeed(math.clamp(speed / 16, 0.7, 2))
+	else
+		if worker.run.IsPlaying then
+			worker.run:Stop(0.15)
+		end
+		local facing = ((working and worker.target or center) - worker.position) * FLAT
+		if facing.Magnitude > 0.5 then
+			worker.look = facing.Unit
+		end
+	end
+	-- Pies en el suelo (sin subirse a los escombros ni a los mostradores)
+	if now >= worker.nextRay then
+		worker.nextRay = now + 0.2
+		local hit = workspace:Raycast(Vector3.new(worker.position.X, 4, worker.position.Z), Vector3.new(0, -30, 0), groundParams)
+		worker.ground = hit and hit.Position.Y or 0
+	end
+	local blend = 1 - math.exp(-12 * dt)
+	worker.position = Vector3.new(worker.position.X, worker.position.Y + (worker.ground - worker.position.Y) * blend, worker.position.Z)
+	local place = CFrame.lookAlong(worker.position + Vector3.new(0, worker.height, 0), worker.look)
+	worker.root.CFrame = CFrame.new(place.Position) * worker.root.CFrame.Rotation:Lerp(place.Rotation, blend)
+	-- Dos distancias distintas: en el límite parpadeaban
+	local away = (place.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+	local faded = away < (worker.faded and FADE_DISTANCE + 1.5 or FADE_DISTANCE)
+	if faded ~= worker.faded then
+		worker.faded = faded
+		worker.sign.Enabled = not faded
+		for _, part in ipairs(worker.character:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = faded and 0.8 or 0
+			end
+		end
+	end
+end
+
+RunService.Heartbeat:Connect(function(dt: number)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local now = os.clock()
+	local ignore = { folder } -- si no, se subían encima de sí mismos
+	for _, owner in ipairs(Players:GetPlayers()) do
+		if owner.Character then
+			table.insert(ignore, owner.Character)
+		end
+	end
+	table.insert(ignore, workspace:FindFirstChild("Obras"))
+	groundParams.FilterDescendantsInstances = ignore
+	for _, owner in ipairs(Players:GetPlayers()) do
+		local key = owner:GetAttribute("Workers") or ""
+		local center = owner:GetAttribute("PlotCenter") -- están en la obra, esté donde esté su dueño
+		-- En modo ligero solo se ven los tuyos
+		local hidden = owner ~= player and player:GetAttribute("Ligero")
+		if key == "" or hidden or not center or (center - camera.CFrame.Position).Magnitude > VIEW_DISTANCE then
+			if crews[owner] then
+				removeCrew(owner)
+			end
+			continue
+		end
+		if not crews[owner] or crews[owner].key ~= key then
+			createCrew(owner, key, center)
+			for slot, worker in ipairs(crews[owner]) do
+				local stand = lastStands[owner] and lastStands[owner][slot]
+				if not stand or ((stand - center) * FLAT).Magnitude > 45 then
+					stand = idleGoal(slot, center) -- no hay sitio guardado, o es de otra parcela
+				end
+				worker.position = stand
+			end
+		end
+		for slot, worker in ipairs(crews[owner]) do
+			moveWorker(worker, slot, center, now, dt)
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(owner)
+	removeCrew(owner)
+	lastStands[owner] = nil
+end)
+
+------------------------------------------------------------------
+-- Ventana para contratar
+------------------------------------------------------------------
+
+local window = Ui.window({
+	id = "obreros",
+	gui = "DemoledoresObreros",
+	size = Vector2.new(880, 520),
+	title = "OBREROS",
+	icon = "casco",
+	color = Ui.Colors.yellow,
+	near = { Config.Shop.Position, 45 },
+})
+local moneyLabel = Ui.pill(window.header, "moneda", { Size = UDim2.fromOffset(190, 34), Position = UDim2.new(1, -250, 0, 13) })
+local incomeLabel = Ui.pill(window.header, "casco", { Size = UDim2.fromOffset(170, 34), Position = UDim2.new(1, -448, 0, 13) })
+incomeLabel.TextColor3 = Color3.fromRGB(150, 255, 130)
+Ui.text(window.body, "Golpean tu obra aunque no estés y, además, cada uno te da dinero fijo. ¡Cuantos más, mejor!", { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.fromOffset(20, 10) })
+local teamLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.new(0, 20, 1, -36), TextColor3 = Ui.Colors.yellow })
+
+-- Niveles que tienes, y el más flojo (a quien sustituye uno nuevo si está lleno)
+local function myWorkers()
+	local list, weakest = {}, math.huge
+	for text in string.gmatch(player:GetAttribute("Workers") or "", "%d+") do
+		local tier = tonumber(text)
+		table.insert(list, tier)
+		weakest = math.min(weakest, tier)
+	end
+	return list, weakest
+end
+
+-- Sueldo por minuto, ya con tus multiplicadores de dinero
+local function perMinute(income: number): string
+	local multiplier = (player:GetAttribute("MoneyMultiplier") or 1) * (1 + (player:GetAttribute("BonusMascotas") or 0) + (player:GetAttribute("BonusColeccion") or 0))
+	return "+" .. Ui.short(income * 60 / Config.WorkerRules.PayEvery * multiplier) .. " $/min"
+end
+
+local cards = {}
+local function refresh()
+	local money = player:GetAttribute("Money") or 0
+	local list, weakest = myWorkers()
+	local max = Config.MaxWorkers(player)
+	local full = #list >= max
+	moneyLabel.Text = Ui.short(money) .. " $"
+	local names, income = {}, 0
+	for _, tier in ipairs(list) do
+		table.insert(names, Config.Workers[tier].name)
+		income += Config.Workers[tier].income
+	end
+	incomeLabel.Text = perMinute(income)
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	local nextAt = nil
+	for _, at in ipairs(Config.WorkerRules.ExtraAtRebirths) do
+		nextAt = nextAt or at > rebirths and at or nil
+	end
+	teamLabel.Text = "TU EQUIPO " .. #list .. "/" .. max .. (#list > 0 and ":  " .. table.concat(names, " · ") or "") .. (nextAt and "   (+1 con " .. nextAt .. " rebirth" .. (nextAt == 1 and "" or "s") .. ")" or "")
+	for tier, card in ipairs(cards) do
+		card.income.Text = perMinute(card.cfg.income)
+		card.note.Text = ""
+		if full and tier <= weakest then
+			card.button.set("EQUIPO LLENO", Ui.Colors.grey)
+		else
+			card.button.set(Ui.short(card.cfg.price) .. " $", money < card.cfg.price and Ui.Colors.red or Ui.Colors.green)
+			card.note.Text = full and "Sustituye a: " .. Config.Workers[weakest].name or ""
+		end
+	end
+end
+
+local hiring = false
+local function hire(id: string)
+	if hiring then
+		return
+	end
+	hiring = true
+	pcall(function()
+		Remotes:WaitForChild("HireWorker"):InvokeServer(id)
+	end)
+	task.wait(0.4) -- un doble clic no sustituye a dos obreros
+	hiring = false
+end
+
+for tier, cfg in ipairs(Config.Workers) do
+	local card = Ui.panel(window.body, cfg.color:Lerp(Color3.fromRGB(70, 90, 190), 0.45), 16, { Size = UDim2.new(0.2, -14, 1, -92), Position = UDim2.new((tier - 1) * 0.2, 7, 0, 44) })
+	Ui.outline(card, 3)
+	local viewport = Ui.new("ViewportFrame", card, {
+		Size = UDim2.new(1, -10, 0, 160),
+		Position = UDim2.fromOffset(5, 5),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(170, 170, 180),
+		LightColor = Color3.fromRGB(255, 245, 230),
+		LightDirection = Vector3.new(1, -1, 0.6),
+	})
+	Ui.text(card, cfg.name, { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 166), Font = Ui.TITLE })
+	cards[tier] = {
+		cfg = cfg,
+		viewport = viewport,
+		income = Ui.text(card, "", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 194), Font = Ui.TITLE, TextColor3 = Color3.fromRGB(160, 255, 130) }),
+		note = Ui.text(card, "", { Size = UDim2.new(1, -10, 0, 18), Position = UDim2.fromOffset(5, 246), TextColor3 = Color3.fromRGB(255, 225, 150) }),
+		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 1, -60) }, function()
+			hire(cfg.id)
+		end),
+	}
+	Ui.text(card, "💥 " .. cfg.damage .. " + " .. cfg.share * 100 .. " % de tu mazo", { Size = UDim2.new(1, -12, 0, 20), Position = UDim2.fromOffset(6, 223) })
+end
+
+-- Las fotos se hacen la primera vez que abres la ventana
+local photographed = false
+local function takePhotos()
+	if photographed then
+		return
+	end
+	photographed = true
+	for _, card in ipairs(cards) do
+		local world = Ui.new("WorldModel", card.viewport)
+		local character = buildAvatar(card.cfg)
+		character:PivotTo(CFrame.Angles(0, math.rad(180 + 18), 0))
+		character.Parent = world
+		local animator = character.Humanoid:FindFirstChildOfClass("Animator")
+		for _, a in ipairs({ IDLE, HOLD }) do
+			local track = animator:LoadAnimation(a)
+			track.Looped = true
+			track:Play()
+		end
+		-- Que quepa el mazo
+		card.viewport.CurrentCamera = Ui.new("Camera", card.viewport, { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 0.6, 9), Vector3.new(0, 0.75, 0)) })
+	end
+end
+
+function window.onOpen()
+	takePhotos()
+	refresh()
+end
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	if prompt:GetAttribute("OpenWorkers") then
+		window.open()
+	end
+end)
+player.AttributeChanged:Connect(function(name)
+	if window.gui.Enabled and (name == "Money" or name == "Workers" or name == "Pases" or name == "Rebirths") then
+		refresh()
+	end
+end)
