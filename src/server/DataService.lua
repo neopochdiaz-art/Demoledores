@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 
 local DataService = {}
 
@@ -25,6 +26,7 @@ local profiles = {}
 local loadFailed = {}
 
 local moneyBoost = 1 -- multiplicador para todos (hora dorada)
+local petBonus = setmetatable({}, { __mode = "k" }) -- petBonus[player] = 0.35... (PetService)
 local friendBonus = setmetatable({}, { __mode = "k" }) -- friendBonus[player] = 0.1, 0.2... (FriendService)
 
 local changedCallbacks = {}
@@ -100,6 +102,9 @@ local function defaultProfile()
 		achievements = {}, -- [id] = true si ya ha cobrado ese logro
 		workers = {}, -- niveles de sus obreros (Config.Workers), máximo Config.MaxWorkers
 		shopSeen = false, -- ya ha visto la cinemática de la tienda
+		pets = {}, -- mascotas: { uid, id } (PetService)
+		petsEquipped = {}, -- uids de las equipadas
+		petUid = 0, -- contador para dar un uid nuevo a cada mascota
 		quests = nil, -- misiones del día (las gestiona QuestService)
 	}
 end
@@ -144,6 +149,24 @@ local function fromSaved(saved)
 		end
 	end
 	profile.shopSeen = saved.shopSeen == true
+	if type(saved.pets) == "table" then
+		local has = {}
+		for _, pet in ipairs(saved.pets) do
+			if type(pet) == "table" and type(pet.uid) == "number" and Pets.Get(pet.id) and #profile.pets < Pets.MaxInventory then
+				table.insert(profile.pets, { uid = pet.uid, id = pet.id })
+				has[pet.uid] = true
+			end
+		end
+		if type(saved.petsEquipped) == "table" then
+			for _, uid in ipairs(saved.petsEquipped) do
+				if has[uid] and #profile.petsEquipped < Pets.MaxEquipped then
+					table.insert(profile.petsEquipped, uid)
+					has[uid] = nil
+				end
+			end
+		end
+	end
+	profile.petUid = type(saved.petUid) == "number" and saved.petUid or 0
 	if type(saved.quests) == "table" then
 		profile.quests = saved.quests -- QuestService lo comprueba al usarlo
 	end
@@ -221,6 +244,9 @@ local function toSaved(profile)
 		workers = profile.workers,
 		quests = profile.quests,
 		shopSeen = profile.shopSeen,
+		pets = profile.pets,
+		petsEquipped = profile.petsEquipped,
+		petUid = profile.petUid,
 	}
 end
 
@@ -305,6 +331,11 @@ function DataService.SetMoneyBoost(multiplier: number)
 	moneyBoost = multiplier
 end
 
+-- Dinero extra de las mascotas equipadas: 0.35 = +35 % (lo usa PetService)
+function DataService.SetPetBonus(player: Player, bonus: number)
+	petBonus[player] = bonus
+end
+
 -- Dinero extra por jugar con amigos: 0.1 = +10 % (lo usa FriendService)
 function DataService.SetFriendBonus(player: Player, bonus: number)
 	friendBonus[player] = bonus
@@ -334,7 +365,7 @@ function DataService.GetMoneyMultiplier(player: Player): number
 		return 1
 	end
 	local pass = Config.HasPass(player, "Dinero") and Config.PassMoney or 1
-	return Config.MoneyMultiplier(profile.rebirths) * (1 + (friendBonus[player] or 0)) * pass
+	return Config.MoneyMultiplier(profile.rebirths) * (1 + (friendBonus[player] or 0)) * (1 + (petBonus[player] or 0)) * pass
 end
 
 -- Suma experiencia a una estadística. Devuelve el nivel nuevo si ha subido.
