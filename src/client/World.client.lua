@@ -18,6 +18,10 @@ local player = Players.LocalPlayer
 local world = workspace:WaitForChild("Mundo")
 local models = ReplicatedStorage:WaitForChild("Modelos")
 local characters = ReplicatedStorage:WaitForChild("Personas")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+for _, model in ipairs(characters:GetChildren()) do
+	Config.FixHelmet(model)
+end
 
 local HALF_X = world:GetAttribute("RoadHalfX")
 local Z_MIN = world:GetAttribute("RoadZMin")

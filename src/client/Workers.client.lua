@@ -16,6 +16,9 @@ local Config = require(Shared:WaitForChild("Config"))
 local Ui = require(Shared:WaitForChild("Ui"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local characters = ReplicatedStorage:WaitForChild("Personas")
+for _, model in ipairs(characters:GetChildren()) do
+	Config.FixHelmet(model)
+end
 local hammers = ReplicatedStorage:WaitForChild("MazosVista", 60)
 
 local player = Players.LocalPlayer

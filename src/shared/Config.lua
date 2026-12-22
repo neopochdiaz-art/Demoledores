@@ -647,6 +647,34 @@ Config.WorkerRules = {
 	SwingDelay = 0.25, -- desde que levantan el mazo hasta que golpea
 	CopyCost = 1.5, -- cada obrero repetido del mismo rango cuesta x1.5 que el anterior
 }
+-- El casco de los obreros les tapaba los ojos: lo sube un poco y lo hace algo más
+-- pequeño. Se hace una vez en cada modelo de ReplicatedStorage.Personas (en el cliente).
+function Config.FixHelmet(model: Model)
+	local head = model:FindFirstChild("Head")
+	if not head or model:GetAttribute("CascoArreglado") then
+		return
+	end
+	model:SetAttribute("CascoArreglado", true)
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name == "Casco" then
+			local welds = {}
+			for _, weld in ipairs(part:GetChildren()) do
+				if weld:IsA("WeldConstraint") and weld.Enabled then
+					weld.Enabled = false
+					table.insert(welds, weld)
+				end
+			end
+			if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+				part.Size *= 0.93
+			end
+			part.CFrame += head.CFrame.UpVector * 0.42
+			for _, weld in ipairs(welds) do
+				weld.Enabled = true
+			end
+		end
+	end
+end
+
 -- Precio de un obrero (tier) para alguien que ya tiene estos (lista de rangos)
 function Config.WorkerPrice(tier: number, owned: { number }): number
 	local copies = 0

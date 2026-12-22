@@ -153,10 +153,10 @@ local function setupLeaderstats(player: Player, profile)
 	rebirths.Name = "Rebirths"
 	rebirths.Value = profile.rebirths
 	rebirths.Parent = leaderstats
-	local best = Instance.new("IntValue")
-	best.Name = "Mejor combo"
-	best.Value = profile.bestCombo
-	best.Parent = leaderstats
+	local strength = Instance.new("IntValue")
+	strength.Name = "💪 Fuerza"
+	strength.Value = profile.stats.Fuerza.level
+	strength.Parent = leaderstats
 	leaderstats.Parent = player
 end
 
@@ -166,7 +166,7 @@ local function syncPlayer(player: Player, profile)
 	if leaderstats then
 		leaderstats.Dinero.Value = profile.money
 		leaderstats.Rango.Value = Config.GetRank(profile.level)
-		leaderstats["Mejor combo"].Value = profile.bestCombo
+		leaderstats["💪 Fuerza"].Value = profile.stats.Fuerza.level
 		leaderstats.Rebirths.Value = profile.rebirths
 	end
 	player:SetAttribute("Rebirths", profile.rebirths)
