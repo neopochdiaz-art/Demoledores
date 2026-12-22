@@ -202,53 +202,28 @@ Config.Consumables = {
 	},
 }
 
--- Pesas: multiplican la Fuerza que ganas al entrenar (en el GIMNASIO o con la pesa en la mano).
--- La primera la tienen todos; las demás se compran a Bruno, en el gimnasio (o en el inventario).
--- Se lleva una puesta y no se pierden con el rebirth.
---   xp = experiencia de Fuerza por levantamiento, plates/size = discos por lado y su tamaño
-local function weight(id, name, xp, price, rebirths, plates, size, color, material)
-	return { id = id, name = name, xp = xp, price = price, rebirths = rebirths, plates = plates, size = size, color = color, material = material }
-end
-local RGB, MAT = Color3.fromRGB, Enum.Material
-Config.Weights = {
-	weight("Pesa", "Pesa de hierro", 1, 0, 0, 1, 1.4, RGB(45, 45, 52)),
-	weight("PesaLadrillo", "Pesa de ladrillo", 1.3, 800, 0, 1, 1.5, RGB(190, 90, 60), MAT.Brick),
-	weight("PesaRoja", "Pesa roja", 1.6, 2500, 0, 1, 1.7, RGB(215, 55, 50)),
-	weight("PesaTuberia", "Pesa de tubería", 2, 7000, 0, 2, 1.6, RGB(120, 130, 140), MAT.DiamondPlate),
-	weight("PesaAzul", "Pesa azul", 2.5, 15000, 0, 2, 1.8, RGB(50, 120, 230)),
-	weight("PesaHormigon", "Pesa de hormigón", 3, 35000, 0, 2, 1.9, RGB(165, 165, 160), MAT.Concrete),
-	weight("PesaVerde", "Pesa verde", 3.6, 80000, 0, 2, 2, RGB(60, 190, 90)),
-	weight("PesaHielo", "Pesa de hielo", 4.3, 180000, 0, 2, 2, RGB(150, 220, 255), MAT.Ice),
-	weight("PesaCromo", "Pesa de cromo", 5, 400000, 0, 2, 2.2, RGB(205, 215, 230), MAT.Metal),
-	weight("PesaRubi", "Pesa de rubí", 6, 900000, 0, 3, 2.1, RGB(230, 30, 80), MAT.Glass),
-	weight("PesaOro", "Pesa de oro", 7, 2500000, 0, 3, 2.2, RGB(255, 200, 50), MAT.Foil),
-	weight("PesaAcero", "Pesa de acero de viga", 8.5, 6000000, 1, 3, 2.3, RGB(90, 100, 115), MAT.Metal),
-	weight("PesaLava", "Pesa de lava", 10, 12000000, 2, 3, 2.4, RGB(255, 95, 30), MAT.Neon),
-	weight("PesaDiamante", "Pesa de diamante", 12, 25000000, 3, 3, 2.4, RGB(140, 240, 255), MAT.Glass),
-	weight("PesaEsmeralda", "Pesa de esmeralda", 14, 45000000, 4, 3, 2.5, RGB(40, 220, 120), MAT.Glass),
-	weight("PesaGalaxia", "Pesa galáctica", 16, 60000000, 5, 3, 2.6, RGB(150, 80, 255), MAT.Neon),
-	weight("PesaPlasma", "Pesa de plasma", 19, 120000000, 6, 3, 2.6, RGB(255, 80, 220), MAT.Neon),
-	weight("PesaYunque", "Yunque cósmico", 22, 250000000, 8, 4, 2.6, RGB(30, 30, 60), MAT.Neon),
-	weight("PesaSol", "Pesa del sol", 26, 500000000, 10, 4, 2.8, RGB(255, 230, 90), MAT.Neon),
-	weight("PesaInfinita", "Pesa infinita", 32, 1000000000, 12, 4, 3, RGB(255, 255, 255), MAT.Neon),
-}
-
--- GIMNASIO DE OBRA (GymService): puestos compartidos. Cada repetición da
--- Fuerza = xp de tu pesa × mult del puesto. Los mejores piden Fuerza o rebirths.
+-- GIMNASIO DE OBRA (GymService): la Fuerza SOLO se entrena aquí. Cada repetición da
+-- Fuerza = xp de la máquina × combo × racha × rebirths. Las mejores piden Fuerza y rebirths.
+--   kind = cómo se entrena (la animación) · look = colores de la carga
+--   spots = dónde está: { x a lo largo del gimnasio (de la entrada hacia dentro), lado }
+-- Simulado (20 contratos, 1/4 del tiempo en el gimnasio): rebirth 1 ≈ 62 min, el 2 ≈ 29 min y luego algo más largos.
 Config.Gym = {
 	Position = Vector3.new(-104, 0, 0), -- al oeste del parque; la entrada mira a +X (hacia el spawn)
 	Size = Vector3.new(50, 0, 44),
 	RepCooldown = 0.6, -- segundos entre repeticiones
-	Stations = { -- x = posición a lo largo del gimnasio (de la entrada hacia dentro)
-		{ kind = "sacos", name = "Sacos de cemento", mult = 1.5, strength = 1, rebirths = 0, x = 15 },
-		{ kind = "neumatico", name = "Neumático de grúa", mult = 2.5, strength = 8, rebirths = 0, x = 8 },
-		{ kind = "sentadilla", name = "Sentadilla con viga", mult = 4, strength = 20, rebirths = 0, x = 1 },
-		{ kind = "dominadas", name = "Dominadas en andamio", mult = 6, strength = 35, rebirths = 0, x = -6 },
-		{ kind = "banco", name = "Press de banca de obra", mult = 9, strength = 50, rebirths = 1, x = -13 },
+	Stations = {
+		{ kind = "sacos", name = "Sacos de cemento", xp = 3, strength = 1, rebirths = 0, spots = { { 15, -1 }, { 15, 1 } } },
+		{ kind = "neumatico", name = "Neumático de grúa", xp = 6, strength = 8, rebirths = 0, spots = { { 8, -1 }, { 8, 1 } } },
+		{ kind = "sentadilla", name = "Sentadilla con viga", xp = 12, strength = 20, rebirths = 0, spots = { { 1, -1 } } },
+		{ kind = "dominadas", name = "Dominadas en andamio", xp = 22, strength = 35, rebirths = 1, spots = { { 1, 1 } } },
+		{ kind = "banco", name = "Press de banca de obra", xp = 40, strength = 55, rebirths = 2, spots = { { -6, -1 } } },
+		{ kind = "sacos", name = "Palé de ladrillos", xp = 70, strength = 80, rebirths = 3, spots = { { -6, 1 } }, look = "ladrillo" },
+		{ kind = "sentadilla", name = "Viga de acero gigante", xp = 120, strength = 110, rebirths = 5, spots = { { -13, -1 } }, look = "acero" },
+		{ kind = "banco", name = "Banca de titanio", xp = 220, strength = 150, rebirths = 8, spots = { { -13, 1 } }, look = "titanio" },
 	},
 }
 
--- Todas las herramientas juntas (mazos + consumibles + pesas)
+-- Todas las herramientas juntas (mazos + consumibles)
 Config.Tools = {}
 for _, hammer in ipairs(Config.Hammers) do
 	hammer.kind = "hammer"
@@ -258,12 +233,7 @@ for _, item in ipairs(Config.Consumables) do
 	item.kind = "consumable"
 	table.insert(Config.Tools, item)
 end
-for _, weight in ipairs(Config.Weights) do
-	weight.kind = "training"
-	weight.cooldown = 0.7 -- segundos entre levantamientos
-	weight.range = 0
-	table.insert(Config.Tools, weight)
-end
+
 
 -- Mazos para el catálogo de la tienda, de más flojo a más fuerte
 Config.HammersByPower = table.clone(Config.Hammers)
@@ -364,8 +334,11 @@ Config.MaxItems = 10 -- de cada explosivo. Los premios sí pueden pasar de aquí
 
 -- Tienda física
 Config.Shop = {
-	Position = Vector3.new(49, 0, 0), -- centro de la tienda (a la derecha del punto de aparición)
-	Size = Vector3.new(44, 24, 48), -- ancho (hacia el fondo), alto y largo
+	Position = Vector3.new(57, 0, 0), -- centro de la tienda (a la derecha del punto de aparición)
+	Size = Vector3.new(60, 34, 64), -- ancho (hacia el fondo), alto y largo. Tiene 2 pisos:
+	-- abajo mazos (izquierda) y huevos (derecha); arriba, en un altillo, lo de rebirth
+	Upstairs = 12, -- el altillo empieza a esta distancia del centro, hacia el fondo...
+	UpstairsHeight = 18, -- ...y su suelo está a esta altura
 	ConsumableBundles = { 1, 5 }, -- se puede comprar de 1 en 1 o de 5 en 5
 }
 
@@ -433,21 +406,20 @@ Config.Combo = {
 }
 
 -- Estadísticas: suben de nivel con experiencia (XP).
---   Fuerza:      más daño con todo. Se entrena en el GIMNASIO, con la pesa y rompiendo bloques.
+--   Fuerza:      más daño con todo. Solo se entrena en el GIMNASIO (cada máquina nueva, más rápido).
 --   Resistencia: tu estamina para esprintar (más y se recarga antes). Sube sola corriendo.
 -- (Velocidad ya no existe: lo que tuviera una partida guardada se ignora.)
 Config.Stats = {
 	Order = { "Fuerza", "Resistencia" },
 	MaxLevel = 300,
 	Info = {
-		Fuerza = { icon = "💪", how = "Entrena en el GIMNASIO, levanta la pesa y rompe bloques" },
+		Fuerza = { icon = "💪", how = "Entrena en las máquinas del GIMNASIO" },
 		Resistencia = { icon = "❤️", how = "Corre (Shift o el botón 🏃): sube sola" },
 	},
 	DamagePerStrength = 0.04, -- +4 % de daño por nivel de Fuerza...
 	StrengthBoost = 1.025, -- ...y desde el nivel 20, además ×1,025 por nivel (Config.StrengthMultiplier)
 	StaminaPerLevel = 5, -- +5 de stamina máxima por nivel de Resistencia
 	RegenPerLevel = 0.02, -- +2 % de recarga de stamina por nivel de Resistencia
-	XpPerBlock = 0.5, -- XP de Fuerza por bloque roto
 	XpPerSprintSecond = 1, -- XP de Resistencia por segundo esprintando
 }
 

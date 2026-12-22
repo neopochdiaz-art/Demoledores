@@ -117,8 +117,6 @@ local function defaultProfile()
 		petUid = 0, -- contador para dar un uid nuevo a cada mascota
 		eggs = {}, -- huevos sin abrir: [id] = unidades
 		petsFound = {}, -- [idMascota] = true si le ha salido alguna vez
-		weights = { [Config.Weights[1].id] = true }, -- pesas que tiene
-		weight = Config.Weights[1].id, -- la que lleva
 		hammer = nil, -- mazo elegido en el inventario (nil = el mejor)
 		lastSeen = 0, -- cuándo se guardó por última vez (os.time)
 		offline = 0, -- dinero de los obreros sin cobrar, y los segundos que ha tardado
@@ -219,15 +217,7 @@ local function fromSaved(saved)
 	for _, pet in ipairs(profile.pets) do
 		profile.petsFound[pet.id] = true
 	end
-	for _, id in ipairs(type(saved.weights) == "table" and saved.weights or {}) do
-		local cfg = Config.GetTool(id)
-		if cfg and cfg.kind == "training" then
-			profile.weights[id] = true
-		end
-	end
-	if profile.weights[saved.weight] then
-		profile.weight = saved.weight
-	end
+	-- (Las pesas ya no existen: saved.weights y saved.weight se ignoran y no se vuelven a guardar)
 	if type(saved.quests) == "table" then
 		profile.quests = saved.quests -- QuestService lo comprueba al usarlo
 	end
@@ -292,8 +282,6 @@ local function toSaved(profile)
 		earned = profile.earned,
 		tools = keysOf(profile.tools),
 		hammer = profile.hammer,
-		weights = keysOf(profile.weights),
-		weight = profile.weight,
 		eggs = profile.eggs,
 		petsFound = keysOf(profile.petsFound),
 		lastSeen = os.time(),

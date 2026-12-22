@@ -33,11 +33,6 @@ local function rewardBlocks(player: Player, broken: number, gold: number?)
 		DataService.AddMoney(player, gold * goldBonus)
 	end
 	DataService.AddBlocks(player, broken)
-	-- Romper también entrena la fuerza
-	local strengthUp = DataService.AddXp(player, "Fuerza", broken * Config.Stats.XpPerBlock)
-	if strengthUp then
-		Remotes.Effects:FireClient(player, "statup", "Fuerza", strengthUp)
-	end
 	local C = Config.Combo
 	local now = os.clock()
 	local combo = combos[player]
@@ -453,49 +448,8 @@ local function createBallTool(cfg)
 	return tool
 end
 
--- Pesa: una barra con sus discos (más y más grandes cuanto mejor es)
-local function createTrainingTool(cfg)
-	local tool = newTool(cfg, "¡Haz clic para levantarla y ganar Fuerza!")
-	tool.Grip = CFrame.new() -- la barra queda en horizontal
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Shape = Enum.PartType.Cylinder
-	handle.Size = Vector3.new(3, 0.3, 0.3)
-	handle.Material = Enum.Material.Metal
-	handle.Color = Color3.fromRGB(190, 190, 200)
-	handle.CanCollide = false
-	handle.Parent = tool
-	local function disc(x: number, width: number, size: number, color: Color3, material: Enum.Material?)
-		local plate = Instance.new("Part")
-		plate.Name = "Disco"
-		plate.Shape = Enum.PartType.Cylinder
-		plate.Size = Vector3.new(width, size, size)
-		plate.Material = material or Enum.Material.SmoothPlastic
-		plate.Color = color
-		plate.CanCollide = false
-		plate.Massless = true
-		plate.CFrame = handle.CFrame * CFrame.new(x, 0, 0)
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = handle
-		weld.Part1 = plate
-		weld.Parent = plate
-		plate.Parent = tool
-	end
-	for _, side in ipairs({ -1, 1 }) do
-		for i = 1, cfg.plates do
-			local size = cfg.size * (1 - (i - 1) * 0.18) -- los de fuera, más pequeños
-			local x = side * (0.85 + (i - 1) * 0.34)
-			disc(x, 0.3, size, cfg.color, cfg.material)
-			disc(x + side * 0.02, 0.32, size * 0.45, Color3.fromRGB(230, 230, 235), Enum.Material.Metal)
-		end
-	end
-	return tool
-end
-
 local function createTool(cfg)
-	if cfg.kind == "training" then
-		return createTrainingTool(cfg)
-	elseif cfg.explosive then
+	if cfg.explosive then
 		return createDynamiteTool(cfg)
 	elseif cfg.projectile then
 		return createBallTool(cfg)
@@ -551,7 +505,6 @@ function ToolService.RefreshTools(player: Player)
 	if hammer then
 		wanted[hammer.id] = hammer.name
 	end
-	wanted[profile.weight] = Config.GetTool(profile.weight).name
 	for _, item in ipairs(Config.Consumables) do
 		local count = profile.items[item.id] or 0
 		if count > 0 then
@@ -619,9 +572,6 @@ local function onSwing(player: Player, target)
 	if cfg.kind == "consumable" and (profile.items[cfg.id] or 0) <= 0 then
 		return
 	end
-	if cfg.kind == "training" and profile.weight ~= cfg.id then
-		return
-	end
 
 	local now = os.clock()
 	local swings = lastSwing[player]
@@ -629,20 +579,11 @@ local function onSwing(player: Player, target)
 		swings = {}
 		lastSwing[player] = swings
 	end
-	local key = cfg.kind == "training" and "training" or cfg.id -- cambiar de pesa no salta la espera
+	local key = cfg.id
 	if swings[key] and now - swings[key] < cfg.cooldown * 0.85 then
 		return
 	end
 	swings[key] = now
-
-	if cfg.kind == "training" then
-		local level = DataService.AddXp(player, "Fuerza", cfg.xp)
-		Remotes.Effects:FireClient(player, "lift", cfg.xp)
-		if level then
-			Remotes.Effects:FireClient(player, "statup", "Fuerza", level)
-		end
-		return
-	end
 
 	-- La Fuerza multiplica el daño de los mazos
 	if cfg.damage then
@@ -700,27 +641,10 @@ function ToolService.Buy(player: Player, toolId, count)
 	if not cfg or not profile then
 		return false, "Herramienta no encontrada"
 	end
-	if cfg.kind == "training" then
-		-- Las pesas se compran en el inventario, desde cualquier sitio
-		if profile.weights[cfg.id] then
-			return false, "Ya tienes la " .. cfg.name
-		end
-		if cfg.rebirths > profile.rebirths then
-			return false, "🔒 Necesitas " .. cfg.rebirths .. " rebirths"
-		end
-		if not DataService.SpendMoney(player, cfg.price) then
-			return false, "Te faltan " .. Config.FormatMoney(cfg.price - profile.money) .. " $"
-		end
-		profile.weights[cfg.id] = true
-		profile.weight = cfg.id
-		DataService.MarkChanged(player)
-		ToolService.RefreshTools(player)
-		return true, "🏋️ ¡" .. cfg.name .. "! Entrenas x" .. cfg.xp
-	end
 	-- Hay que estar en la tienda para comprar
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or (root.Position - Config.Shop.Position).Magnitude > 45 then
+	if not root or (root.Position - Config.Shop.Position).Magnitude > 52 then
 		return false, "Ve a la tienda para comprar"
 	end
 	if cfg.kind == "hammer" then
@@ -764,7 +688,7 @@ function ToolService.Buy(player: Player, toolId, count)
 	return true, "💥 +" .. count .. " " .. cfg.name
 end
 
--- Elige qué mazo o qué pesa lleva en la mochila (tiene que ser suyo)
+-- Elige qué mazo lleva en la mochila (tiene que ser suyo)
 function ToolService.Equip(player: Player, toolId): boolean
 	local profile = DataService.Get(player)
 	local cfg = type(toolId) == "string" and Config.GetTool(toolId)
@@ -773,8 +697,6 @@ function ToolService.Equip(player: Player, toolId): boolean
 	end
 	if cfg.kind == "hammer" and profile.tools[cfg.id] then
 		profile.hammer = cfg.id
-	elseif cfg.kind == "training" and profile.weights[cfg.id] then
-		profile.weight = cfg.id
 	else
 		return false
 	end

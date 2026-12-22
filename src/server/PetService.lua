@@ -1,7 +1,7 @@
 --[[
 	PetService: los HUEVOS y las MASCOTAS (la lista y los números están en Shared.Pets).
 
-	- Construye la Tienda de huevos (Pets.ShopPosition), con Lola en el mostrador.
+	- Construye la zona de huevos dentro de la tienda (Pets.ShopPosition), con Lola en el mostrador.
 	- Vende huevos (van al inventario), los abre, y equipa, fusiona o borra mascotas.
 	  También vende huecos y pociones de suerte. Todo lo decide el servidor.
 	- Las mascotas equipadas suman dinero: se lo dice a DataService con SetPetBonus.
@@ -363,10 +363,11 @@ local PINK, CREAM, NAVY = Color3.fromRGB(238, 96, 150), Color3.fromRGB(255, 244,
 local function buildShop()
 	local model = Instance.new("Model")
 	model.Name = "TiendaHuevos"
+	-- Zona de huevos DENTRO de la tienda grande (planta baja, a la derecha). Todo se coloca
+	-- desde "base": su frente (+Z) mira a la puerta de la tienda.
 	local c = Pets.ShopPosition
+	local base = CFrame.lookAlong(c, -Pets.ShopFront)
 	local W, H, D = Pets.ShopSize.X, Pets.ShopSize.Y, Pets.ShopSize.Z
-	local door = 12 -- hueco de la entrada (ancho) y su altura
-	local doorTop = 10
 	local front = D / 2
 
 	local function part(name: string, size: Vector3, cf: CFrame, color: Color3, props)
@@ -377,7 +378,7 @@ local function buildShop()
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.Material = Enum.Material.SmoothPlastic
 		p.Size = size
-		p.CFrame = CFrame.new(c) * cf
+		p.CFrame = base * cf
 		p.Color = color
 		for k, v in pairs(props or {}) do
 			p[k] = v
@@ -408,45 +409,25 @@ local function buildShop()
 	local up = CFrame.Angles(0, 0, math.rad(90)) -- cilindro de pie
 	local CYLINDER = { Shape = Enum.PartType.Cylinder }
 
-	-- Edificio
-	part("Suelo", Vector3.new(W, 1, D), CFrame.new(0, 0.5, 0), Color3.fromRGB(214, 196, 232))
-	for i = 0, 3 do -- franjas del suelo
-		part("Franja", Vector3.new(W - 1, 0.06, 4), CFrame.new(0, 1.02, -D / 2 + 5 + i * 8), Color3.fromRGB(244, 234, 250), { CastShadow = false })
+	-- Suelo rosa con franjas, para que se vea dónde empieza la zona de huevos
+	part("Alfombra", Vector3.new(W, 0.1, D), CFrame.new(0, 1.05, 0), Color3.fromRGB(214, 196, 232), { CastShadow = false })
+	for i = 0, math.floor(D / 8) - 1 do
+		part("Franja", Vector3.new(W - 1, 0.06, 4), CFrame.new(0, 1.12, -D / 2 + 5 + i * 8), Color3.fromRGB(244, 234, 250), { CastShadow = false })
 	end
-	part("Pared", Vector3.new(W, H, 1), CFrame.new(0, H / 2, -D / 2), CREAM, { Material = Enum.Material.Plaster })
-	local wing = (W - door) / 2
-	for _, side in ipairs({ -1, 1 }) do
-		part("Pared", Vector3.new(1, H, D), CFrame.new(side * W / 2, H / 2, 0), CREAM, { Material = Enum.Material.Plaster })
-		local x = side * (W / 2 - wing / 2)
-		part("Fachada", Vector3.new(wing, H, 1), CFrame.new(x, H / 2, front), PINK)
-		part("Marco", Vector3.new(wing - 3, 6.6, 0.5), CFrame.new(x, 6, front + 0.5), CREAM)
-		part("Escaparate", Vector3.new(wing - 3.8, 5.8, 0.6), CFrame.new(x, 6, front + 0.52), Color3.fromRGB(130, 200, 225), { Material = Enum.Material.Glass, Reflectance = 0.15 })
-		part("Jamba", Vector3.new(0.8, doorTop, 1.6), CFrame.new(side * door / 2, doorTop / 2, front), CREAM)
-		part("Esquina", Vector3.new(1.4, H, 1.6), CFrame.new(side * (W / 2 - 0.2), H / 2, front), CREAM)
-	end
-	part("Dintel", Vector3.new(door, H - doorTop, 1), CFrame.new(0, (H + doorTop) / 2, front), PINK)
-	part("Techo", Vector3.new(W + 2, 1, D + 2), CFrame.new(0, H + 0.5, 0), NAVY)
-	part("Cielo", Vector3.new(W - 1, 0.2, D - 1), CFrame.new(0, H - 0.1, 0), Color3.fromRGB(250, 214, 232), { CastShadow = false })
-	part("Cornisa", Vector3.new(W + 2.4, 0.8, 1.8), CFrame.new(0, H - 0.2, front + 0.3), CREAM)
-	-- Toldo redondeado de rayas
-	for i = 0, 7 do
-		local w = (door + 2) / 8
-		local color = i % 2 == 0 and PINK or CREAM
-		part("Toldo", Vector3.new(w, 0.25, 4), CFrame.new(-(door + 2) / 2 + (i + 0.5) * w, doorTop + 0.2, front + 2.2) * CFrame.Angles(math.rad(22), 0, 0), color)
-		part("Faldon", Vector3.new(0.3, w, w), CFrame.new(-(door + 2) / 2 + (i + 0.5) * w, doorTop - 0.6, front + 4.05) * CFrame.Angles(0, math.rad(90), 0), color, CYLINDER)
-	end
-	local sign = part("Letrero", Vector3.new(22, 4.4, 0.8), CFrame.new(0, H - 2.9, front + 0.9), NAVY)
-	part("MarcoLetrero", Vector3.new(22.7, 5.1, 0.6), CFrame.new(0, H - 2.9, front + 0.8), Color3.fromRGB(255, 205, 70))
-	write(sign, Enum.NormalId.Back, { { "🥚 TIENDA DE HUEVOS", 0.06, 0.6, Color3.fromRGB(255, 215, 80) }, { "¡40 huevos y 200 mascotas!", 0.68, 0.24 } })
+	-- Cartel colgado, mirando a la puerta
+	local sign = part("Letrero", Vector3.new(20, 4, 0.6), CFrame.new(0, 13.5, front - 1), NAVY)
+	part("MarcoLetrero", Vector3.new(20.7, 4.7, 0.4), CFrame.new(0, 13.5, front - 1.15), Color3.fromRGB(255, 205, 70))
+	write(sign, Enum.NormalId.Back, { { "🥚 HUEVOS", 0.06, 0.6, Color3.fromRGB(255, 215, 80) }, { "¡40 huevos y 200 mascotas!", 0.68, 0.24 } })
 
-	-- Huevo gigante en el tejado: se ve desde toda la plaza
-	part("Nido", Vector3.new(2, 11, 11), CFrame.new(0, H + 1.8, 4) * up, Color3.fromRGB(190, 140, 80), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.WoodPlanks })
+	-- Huevo gigante en el tejado de la tienda: se ve desde toda la plaza
+	local roof = Config.Shop.Size.Y
+	part("Nido", Vector3.new(2, 11, 11), CFrame.new(0, roof + 1.8, 0) * up, Color3.fromRGB(190, 140, 80), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.WoodPlanks })
 	local giant = PetModels.BuildEgg(Pets.Eggs[17])
 	PetModels.Scale(giant, 3.4)
-	giant:PivotTo(CFrame.new(c + Vector3.new(0, H + 8.4, 4)))
+	giant:PivotTo(base * CFrame.new(0, roof + 8.4, 0))
 	giant.Parent = model
 
-	-- Diez huevos de muestra, girando, en dos filas a los lados
+	-- Huevos de muestra, girando, en dos filas a los lados
 	for i = 0, 9 do
 		local egg = Pets.Eggs[i * 4 + 2]
 		local side = i % 2 == 0 and -1 or 1
@@ -456,7 +437,7 @@ local function buildShop()
 		part("Tapa", Vector3.new(0.3, 3.5, 3.5), at * CFrame.new(0, 2.02, 0) * up, CREAM, CYLINDER) -- del aro solo se ve el borde
 		local display = PetModels.BuildEgg(egg)
 		PetModels.Scale(display, 0.82)
-		display:PivotTo(CFrame.new(c) * at * CFrame.new(0, 4.1, 0))
+		display:PivotTo(base * at * CFrame.new(0, 4.1, 0))
 		display.Parent = model
 		CollectionService:AddTag(display, "ShopSpin")
 	end
@@ -478,7 +459,7 @@ local function buildShop()
 	for i, index in ipairs({ 3, 9, 23 }) do
 		local small = PetModels.BuildEgg(Pets.Eggs[index])
 		PetModels.Scale(small, 0.34)
-		small:PivotTo(CFrame.new(c + Vector3.new(-5.6 + i * 1.5, 5.3, -D / 2 + 8)))
+		small:PivotTo(base * CFrame.new(-5.6 + i * 1.5, 5.3, -D / 2 + 8))
 		small.Parent = model
 	end
 	local board = part("Cartel", Vector3.new(20, 4.4, 0.4), CFrame.new(0, 11.4, -D / 2 + 0.8), NAVY)
@@ -486,8 +467,7 @@ local function buildShop()
 	for _, rarity in pairs(Pets.Rarities) do
 		rarities[rarity.order] = rarity
 	end
-	local lines = { { "¿QUÉ TE TOCARÁ?", 0.06, 0.42, Color3.fromRGB(255, 215, 80) } }
-	write(board, Enum.NormalId.Back, lines)
+	write(board, Enum.NormalId.Back, { { "¿QUÉ TE TOCARÁ?", 0.06, 0.42, Color3.fromRGB(255, 215, 80) } })
 	for i, rarity in ipairs(rarities) do -- bolas de colores: una por rareza
 		part("Rareza", Vector3.new(0.5, 1.3, 1.3), CFrame.new(-8 + (i - 1) * 4, 10.3, -D / 2 + 1.1) * CFrame.Angles(0, math.rad(90), 0), rarity.color, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false })
 	end
@@ -503,7 +483,7 @@ local function buildShop()
 	model.Parent = workspace
 
 	part("Tarima", Vector3.new(9, 0.8, 4), CFrame.new(0, 1.4, -D / 2 + 4.4), Color3.fromRGB(190, 140, 80), { Material = Enum.Material.WoodPlanks })
-	ShopService.Shopkeeper("Lola", "Vera", c + Vector3.new(1.4, 1.8, -D / 2 + 4.6), Vector3.new(0, 0, 1), {
+	ShopService.Shopkeeper("Lola", "Vera", base:PointToWorldSpace(Vector3.new(1.4, 1.8, -D / 2 + 4.6)), base:VectorToWorldSpace(Vector3.zAxis), {
 		"¡Hola! ¿Buscas un compañero?",
 		"Tengo 40 huevos distintos",
 		"Te enseño qué puede salir de cada uno",

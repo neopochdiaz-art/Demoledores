@@ -26,7 +26,7 @@ local window = Ui.window({
 	title = "MAZOS",
 	icon = "mazo",
 	color = Ui.Colors.blue,
-	near = { Config.Shop.Position, 40 },
+	near = { Config.Shop.Position, 52 },
 })
 local moneyLabel = Ui.pill(window.header, "moneda", { Size = UDim2.fromOffset(190, 34), Position = UDim2.new(1, -250, 0, 13) })
 local list = Ui.grid(window.body, Vector2.new(194, 232), 10, { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6) })

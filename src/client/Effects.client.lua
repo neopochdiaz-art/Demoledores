@@ -675,12 +675,13 @@ end
 -- (posiciones desde el centro de la tienda; la puerta está en -X)
 local SHOP_STEP = 3.4
 local SHOP_TOUR = {
-	{ Vector3.new(-17, 17, 13), Vector3.new(-12, 14, -9), Vector3.new(16, 8, 0), "¡BIENVENIDO A LA TIENDA!", "Aquí te haces más fuerte" },
-	{ Vector3.new(0, 11, 9), Vector3.new(2, 9, -8), Vector3.new(20, 8, 0), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
-	{ Vector3.new(0, 10, -4), Vector3.new(7, 9, 2), Vector3.new(7, 8, 22), "¡MAZOS DE REBIRTH!", "No se pierden nunca" },
-	{ Vector3.new(-21, 7.4, -11), Vector3.new(-20, 6.6, -14), Vector3.new(-15, 4.4, -21), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
-	{ Vector3.new(-17, 7.4, 1.5), Vector3.new(-15, 6.4, -1.5), Vector3.new(-6, 3, 0), "EXPLOSIVOS", "Se compran por unidades y se gastan al usarlos" },
-	{ Vector3.new(-21, 7.4, 11), Vector3.new(-20, 6.6, 14), Vector3.new(-15, 4.4, 21), "LOS OBREROS DE ROSA", "Contrátalos: trabajan aunque no estés" },
+	{ Vector3.new(-27, 20, 16), Vector3.new(-24, 16, -14), Vector3.new(14, 12, 0), "¡BIENVENIDO A LA TIENDA!", "Abajo mazos y huevos; arriba, lo de rebirth" },
+	{ Vector3.new(-6, 10, -12), Vector3.new(0, 9, -15), Vector3.new(-6, 7, -32), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
+	{ Vector3.new(-16, 9, 6), Vector3.new(-12, 8, 9), Vector3.new(14, 5, 18), "LOS HUEVOS DE LOLA", "Elige un huevo y mira qué mascotas pueden salir" },
+	{ Vector3.new(-8, 13, 0), Vector3.new(4, 21, 0), Vector3.new(30, 24, 0), "¡PISO DE REBIRTH!", "Sube la escalera: mazos que no se pierden nunca" },
+	{ Vector3.new(-17, 7.4, -20), Vector3.new(-18, 6.6, -22), Vector3.new(-25, 4.4, -28.5), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
+	{ Vector3.new(-6, 7.4, -12), Vector3.new(-7, 6.4, -14), Vector3.new(-15, 3, -15), "EXPLOSIVOS", "Se compran por unidades y se gastan al usarlos" },
+	{ Vector3.new(-17, 7.4, -9), Vector3.new(-18, 6.6, -10), Vector3.new(-25, 4.4, -15), "LOS OBREROS DE ROSA", "Contrátalos: trabajan aunque no estés" },
 }
 
 local function shopTour()

@@ -1,10 +1,9 @@
 --[[
-	Inventory (cliente): la ventana del INVENTARIO, con cinco pestañas:
+	Inventory (cliente): la ventana del INVENTARIO, con cuatro pestañas:
 	- HUEVOS: los que has comprado. Ves lo que puede salir y los abres (x1, x3, x8 o AUTO).
 	- MASCOTAS: ponértelas, fusionarlas (5 iguales = una dorada o arcoíris) y borrarlas.
 	- COLECCIÓN: las que te han salido de cada huevo. Completar uno da dinero para siempre.
 	- MAZOS: los tuyos, y cuál llevas.
-	- PESAS: comprar mejores (entrenas más rápido) y elegir cuál llevas.
 	Los datos llegan en atributos del jugador (Main.server y PetService).
 ]]
 
@@ -61,7 +60,6 @@ local TABS = {
 	{ "mascotas", "MASCOTAS", Ui.Colors.purple },
 	{ "coleccion", "COLECCIÓN", Ui.Colors.yellow },
 	{ "mazos", "MAZOS", Ui.Colors.blue },
-	{ "pesas", "PESAS", Ui.Colors.green },
 }
 local function refresh()
 	local total = 1 + (player:GetAttribute("BonusMascotas") or 0) + (player:GetAttribute("BonusColeccion") or 0)
@@ -511,7 +509,7 @@ do
 	end
 end
 ------------------------------------------------------------------
--- Mazos y pesas
+-- Mazos
 ------------------------------------------------------------------
 
 -- Foto de una herramienta, tumbada en diagonal
@@ -565,78 +563,16 @@ do
 	end
 end
 
--- Dibujo de una pesa, como la que lleva el personaje (ToolService)
-local function weightModel(cfg): Model
-	local model = Instance.new("Model")
-	local function disc(x: number, width: number, size: number, color: Color3, material: Enum.Material?)
-		Ui.new("Part", model, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(width, size, size), CFrame = CFrame.new(x, 0, 0), Color = color, Material = material or Enum.Material.SmoothPlastic, Anchored = true })
-	end
-	disc(0, 3.4, 0.3, Color3.fromRGB(200, 200, 210), Enum.Material.Metal)
-	for _, side in ipairs({ -1, 1 }) do
-		for i = 1, cfg.plates do
-			local size, x = cfg.size * (1 - (i - 1) * 0.18), side * (0.85 + (i - 1) * 0.34)
-			disc(x, 0.3, size, cfg.color, cfg.material)
-			disc(x + side * 0.02, 0.32, size * 0.45, Color3.fromRGB(235, 235, 240), Enum.Material.Metal)
-		end
-	end
-	return model
-end
-
-do
-	local page = tabs.pesas.page
-	Ui.text(page, "Cuanto mejor es la pesa, más rápido sube tu Fuerza 💪", { Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 0), TextColor3 = Ui.Colors.yellow })
-	local list = Ui.grid(page, Vector2.new(196, 196), 10, { Size = UDim2.new(1, 0, 1, -30), Position = UDim2.fromOffset(0, 30) })
-	local cards = {}
-	tabs.pesas.refresh = function()
-		local owned, carried = readSet("Pesas"), player:GetAttribute("PesaPuesta")
-		local money, rebirths = player:GetAttribute("Money") or 0, player:GetAttribute("Rebirths") or 0
-		for order, cfg in ipairs(Config.Weights) do
-			local item = cards[cfg.id]
-			if not item then
-				item = newCard(list, cfg.color:Lerp(Color3.fromRGB(110, 130, 210), 0.45), order, 92)
-				item.name.Text = cfg.name
-				item.info.Text = "Entrenas x" .. cfg.xp
-				local model = weightModel(cfg)
-				model.Parent = item.photo
-				model:PivotTo(CFrame.Angles(0, math.rad(-32), math.rad(14)))
-				item.photo.CurrentCamera = Ui.new("Camera", item.photo, { FieldOfView = 30, CFrame = CFrame.lookAt(Vector3.new(0, 1.2, -6.6), Vector3.zero) })
-				item.photo.Ambient = Color3.fromRGB(170, 170, 180)
-				item.action = Ui.button(item.back, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 42), Position = UDim2.new(0, 8, 1, -49) }, function()
-					if readSet("Pesas")[cfg.id] then
-						equip(cfg.id)
-					else
-						Remotes:WaitForChild("BuyTool"):InvokeServer(cfg.id)
-						refresh()
-					end
-				end)
-				cards[cfg.id] = item
-			end
-			local on = cfg.id == carried
-			item.edge.Color = on and Ui.Colors.green or Ui.OUTLINE
-			item.edge.Thickness = on and 5 or 3
-			if on then
-				item.action.set("✔ LA LLEVAS", Ui.Colors.dark)
-			elseif owned[cfg.id] then
-				item.action.set("LLEVAR", Ui.Colors.blue)
-			elseif cfg.rebirths > rebirths then
-				item.action.set("🔒 " .. cfg.rebirths .. " REBIRTHS", Ui.Colors.grey)
-			else
-				item.action.set(Ui.short(cfg.price) .. " $", money >= cfg.price and Ui.Colors.green or Ui.Colors.red)
-			end
-		end
-	end
-end
-
 ------------------------------------------------------------------
 
 function window.onOpen()
 	showTab(current)
 end
 
-local USED = { Huevos = true, Mascotas = true, BonusMascotas = true, MascotasVistas = true, AutoBorrar = true, HuecosMascotas = true, SuerteHasta = true, OwnedTools = true, MazoPuesto = true, Pesas = true, PesaPuesta = true, Money = true, Rebirths = true }
+local USED = { Huevos = true, Mascotas = true, BonusMascotas = true, MascotasVistas = true, AutoBorrar = true, HuecosMascotas = true, SuerteHasta = true, OwnedTools = true, MazoPuesto = true, Money = true, Rebirths = true }
 local pending = false
 player.AttributeChanged:Connect(function(name)
-	if USED[name] and window.gui.Enabled and not pending and (name ~= "Money" or current == "pesas" or current == "mascotas") then
+	if USED[name] and window.gui.Enabled and not pending and (name ~= "Money" or current == "mascotas") then
 		pending = true -- varios cambios a la vez, un solo repaso
 		task.defer(function()
 			pending = false
@@ -652,9 +588,7 @@ player:GetAttributeChangedSignal("AbrirInventario"):Connect(function()
 		return
 	end
 	player:SetAttribute("AbrirInventario", nil)
-	if id == "pesas" then -- Bruno, en el gimnasio
-		current = "pesas"
-	elseif id ~= "" then
+	if id ~= "" then
 		current = "huevos"
 		selectedEgg = Pets.GetEgg(id) or selectedEgg
 	elseif window.gui.Enabled then

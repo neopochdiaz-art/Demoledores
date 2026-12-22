@@ -32,7 +32,7 @@ gui.Parent = player:WaitForChild("PlayerGui")
 -- Stamina: encima de la mochila de Roblox, en el centro
 ------------------------------------------------------------------
 
-local stamina = Ui.bar(gui, Ui.Colors.green, { Size = UDim2.fromOffset(250, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 12, 1, -80) })
+local stamina = Ui.bar(gui, Ui.Colors.green, { Size = UDim2.fromOffset(250, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 12, 1, -112) }) -- encima de la barra de herramientas (Hotbar)
 Ui.icon(stamina.frame, "rayo", { Size = UDim2.fromOffset(42, 42), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, -2, 0.5, 0), ZIndex = 4 }, true)
 
 local function refreshStamina()
@@ -145,20 +145,13 @@ local function refreshStats()
 		end
 	end
 end
--- Abajo: tu pesa y el viaje al gimnasio
-local weightText = Ui.text(statsWindow.body, "", { Size = UDim2.new(0.5, -30, 0, 26), Position = UDim2.new(0, 20, 1, -58), TextXAlignment = LEFT, TextColor3 = Ui.Colors.yellow })
+-- Abajo: recordatorio y el viaje al gimnasio
+Ui.text(statsWindow.body, "💪 La Fuerza solo sube en el GIMNASIO", { Size = UDim2.new(0.5, -30, 0, 26), Position = UDim2.new(0, 20, 1, -58), TextXAlignment = LEFT, TextColor3 = Ui.Colors.yellow })
 Ui.button(statsWindow.body, "IR AL GIMNASIO", Ui.Colors.red, { Size = UDim2.new(0.5, -30, 0, 56), Position = UDim2.new(0.5, 10, 1, -70) }, function()
 	statsWindow.close()
 	Remotes.Teleport:FireServer("gym")
 end)
-local function refreshWeight()
-	local cfg = Config.GetTool(player:GetAttribute("PesaPuesta") or "")
-	weightText.Text = cfg and "🏋️ " .. cfg.name .. " · x" .. cfg.xp or ""
-end
-statsWindow.onOpen = function()
-	refreshStats()
-	refreshWeight()
-end
+statsWindow.onOpen = refreshStats
 player.AttributeChanged:Connect(function(name)
 	if statsWindow.gui.Enabled and string.sub(name, 1, 4) == "Stat" then
 		refreshStats()

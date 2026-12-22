@@ -236,7 +236,7 @@ local PHRASES = {
 	"Con un obrero trabajas la mitad",
 	"¡Qué ganas de derribar algo!",
 	"Lola vende huevos muy raros...",
-	"¡Levanta la pesa y pega más fuerte!",
+	"¡Entrena en el gimnasio y pega más fuerte!",
 	"¡Esa pared no aguanta ni un golpe!",
 }
 

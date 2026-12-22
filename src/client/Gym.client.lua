@@ -3,11 +3,9 @@
 	- En un puesto: panel abajo con el puesto, cuánto da cada repetición y los botones
 	  LEVANTAR y SALIR. En el ordenador, también clic, E (levantar) y espacio (salir).
 	  Con el AUTO encendido levanta solo.
-	- Hablar con Bruno abre la pestaña PESAS del inventario.
 ]]
 
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -18,12 +16,6 @@ local Ui = require(Shared:WaitForChild("Ui"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
-
-ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	if prompt:GetAttribute("OpenWeights") then
-		player:SetAttribute("AbrirInventario", "pesas") -- lo mira Inventory
-	end
-end)
 
 local gui = Ui.new("ScreenGui", player.PlayerGui, { Name = "DemoledoresGimnasio", ResetOnSpawn = false, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 Ui.fit(gui)
@@ -63,15 +55,12 @@ local function refresh()
 	gui.Enabled = name ~= nil
 	if name then
 		reps = 0
-		local weight = Config.GetTool(player:GetAttribute("PesaPuesta") or "")
-		local mult = player:GetAttribute("PuestoMult") or 1
 		title.Text = name
-		info.Text = "x" .. mult .. " puesto  ·  x" .. (weight and weight.xp or 1) .. " " .. (weight and weight.name or "")
+		info.Text = "+" .. (player:GetAttribute("PuestoXp") or 1) .. " 💪 por repetición  ·  ¡sin parar = combo!"
 		repsText.Text = Ui.isTouch and "Pulsa LEVANTAR" or "Clic o E: levantar   ·   Espacio: salir"
 	end
 end
 player:GetAttributeChangedSignal("Puesto"):Connect(refresh)
-player:GetAttributeChangedSignal("PesaPuesta"):Connect(refresh)
 refresh()
 
 -- Racha de gimnasio: encima del panel (Config.GymStreak)

@@ -3,7 +3,7 @@
 
 	- Puestos compartidos (sacos, neumático, sentadilla, dominadas y banca), dos de cada.
 	  Con el ProximityPrompt te colocas; cada repetición (Remotes.GymLift) da
-	  Fuerza = xp de tu pesa × mult del puesto × combo. Los mejores piden Fuerza o rebirths.
+	  Fuerza = xp de la máquina × combo. Las mejores piden Fuerza y rebirths (la Fuerza SOLO sube aquí).
 	- Combo: repeticiones seguidas (sin pararte) suben un +1 % cada una, hasta +50 %.
 	- Todos ven a todos: animación de esfuerzo, la carga sube y baja, polvo y golpe
 	  metálico al soltarla, y "+N 💪" encima de cada jugador.
@@ -11,7 +11,7 @@
 	  una pesa colgando, contenedor-vestuario, estanterías de mancuernas y focos.
 	- Marcador "MÁS FUERTES DEL SERVIDOR", Toño el entrenador y Bruno, que vende pesas
 	  (abre la pestaña PESAS del inventario: Gym.client.lua).
-	- Atributos del jugador: Puesto (nombre del puesto) y PuestoMult.
+	- Atributos del jugador: Puesto (nombre del puesto) y PuestoXp.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -36,7 +36,8 @@ local M = Enum.Material
 local UP = CFrame.Angles(0, 0, math.rad(90)) -- cilindro de pie
 local STEEL, YELLOW, ORANGE, DARK = RGB(150, 158, 170), RGB(255, 196, 40), RGB(245, 120, 30), RGB(40, 42, 50)
 local BLACK, RED, CREAM = RGB(25, 25, 30), RGB(200, 40, 50), RGB(230, 222, 205)
-local TIER = { RGB(120, 200, 110), RGB(90, 170, 255), RGB(255, 196, 40), RGB(255, 120, 60), RGB(190, 90, 255) }
+local TIER = { RGB(120, 200, 110), RGB(90, 170, 255), RGB(255, 196, 40), RGB(255, 120, 60), RGB(190, 90, 255), RGB(230, 70, 60), RGB(80, 220, 220), RGB(255, 90, 200) }
+local DUMBBELLS = { RGB(215, 55, 50), RGB(50, 120, 230), RGB(60, 190, 90), RGB(255, 200, 50), RGB(150, 80, 255) }
 local COMBO_GAP = 1.6 -- segundos sin levantar que rompen el combo
 local COMBO_MAX = 50 -- +1 % por repetición seguida, hasta +50 %
 
@@ -288,11 +289,10 @@ local function rack(cf: CFrame)
 	for k, y in ipairs({ 1.1, 2.3 }) do
 		part("Balda", Vector3.new(6.3, 0.2, 1.5), cf * CFrame.new(0, y, 0) * CFrame.Angles(math.rad(k == 1 and 0 or -12), 0, 0), RGB(70, 72, 80), { Material = M.Metal })
 		for i = 0, 4 do
-			local cfg = Config.Weights[(k - 1) * 5 + i * 2 + 1] or Config.Weights[1]
 			local spot = cf * CFrame.new(-2.4 + i * 1.2, y + 0.5, 0) * CFrame.Angles(0, math.rad(90), 0)
 			part("Mango", Vector3.new(1.1, 0.16, 0.16), spot, STEEL, { Shape = Enum.PartType.Cylinder, Material = M.Metal })
 			for _, side in ipairs({ -0.45, 0.45 }) do
-				part("Bola", Vector3.new(0.3, 0.75, 0.75), spot * CFrame.new(side, 0, 0), cfg.color, { Shape = Enum.PartType.Cylinder, Material = cfg.material or M.SmoothPlastic })
+				part("Bola", Vector3.new(0.3, 0.75, 0.75), spot * CFrame.new(side, 0, 0), DUMBBELLS[(i + k) % #DUMBBELLS + 1], { Shape = Enum.PartType.Cylinder })
 			end
 		end
 	end
@@ -382,8 +382,8 @@ end
 local stations = {} -- { def, frame, prompt, load, rest, seat, dust, clank, occupant }
 local seats = {} -- seats[player] = puesto
 
-local function buildStation(def, tier: number, side: number)
-	local pos = (C * CFrame.new(def.x, 0, side * 13)).Position
+local function buildStation(def, tier: number, x: number, side: number)
+	local pos = (C * CFrame.new(x, 0, side * 13)).Position
 	local frame = CFrame.lookAt(pos, pos + Vector3.new(0, 0, -side)) -- mira al pasillo
 	local function local_(cf: CFrame): CFrame
 		return frame * cf
@@ -398,8 +398,11 @@ local function buildStation(def, tier: number, side: number)
 	part("MarcoPlaca", Vector3.new(5.3, 2.5, 0.2), local_(CFrame.new(0, 8.6, 2.78)), color, { Material = M.Neon })
 	tube((local_(CFrame.new(-2.3, 0.6, 2.8))).Position, (local_(CFrame.new(-2.3, 9.6, 2.8))).Position, 0.3, color)
 	tube((local_(CFrame.new(2.3, 0.6, 2.8))).Position, (local_(CFrame.new(2.3, 9.6, 2.8))).Position, 0.3, color)
-	local need = def.rebirths > 0 and "🔒 " .. def.rebirths .. " rebirth" or def.strength > 1 and "Fuerza " .. def.strength or "¡Para todos!"
-	write(plate, Enum.NormalId.Front, { { def.name, 0.04, 0.42, color }, { "x" .. def.mult .. " 💪  ·  " .. need, 0.52, 0.4 } })
+	local need = def.strength > 1 and "Fuerza " .. def.strength or "¡Para todos!"
+	if def.rebirths > 0 then
+		need ..= " · " .. def.rebirths .. " rebirth" .. (def.rebirths == 1 and "" or "s")
+	end
+	write(plate, Enum.NormalId.Front, { { def.name, 0.04, 0.42, color }, { "+" .. def.xp .. " 💪  ·  " .. need, 0.52, 0.4 } })
 
 	local load, rest, seat
 	if def.kind == "sacos" then
@@ -408,7 +411,7 @@ local function buildStation(def, tier: number, side: number)
 			part("Saco", Vector3.new(2.2, 0.75, 1.4), local_(CFrame.new(-1.9 + (k % 2) * 0.15, 1.5 + k * 0.72, 1.6) * CFrame.Angles(0, math.rad(k * 9), 0)), RGB(222, 215, 198), { Material = M.Fabric })
 		end
 		rest = CFrame.new(0, 1.15, -1.8)
-		load = part("Carga", Vector3.new(2.4, 0.9, 1.4), local_(rest), CREAM, { Material = M.Fabric })
+		load = part("Carga", Vector3.new(2.4, 0.9, 1.4), local_(rest), def.look == "ladrillo" and RGB(190, 90, 60) or CREAM, { Material = def.look == "ladrillo" and M.Brick or M.Fabric })
 		weld(load, part("Etiqueta", Vector3.new(1.2, 0.5, 0.05), load.CFrame * CFrame.new(0, 0, -0.72), RED, { CanCollide = false }))
 		seat = { root = CFrame.new(0, 3.1, 0), load = { CFrame.new(0, 5.9, -0.3), CFrame.new(0, 6.9, -0.3) } }
 	elseif def.kind == "neumatico" then
@@ -464,6 +467,29 @@ local function buildStation(def, tier: number, side: number)
 		seat = { root = CFrame.new(0, 2.7, 0.4) * CFrame.Angles(math.rad(90), 0, 0), load = { CFrame.new(0, 3.9, -0.6), CFrame.new(0, 5.1, -0.6) } }
 	end
 
+	-- Dónde van las manos (y los pies en la sentadilla): el cuerpo los sigue con IKControl,
+	-- así brazos y piernas acompañan a la carga en cada repetición (izquierda primero)
+	local function grip(holder: BasePart, offset: Vector3): Attachment
+		local a = Instance.new("Attachment")
+		a.Name = "Agarre"
+		a.Position = offset
+		a.Parent = holder
+		return a
+	end
+	local hands, feet, knees
+	if def.kind == "sacos" then
+		hands = { grip(load, Vector3.new(-1.05, -0.4, 0)), grip(load, Vector3.new(1.05, -0.4, 0)) }
+	elseif def.kind == "neumatico" then
+		hands = { grip(load, Vector3.new(0.7, 1.2, 1.8)), grip(load, Vector3.new(0.7, -1.2, 1.8)) }
+	else
+		local w = def.kind == "dominadas" and 1.1 or 1.3
+		hands = { grip(load, Vector3.new(-w, 0, 0)), grip(load, Vector3.new(w, 0, 0)) }
+	end
+	if def.kind == "sentadilla" then
+		feet = { grip(pad, Vector3.new(-0.6, 0.45, 0.6)), grip(pad, Vector3.new(0.6, 0.45, 0.6)) }
+		knees = grip(pad, Vector3.new(0, 2, -4)) -- las rodillas, hacia delante
+	end
+
 	-- Polvo y golpe metálico al soltar la carga (lo ven y oyen todos)
 	local attachment = Instance.new("Attachment")
 	attachment.Position = Vector3.new(0, 0.3, 0)
@@ -488,12 +514,12 @@ local function buildStation(def, tier: number, side: number)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Entrenar"
-	prompt.ObjectText = def.name .. " · x" .. def.mult
+	prompt.ObjectText = def.name .. " · +" .. def.xp .. " 💪"
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = pad
-	local station = { def = def, frame = frame, prompt = prompt, load = load, rest = rest, seat = seat, dust = dust, clank = clank }
+	local station = { def = def, frame = frame, prompt = prompt, load = load, rest = rest, seat = seat, dust = dust, clank = clank, hands = hands, feet = feet, knees = knees }
 	table.insert(stations, station)
 	return station
 end
@@ -502,42 +528,47 @@ end
 -- Ponerse, levantar y quitarse
 ------------------------------------------------------------------
 
--- Brazos: animaciones de Roblox que ya trae todo avatar (el rig nuevo usa
--- AnimationConstraint y no deja moverlos con C0). La pista va en el Animator del
--- personaje: la ven todos.
-local ANIMATIONS = { lift = "rbxassetid://507770677", hang = "rbxassetid://507765644" } -- celebrar y trepar
-local tracks = {} -- tracks[player][nombre]
-
-local function track(player: Player, name: string): AnimationTrack?
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-	if not animator then
-		return nil
-	end
-	local list = tracks[player]
-	if not list or list.animator ~= animator then
-		list = { animator = animator }
-		tracks[player] = list
-	end
-	if not list[name] then
-		local animation = Instance.new("Animation")
-		animation.AnimationId = ANIMATIONS[name]
-		local ok, loaded = pcall(animator.LoadAnimation, animator, animation)
-		if not ok then
-			return nil
-		end
-		loaded.Priority = Enum.AnimationPriority.Action
-		list[name] = loaded
-	end
-	return list[name]
-end
+-- Brazos y piernas: IKControl en el Humanoid (vale para el rig nuevo con AnimationConstraint).
+-- Las manos se quedan agarradas a la carga y la siguen al subir y bajar; lo ven todos.
+local iks = {} -- iks[player] = { IKControl }
 
 local function stopTracks(player: Player)
-	for name, loaded in pairs(tracks[player] or {}) do
-		if name ~= "animator" then
-			loaded:Stop(0.2)
-		end
+	for _, control in ipairs(iks[player] or {}) do
+		control:Destroy()
 	end
+	iks[player] = nil
+end
+
+local function holdOn(player: Player, station)
+	stopTracks(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local list = {}
+	local function ik(chainRoot: string, effector: string, target: Attachment?, pole: Attachment?)
+		local rootPart, endPart = character:FindFirstChild(chainRoot), character:FindFirstChild(effector)
+		if not (rootPart and endPart and target) then
+			return -- avatar R6 o sin esa pieza: se queda como está
+		end
+		local control = Instance.new("IKControl")
+		control.Type = Enum.IKControlType.Position
+		control.ChainRoot = rootPart
+		control.EndEffector = endPart
+		control.Target = target
+		control.Pole = pole
+		control.SmoothTime = 0.05
+		control.Parent = humanoid
+		table.insert(list, control)
+	end
+	ik("LeftUpperArm", "LeftHand", station.hands[1])
+	ik("RightUpperArm", "RightHand", station.hands[2])
+	if station.feet then
+		ik("LeftUpperLeg", "LeftFoot", station.feet[1], station.knees)
+		ik("RightUpperLeg", "RightFoot", station.feet[2], station.knees)
+	end
+	iks[player] = list
 end
 
 local function rootOf(player: Player): BasePart?
@@ -562,7 +593,7 @@ function GymService.Leave(player: Player)
 	combos[player] = nil
 	free(station)
 	player:SetAttribute("Puesto", nil)
-	player:SetAttribute("PuestoMult", nil)
+	player:SetAttribute("PuestoXp", nil)
 	local character = player.Character
 	local root = rootOf(player)
 	if character and root then
@@ -596,18 +627,12 @@ local function sit(player: Player, station)
 	humanoid:UnequipTools()
 	root.Anchored = true
 	player.Character:PivotTo(station.frame * station.seat.root)
-	if station.seat.rise then -- colgado de la barra
-		local hang = track(player, "hang")
-		if hang then
-			hang.Looped = true
-			hang:Play(0.2)
-		end
-	end
 	if station.seat.load then
 		station.load.CFrame = station.frame * station.seat.load[station.seat.drop and 2 or 1]
 	end
+	holdOn(player, station)
 	player:SetAttribute("Puesto", def.name)
-	player:SetAttribute("PuestoMult", def.mult)
+	player:SetAttribute("PuestoXp", def.xp)
 end
 
 -- "+N 💪" encima del jugador: lo ven todos. Con combo alto, más grande y de otro color.
@@ -642,11 +667,6 @@ local function animate(player: Player, station)
 		return
 	end
 	local down, up = TweenInfo.new(0.22, Enum.EasingStyle.Quad), TweenInfo.new(0.3, Enum.EasingStyle.Back)
-	local arms = not seat.rise and track(player, "lift")
-	if arms then
-		arms:Play(0.08)
-		task.delay(0.42, arms.Stop, arms, 0.2)
-	end
 	local base = station.frame * seat.root
 	if seat.drop then -- sentadilla: baja el cuerpo con la viga
 		TweenService:Create(root, down, { CFrame = base * CFrame.new(0, -seat.drop, 0) }):Play()
@@ -693,7 +713,6 @@ local function lift(player: Player)
 		combos[player] = combo
 	end
 	combo.last = now
-	local weight = Config.GetTool(profile.weight)
 	local bonus = 1 + math.min(combo.count - 1, COMBO_MAX) / 100
 	-- Racha de gimnasio: hoy completada = entrenas más rápido el resto del día
 	local S, day = Config.GymStreak, math.floor(os.time() / 86400)
@@ -719,7 +738,7 @@ local function lift(player: Player)
 		Remotes.Effects:FireClient(player, "buy")
 		Remotes.Notify:FireClient(player, "🔥 ¡Racha de gimnasio: " .. streak .. " día" .. (streak == 1 and "" or "s") .. "! +" .. eggs .. " " .. egg.name .. ", " .. math.min(30, S.LuckMinutes * streak) .. " min de suerte y +" .. math.floor(S.XpBonus * math.min(streak, S.MaxDays) * 100) .. " % de Fuerza hoy")
 	end
-	local xp = math.floor((weight and weight.xp or 1) * station.def.mult * bonus * 10 + 0.5) / 10
+	local xp = math.floor(station.def.xp * bonus * 10 + 0.5) / 10
 	local level = DataService.AddXp(player, "Fuerza", xp)
 	Remotes.Effects:FireClient(player, "gymrep", xp, combo.count)
 	if level then
@@ -730,7 +749,7 @@ local function lift(player: Player)
 end
 
 ------------------------------------------------------------------
--- Marcador, entrenador y tienda de pesas
+-- Marcador y entrenador
 ------------------------------------------------------------------
 
 local rows = {}
@@ -794,41 +813,12 @@ local function buildPeople()
 		"Más Fuerza = más daño con el mazo 💥",
 		"Yo de joven levantaba hormigoneras",
 		"¡Una más! ¡Y otra! ¡Y otra!",
-		"Mejor pesa = subes más rápido",
+		"Cada máquina nueva = subes más rápido",
 		"Si te cansas, bebe agua... y sigue",
-		"Los puestos del fondo son para los duros",
+		"Las máquinas del fondo son para los duros",
+		"La Fuerza solo se gana aquí: ¡ven a menudo!",
 		"Sin parar = COMBO: ¡hasta +50 %!",
 		"Tras cada rebirth, los edificios son más duros: ¡entrena!",
-	})
-	-- Bruno vende pesas, al fondo, detrás de su mostrador
-	local counter = part("Mostrador", Vector3.new(3, 3.2, 9), at(-W / 2 + 7, 2, 0), ORANGE, { Material = M.Metal })
-	part("Encimera", Vector3.new(3.6, 0.35, 9.6), at(-W / 2 + 7, 3.75, 0), DARK)
-	for _, z in ipairs({ -4.3, 4.3 }) do
-		part("Esquina", Vector3.new(3.1, 3.2, 0.4), at(-W / 2 + 7, 2, z), BLACK, { Material = M.Metal })
-	end
-	write(counter, Enum.NormalId.Right, { { "🏋️ PESAS", 0.1, 0.5, YELLOW }, { "¡Sube más rápido!", 0.64, 0.26 } })
-	for k = 0, 2 do -- pesas de muestra encima
-		local cfg = Config.Weights[k * 6 + 3]
-		local spot = at(-W / 2 + 7, 4.4, -3 + k * 3) * CFrame.Angles(0, math.rad(90), 0)
-		part("Muestra", Vector3.new(2.6, 0.2, 0.2), spot, STEEL, { Shape = Enum.PartType.Cylinder, Material = M.Metal })
-		for _, x in ipairs({ -1, 1 }) do
-			disc(spot * CFrame.new(x * 0.9, 0, 0), cfg.size * 0.55, cfg.color, 0.25)
-		end
-	end
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Ver las " .. #Config.Weights .. " pesas"
-	prompt.ObjectText = "Bruno, el de las pesas"
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("OpenWeights", true)
-	prompt.Parent = counter
-	ShopService.Shopkeeper("Bruno", "Max", at(-W / 2 + 3.6, 0.4, 0).Position, Vector3.new(1, 0, 0), {
-		"¿Buscas una pesa mejor?",
-		"Tengo " .. #Config.Weights .. " pesas, de hierro a infinita",
-		"La pesa multiplica todo lo que entrenas",
-		"Las mejores piden rebirths, ¡ojo!",
-		"Esta de lava quema, no la toques",
 	})
 end
 
@@ -863,8 +853,8 @@ function GymService.Start()
 	task.spawn(clearArea)
 	buildPlace()
 	for tier, def in ipairs(G.Stations) do
-		for _, side in ipairs({ -1, 1 }) do
-			local station = buildStation(def, tier, side)
+		for _, spot in ipairs(def.spots) do
+			local station = buildStation(def, tier, spot[1], spot[2])
 			station.prompt.Triggered:Connect(function(player)
 				sit(player, station)
 			end)
@@ -892,7 +882,7 @@ function GymService.Start()
 				combos[player] = nil
 				free(station)
 				player:SetAttribute("Puesto", nil)
-				player:SetAttribute("PuestoMult", nil)
+				player:SetAttribute("PuestoXp", nil)
 			end
 		end)
 	end
@@ -908,7 +898,7 @@ function GymService.Start()
 		seats[player] = nil
 		lastRep[player] = nil
 		combos[player] = nil
-		tracks[player] = nil
+		iks[player] = nil
 	end)
 	task.spawn(function()
 		while true do

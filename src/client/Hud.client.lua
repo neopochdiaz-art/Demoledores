@@ -195,14 +195,16 @@ end
 ------------------------------------------------------------------
 
 local function eventPill(icon: string, order: number, refresh: (number) -> (boolean, number, string))
-	local text, pill = Ui.pill(gui, icon, isTouch and { Size = UDim2.fromOffset(112, 26), Position = topCenter(340, 102) + UDim2.fromOffset(28 + (order - 1) * 160, 0) } or { Size = UDim2.fromOffset(120, 30), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 186 + (order - 1) * 42) })
+	-- Arriba, debajo del contrato: así no tapan los botones de viaje y se lee qué son
+	local text, pill = Ui.pill(gui, icon, isTouch and { Size = UDim2.fromOffset(164, 26), Position = topCenter(344, 102) + UDim2.fromOffset((order - 1) * 180, 0) } or { Size = UDim2.fromOffset(200, 30), Position = topCenter(416, 116) + UDim2.fromOffset((order - 1) * 216, 0) })
 	local scale = Ui.new("UIScale", pill)
 	table.insert(rightSide, pill)
 	task.spawn(function()
 		while true do
 			local active, left, name = refresh(workspace:GetServerTimeNow())
 			left = math.max(0, math.ceil(left))
-			text.Text = (active and name .. " " or "") .. string.format("%d:%02d", math.floor(left / 60), left % 60)
+			local clock = string.format("%d:%02d", math.floor(left / 60), left % 60)
+			text.Text = active and "¡" .. name .. "! " .. clock or name .. " en " .. clock
 			text.TextColor3 = active and Ui.Colors.yellow or Color3.fromRGB(214, 220, 250)
 			pill.BackgroundColor3 = active and Color3.fromRGB(190, 60, 160) or Color3.fromRGB(30, 28, 66)
 			scale.Scale = active and 1 + (left % 2) * 0.08 or 1 -- late mientras dura
@@ -212,13 +214,13 @@ local function eventPill(icon: string, order: number, refresh: (number) -> (bool
 end
 eventPill("estrella", 1, function(now: number)
 	local finish = workspace:GetAttribute("DoradaFin") or 0
-	return finish > now, (finish > now and finish or workspace:GetAttribute("DoradaProxima") or now) - now, "x" .. Config.GoldenHour.Multiplier
+	return finish > now, (finish > now and finish or workspace:GetAttribute("DoradaProxima") or now) - now, "DINERO x" .. Config.GoldenHour.Multiplier
 end)
 eventPill("suerte", 2, function(now: number)
 	-- La que acabe más tarde: la poción o la hora de la suerte
 	local finish = math.max(workspace:GetAttribute("SuerteFin") or 0, player:GetAttribute("SuerteHasta") or 0)
 	local L = Config.LuckyHour
-	return finish > now, finish > now and finish - now or L.Every - (now - L.Offset) % L.Every, "x" .. L.Multiplier
+	return finish > now, finish > now and finish - now or L.Every - (now - L.Offset) % L.Every, "SUERTE x" .. L.Multiplier
 end)
 
 ------------------------------------------------------------------
@@ -229,7 +231,7 @@ end)
 local toastGui = Ui.new("ScreenGui", nil, { Name = "DemoledoresAvisos", DisplayOrder = 10, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 Ui.fit(toastGui)
 toastGui.Parent = gui.Parent
-local toasts = Ui.new("Frame", toastGui, { Size = UDim2.fromOffset(600, 170), Position = isTouch and topCenter(600, 100) or UDim2.new(0.5, -300, 0, 120), BackgroundTransparency = 1 })
+local toasts = Ui.new("Frame", toastGui, { Size = UDim2.fromOffset(600, 170), Position = isTouch and topCenter(600, 134) or UDim2.new(0.5, -300, 0, 156), BackgroundTransparency = 1 })
 Ui.new("UIListLayout", toasts, { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder })
 local toastOrder = 0
 local active = {} -- avisos en pantalla, del más viejo al más nuevo

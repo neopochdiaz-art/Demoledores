@@ -28,8 +28,10 @@ Pets.OpenWithPass = 8 -- y con el pase Huevos
 Pets.FuseCount = 5 -- mascotas iguales que hacen falta para fusionar
 Pets.IndexBonus = 0.02 -- +2 % de dinero para siempre por cada huevo completado
 Pets.Luck = { Potion = 2, PotionSeconds = 5 * 60, PotionShare = 1.5 } -- poción de suerte: x2 durante 5 min
-Pets.ShopPosition = Vector3.new(93, 0, 3) -- Tienda de huevos (detrás de la tienda); la puerta mira a +Z
-Pets.ShopSize = Vector3.new(34, 16, 34) -- ancho, alto y fondo
+-- Zona de huevos: dentro de la tienda (Config.Shop), en la planta baja a la derecha según entras
+Pets.ShopPosition = Vector3.new(56, 0, 18.5)
+Pets.ShopFront = -Vector3.xAxis -- hacia dónde mira su frente (a la puerta de la tienda)
+Pets.ShopSize = Vector3.new(26, 16, 40) -- ancho, alto (de las lámparas) y fondo
 
 -- Rarezas: color del nombre y del brillo
 Pets.Rarities = {

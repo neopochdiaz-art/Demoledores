@@ -185,12 +185,6 @@ local function syncPlayer(player: Player, profile)
 	player:SetAttribute("OwnedTools", table.concat(owned, ","))
 	local hammer = ToolService.CarriedHammer(profile)
 	player:SetAttribute("MazoPuesto", hammer and hammer.id or "")
-	local weights = {}
-	for id in pairs(profile.weights) do
-		table.insert(weights, id)
-	end
-	player:SetAttribute("Pesas", table.concat(weights, ","))
-	player:SetAttribute("PesaPuesta", profile.weight)
 	-- Sin el pase Obrero, el cuarto se queda en casa
 	player:SetAttribute("Workers", table.concat(profile.workers, ",", 1, math.min(#profile.workers, Config.MaxWorkers(player))))
 	player:SetAttribute("Level", profile.level)
@@ -249,8 +243,9 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 - 7, 4, 0)
 		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
 	elseif where == "pets" then
-		local position = Pets.ShopPosition + Vector3.new(0, 4, Pets.ShopSize.Z / 2 + 8)
-		target = CFrame.lookAt(position, position - Vector3.zAxis)
+		-- Dentro de la tienda, delante de los huevos, mirando al mostrador de Lola
+		local position = Pets.ShopPosition + Pets.ShopFront * (Pets.ShopSize.Z / 2 - 3) + Vector3.new(0, 4, 0)
+		target = CFrame.lookAt(position, position - Pets.ShopFront)
 	elseif where == "gym" then
 		local G = Config.Gym
 		local position = G.Position + Vector3.new(G.Size.X / 2 + 6, 4, 0)

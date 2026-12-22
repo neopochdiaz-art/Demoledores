@@ -17,7 +17,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 
 local SLOT = 78
 local GAP = 10
-local ORDER = { hammer = 1, training = 2, consumable = 3 }
+local ORDER = { hammer = 1, consumable = 2 }
 local KEYS = {
 	[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3,
 	[Enum.KeyCode.Four] = 4, [Enum.KeyCode.Five] = 5, [Enum.KeyCode.Six] = 6,
@@ -37,6 +37,11 @@ end)
 
 local gui = Ui.new("ScreenGui", nil, { Name = "DemoledoresBarra", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 2 })
 Ui.fit(gui)
+-- Entrenando en el gimnasio, el panel del gimnasio ocupa su sitio
+local function refreshVisible()
+	gui.Enabled = player:GetAttribute("Puesto") == nil
+end
+player:GetAttributeChangedSignal("Puesto"):Connect(refreshVisible)
 local bar = Ui.new("Frame", gui, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -12),
