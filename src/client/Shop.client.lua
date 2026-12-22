@@ -191,16 +191,18 @@ if #activePasses + #activeProducts > 0 then
 		local card = robuxCard(product, order, product.once and Ui.Colors.pink or Ui.Colors.green, Enum.InfoType.Product, function()
 			return false
 		end, function()
-			MarketplaceService:PromptProductPurchase(player, product.id)
-		end)
-		if product.once then
-			-- El pack de inicio desaparece cuando ya lo has comprado
-			local function hide()
-				card.Visible = not player:GetAttribute("Pack" .. product.key)
+			if not (product.random and player:GetAttribute("SinAzar")) then
+				MarketplaceService:PromptProductPurchase(player, product.id)
 			end
-			hide()
-			player:GetAttributeChangedSignal("Pack" .. product.key):Connect(hide)
+		end)
+		-- El pack de inicio desaparece cuando ya lo has comprado. Y lo que da premios al
+		-- azar no sale donde no se puede comprar (atributo SinAzar, lo pone RewardService)
+		local function hide()
+			card.Visible = not (product.once and player:GetAttribute("Pack" .. product.key)) and not (product.random and player:GetAttribute("SinAzar"))
 		end
+		hide()
+		player:GetAttributeChangedSignal("Pack" .. product.key):Connect(hide)
+		player:GetAttributeChangedSignal("SinAzar"):Connect(hide)
 	end
 	for order, pass in ipairs(activePasses) do
 		local _, show = robuxCard(pass, 100 + order, Ui.Colors.orange, Enum.InfoType.GamePass, function()
@@ -251,7 +253,7 @@ end)
 -- Oferta del pack de inicio: una vez por partida, al llegar a Config.StarterOfferLevel
 local offered = false
 local function offerStarter()
-	if offered or player:GetAttribute("PackInicio") or (player:GetAttribute("Level") or 1) < Config.StarterOfferLevel then
+	if offered or player:GetAttribute("PackInicio") or player:GetAttribute("SinAzar") or (player:GetAttribute("Level") or 1) < Config.StarterOfferLevel then
 		return
 	end
 	for _, product in ipairs(Config.DevProducts) do

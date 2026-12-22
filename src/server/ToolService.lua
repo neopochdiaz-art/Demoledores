@@ -44,7 +44,8 @@ local function rewardBlocks(player: Player, broken: number, gold: number?)
 	end
 	combo.last = now
 	local multiplier = math.min(C.MaxMultiplier, 1 + math.floor(combo.count / C.BlocksPerLevel))
-	local money = DataService.AddMoney(player, broken * blockMoney * multiplier)
+	local crew = BuildingService.InCrew(player) and 1 + Config.Crew.Bonus or 1 -- extra por ir en equipo
+	local money = DataService.AddMoney(player, broken * blockMoney * multiplier * crew)
 	Remotes.Effects:FireClient(player, "combo", combo.count, multiplier, money)
 
 	-- ¿Nuevo récord de combo? Se avisa una vez por combo, a partir de 10
@@ -667,6 +668,7 @@ function ToolService.Buy(player: Player, toolId, count)
 			profile.hammer = cfg.id
 		end
 		DataService.GiveTool(player, cfg.id)
+		DataService.LogFunnel(player, DataService.Funnel.FirstHammer)
 		ToolService.RefreshTools(player)
 		return true, "🔨 ¡Has comprado el " .. cfg.name .. "!"
 	end

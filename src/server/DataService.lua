@@ -109,6 +109,8 @@ local function defaultProfile()
 		achievements = {}, -- [id] = true si ya ha cobrado ese logro
 		workers = {}, -- niveles de sus obreros (Config.Workers), máximo Config.MaxWorkers
 		shopSeen = false, -- ya ha visto la cinemática de la tienda
+		starterGift = false, -- ya ha recibido la dinamita de regalo del primer día
+		funnel = {}, -- [paso] = true: pasos de los primeros minutos ya medidos (AnalyticsService)
 		pets = {}, -- mascotas: { uid, id, v = variante (1 dorada, 2 arcoíris) } (PetService)
 		petSlots = 0, -- huecos de mascota comprados
 		autoDelete = {}, -- [rareza] = true: se borran solas al abrir huevos
@@ -169,6 +171,12 @@ local function fromSaved(saved)
 		end
 	end
 	profile.shopSeen = saved.shopSeen == true
+	profile.starterGift = saved.starterGift == true
+	for _, step in ipairs(type(saved.funnel) == "table" and saved.funnel or {}) do
+		if type(step) == "string" then
+			profile.funnel[step] = true
+		end
+	end
 	if type(saved.pets) == "table" then
 		local has = {}
 		for _, pet in ipairs(saved.pets) do
@@ -309,6 +317,8 @@ local function toSaved(profile)
 		workers = profile.workers,
 		quests = profile.quests,
 		shopSeen = profile.shopSeen,
+		starterGift = profile.starterGift,
+		funnel = keysOf(profile.funnel),
 		pets = profile.pets,
 		petsEquipped = profile.petsEquipped,
 		petUid = profile.petUid,
@@ -316,6 +326,24 @@ local function toSaved(profile)
 		autoDelete = keysOf(profile.autoDelete),
 		luckUntil = profile.luckUntil,
 	}
+end
+
+-- MEDICIÓN de los primeros minutos: embudo de bienvenida de AnalyticsService (en el panel
+-- de Roblox se ve en qué paso se va la gente). Cada paso se cuenta una sola vez por jugador.
+local AnalyticsService = game:GetService("AnalyticsService")
+local FUNNEL = { "Entra", "Primer golpe", "Primer edificio roto", "Primer mazo comprado", "Primer huevo", "Primer rebirth" }
+DataService.Funnel = { Join = 1, FirstHit = 2, FirstBuilding = 3, FirstHammer = 4, FirstEgg = 5, FirstRebirth = 6 }
+function DataService.LogFunnel(player: Player, step: number)
+	local profile = profiles[player]
+	local name = FUNNEL[step]
+	if not profile or not name or profile.funnel[name] then
+		return
+	end
+	profile.funnel[name] = true
+	local ok, err = pcall(AnalyticsService.LogOnboardingFunnelStepEvent, AnalyticsService, player, step, name)
+	if not ok then
+		warn("[Demoledores] Analytics:", err)
+	end
 end
 
 local function notifyChanged(player)
@@ -344,6 +372,7 @@ function DataService.Load(player: Player)
 		return nil -- el jugador se fue mientras cargábamos
 	end
 	profiles[player] = fromSaved(saved)
+	DataService.LogFunnel(player, DataService.Funnel.Join)
 	return profiles[player]
 end
 
@@ -506,6 +535,7 @@ function DataService.Rebirth(player: Player): boolean
 	profile.money = 0
 	profile.level = 1
 	profile.rebirths += 1
+	DataService.LogFunnel(player, DataService.Funnel.FirstRebirth)
 	notifyChanged(player)
 	task.spawn(DataService.Save, player)
 	return true
@@ -538,6 +568,7 @@ function DataService.CompleteContract(player: Player, contractIndex: number): bo
 	end
 	profile.contracts += 1
 	emit(player, "contract", 1)
+	DataService.LogFunnel(player, DataService.Funnel.FirstBuilding)
 	local unlocked = false
 	-- Solo sube de nivel con SU siguiente contrato (ayudar a un amigo no salta niveles)
 	if contractIndex == profile.level then
@@ -553,6 +584,7 @@ function DataService.AddBlocks(player: Player, count: number)
 	if profile then
 		profile.blocks += count
 		emit(player, "blocks", count)
+	DataService.LogFunnel(player, DataService.Funnel.FirstHit)
 	end
 end
 

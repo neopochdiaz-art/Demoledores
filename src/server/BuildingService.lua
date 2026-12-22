@@ -417,6 +417,71 @@ local THEMES = {
 	},
 }
 
+-- Edificios raros (Config.RareBuildings): se pintan encima de lo ya construido,
+-- con brillos alrededor y un cartel. El gigante solo tiene plantas de más.
+local RARE_PAINT = {
+	embrujado = function(part: BasePart, i: number)
+		part.Material = M.Slate
+		part.Color = i % 4 == 0 and rgb(70, 100, 72) or rgb(66, 54, 92)
+	end,
+	caramelo = function(part: BasePart)
+		part.Material = M.SmoothPlastic
+		part.Color = ({ rgb(255, 150, 200), rgb(255, 246, 250), rgb(150, 235, 200) })[math.floor(part.Position.Y / 3) % 3 + 1]
+	end,
+	arcoiris = function(part: BasePart)
+		part.Material = M.SmoothPlastic
+		part.Color = Color3.fromHSV((part.Position.Y / 20) % 1, 0.7, 1)
+	end,
+}
+local function makeRare(building, rare)
+	local paint = RARE_PAINT[rare.id]
+	if paint then
+		local i = 0
+		for part in pairs(building.parts) do
+			i += 1
+			if part.Name ~= "window" and part.Name ~= "tnt" and part.Name ~= "gold" and part.Name ~= "goldwall" then
+				paint(part, i)
+			end
+		end
+	end
+	local cf, size = building.model:GetBoundingBox()
+	local box = Instance.new("Part")
+	box.Name = "Raro"
+	box.Anchored = true
+	box.CanCollide = false
+	box.CanQuery = false
+	box.CanTouch = false
+	box.Transparency = 1
+	box.Size = size + Vector3.new(4, 0, 4)
+	box.CFrame = cf
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Shape = Enum.ParticleEmitterShape.Box
+	sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkles.Color = ColorSequence.new(rare.color)
+	sparkles.LightEmission = 1
+	sparkles.Rate = 14
+	sparkles.Lifetime = NumberRange.new(1.5, 2.5)
+	sparkles.Speed = NumberRange.new(1, 3)
+	sparkles.Size = NumberSequence.new(1.2, 0)
+	sparkles.Parent = box
+	local sign = Instance.new("BillboardGui")
+	sign.Size = UDim2.fromScale(16, 4)
+	sign.StudsOffset = Vector3.new(0, size.Y / 2 + 4, 0)
+	sign.MaxDistance = 250
+	sign.LightInfluence = 0
+	sign.Parent = box
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.LuckiestGuy
+	text.TextScaled = true
+	text.TextColor3 = rare.color
+	text.TextStrokeTransparency = 0
+	text.Text = rare.icon .. " ¡RARO: " .. rare.name .. "! x" .. rare.reward
+	text.Parent = sign
+	box.Parent = building.model
+end
+
 -- Aspecto de un contrato con el estilo de rebirth del dueño encima
 local function themedLook(look, theme)
 	if not theme then
@@ -1517,6 +1582,7 @@ local function build(contract, plot, theme, withChest: boolean)
 		extras = extras,
 		total = count,
 		contributors = {},
+		broken = {}, -- [jugador] = bloques que ha roto (para repartir la paga en equipo)
 		completed = false,
 		lastPercent = -1,
 		supportDirty = false,
@@ -1531,6 +1597,30 @@ local function build(contract, plot, theme, withChest: boolean)
 		partBuilding[part] = building
 	end
 	return building
+end
+
+-- Equipos (FriendService): helping[ayudante] = dueño de la obra en la que ayuda
+local helping: { [Player]: Player } = {}
+
+function BuildingService.SetHelping(player: Player, owner: Player?)
+	helping[player] = owner
+end
+
+function BuildingService.HelpingWho(player: Player): Player?
+	return helping[player]
+end
+
+-- ¿Va en equipo? (ayuda a alguien, o alguien le ayuda): cobra el extra Config.Crew.Bonus
+function BuildingService.InCrew(player: Player): boolean
+	if helping[player] then
+		return true
+	end
+	for _, owner in pairs(helping) do
+		if owner == player then
+			return true
+		end
+	end
+	return false
 end
 
 -- Jugadores que ven la barra de este edificio: el dueño y quien le ayuda
@@ -1569,13 +1659,26 @@ local function spawnNext(plot)
 	local style = Config.RebirthTheme(rebirths)
 	local withChest = math.random() < Config.Chest.Chance
 	-- Con cada rebirth, el mismo contrato es más duro (Config.RebirthHardness)
-	use(build(Config.ContractFor(index, rebirths), plot, style and THEMES[style.id], withChest))
+	local contract = Config.ContractFor(index, rebirths)
+	-- A veces, por sorpresa, sale un edificio raro (nunca el primero de todos)
+	local R = Config.RareBuildings
+	local rare = profile and profile.earned > 0 and math.random() < R.Chance and R.List[math.random(1, #R.List)] or nil
+	if rare then
+		contract.reward = math.floor(contract.reward * rare.reward)
+		contract.blockMoney = (contract.blockMoney or 1) * rare.reward
+		contract.floors += rare.floors or 0
+	end
+	use(build(contract, plot, style and THEMES[style.id], withChest))
+	if rare then
+		makeRare(current, rare)
+		contract.name ..= " · " .. rare.name -- después de construir: el aspecto va por el nombre
+		Remotes.Notify:FireClient(owner, rare.icon .. " ¡EDIFICIO RARO! " .. contract.name .. ": paga x" .. rare.reward)
+	end
 	plot.building = current
 	current.rebirths = rebirths
 	current.index = index
 	current.goldBonus = math.floor(current.contract.reward * Config.GoldBonusShare)
 	-- Cinemática de presentación del nuevo edificio (solo para el dueño)
-	local contract = current.contract
 	local height = contract.floors * (B.WallHeight * B.WallBlocksPerFloor + B.SlabHeight)
 	Remotes.Effects:FireClient(owner, "newcontract", plot.center, contract.name, contract.reward * DataService.GetMoneyMultiplier(owner), height, rebirths)
 	if current.chest then
@@ -1598,10 +1701,23 @@ local function complete()
 	current.completed = true
 	local contract = current.contract
 	local paidTo = {} -- [jugador] = lo que ha cobrado
+	-- En equipo: el dueño cobra el contrato entero y cada ayudante su parte según los
+	-- bloques que ha roto (con menos de Config.Crew.MinShare no cobra). Todos, con el extra.
+	local owner = current.plot.owner
+	local total, helped = 0, false
+	for player, count in pairs(current.broken) do
+		total += count
+		helped = helped or player ~= owner
+	end
 	for player in pairs(current.contributors) do
 		if player.Parent == Players then
+			local share = player == owner and 1 or (current.broken[player] or 0) / math.max(total, 1)
+			if share < Config.Crew.MinShare then
+				continue
+			end
+			local amount = contract.reward * share * (helped and 1 + Config.Crew.Bonus or 1)
 			-- Lo que cobra de verdad (ya multiplicado por sus rebirths)
-			local paid = DataService.AddMoney(player, contract.reward)
+			local paid = DataService.AddMoney(player, amount)
 			paidTo[player] = paid
 			local index = current.index
 			if DataService.CompleteContract(player, index) then
@@ -1813,8 +1929,8 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 		if not building or building.completed then
 			continue
 		end
-		-- Solo el dueño puede demoler su obra
-		if building.plot.owner ~= player then
+		-- Solo el dueño (y su equipo) puede demoler su obra
+		if building.plot.owner ~= player and helping[player] ~= building.plot.owner then
 			continue
 		end
 		use(building)
@@ -1839,6 +1955,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 			local name, partPosition = part.Name, part.Position
 			if damagePart(part, damage, push) then
 				broken += 1
+				current.broken[player] = (current.broken[player] or 0) + 1
 				if name == "window" then
 					glass = true
 				elseif name == "gold" then
@@ -1947,7 +2064,11 @@ function BuildingService.WorkerHit(player: Player, part: BasePart, damage: numbe
 	building.lastHitter = building.lastHitter or player
 	local inward = (building.plot.center - part.Position) * Vector3.new(1, 0, 1)
 	local push = ((inward.Magnitude > 0.1 and inward.Unit or Vector3.zAxis) + Vector3.new(0, 0.3, 0)) * 30
-	return damagePart(part, damage, push) and (building.contract.blockMoney or 1) or 0
+	if damagePart(part, damage, push) then
+		building.broken[player] = (building.broken[player] or 0) + 1
+		return building.contract.blockMoney or 1
+	end
+	return 0
 end
 
 -- Explosión de dinamita: efecto visual + daño en radio

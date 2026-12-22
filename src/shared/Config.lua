@@ -530,6 +530,23 @@ function Config.RebirthTheme(rebirths: number)
 	return rebirths > 0 and Config.RebirthThemes[(rebirths - 1) % #Config.RebirthThemes + 1] or nil
 end
 
+-- ROMPER CON AMIGOS (FriendService): ayudantes por obra, extra por ir juntos (0.15 = +15 %
+-- en el dinero de los bloques y en la paga del contrato) y segundos para aceptar
+Config.Crew = { MaxHelpers = 3, Bonus = 0.15, InviteSeconds = 30, MinShare = 0.05 }
+
+-- EDIFICIOS RAROS POR SORPRESA: a veces el contrato sale con otro aspecto, brillos,
+-- un cartel encima y más premio (reward = multiplica la paga del contrato y de cada bloque).
+-- floors = plantas de más (el gigante). Lo pinta BuildingService (makeRare).
+Config.RareBuildings = {
+	Chance = 0.08, -- 8 % de los edificios (nunca el primero de un jugador nuevo)
+	List = {
+		{ id = "gigante", name = "GIGANTE", icon = "🏢", reward = 2, floors = 2, color = Color3.fromRGB(255, 196, 40) },
+		{ id = "embrujado", name = "EMBRUJO", icon = "👻", reward = 3, color = Color3.fromRGB(140, 255, 120) },
+		{ id = "caramelo", name = "CARAMELO", icon = "🍬", reward = 3, color = Color3.fromRGB(255, 140, 200) },
+		{ id = "arcoiris", name = "ARCOÍRIS", icon = "🌈", reward = 4, color = Color3.fromRGB(150, 220, 255) },
+	},
+}
+
 -- Estrellas de rebirth: "⭐⭐", y a partir de 4, "⭐x4"
 function Config.RebirthStars(rebirths: number): string
 	return rebirths > 3 and "⭐x" .. rebirths or string.rep("⭐", rebirths)
@@ -704,9 +721,11 @@ Config.VipMoney = 1.1 -- y el pase VIP
 -- Al publicar, créalos en create.roblox.com (Productos de desarrollador) y pon aquí su número.
 --   share = dinero = esta parte de lo que paga tu contrato (así vale lo mismo al principio que al final)
 --   eggs/eggPower = huevos de regalo · luck = minutos de suerte · once = solo se puede comprar una vez
+--   random = da premios al azar (huevos o suerte): en los países donde eso no se puede
+--   comprar (PolicyService), ni se enseña ni se da (RewardService y Shop.client.lua)
 Config.DevProducts = {
-	{ key = "Inicio", id = 0, price = 49, icon = "🎁", name = "Pack de inicio", text = "Dinero, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, share = 20, eggs = 3, eggPower = 3, luck = 15 },
-	{ key = "Suerte", id = 0, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 minutos de suerte para los huevos", luck = 15 },
+	{ key = "Inicio", id = 0, price = 49, icon = "🎁", name = "Pack de inicio", text = "Dinero, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, share = 20, eggs = 3, eggPower = 3, luck = 15, random = true },
+	{ key = "Suerte", id = 0, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 minutos de suerte para los huevos", luck = 15, random = true },
 	{ key = "Dinero1", id = 0, price = 25, icon = "💵", name = "Saco de dinero", text = "Dinero para tu siguiente mazo", share = 15 },
 	{ key = "Dinero2", id = 0, price = 99, icon = "💰", name = "Caja de dinero", text = "Mucho dinero (x5 el saco)", share = 75 },
 	{ key = "Dinero3", id = 0, price = 299, icon = "🏦", name = "Cámara acorazada", text = "¡Montañas de dinero! (x20 el saco)", share = 300 },

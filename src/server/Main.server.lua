@@ -211,6 +211,27 @@ local function onPlayerAdded(player: Player)
 	AchievementService.Sync(player)
 	PetService.Sync(player)
 	WorkerService.Welcome(player) -- después de las mascotas: su bonus cuenta
+
+	-- Jugador nuevo: aparece directamente delante de su primer edificio y, solo la
+	-- primera vez, recibe 1 dinamita de regalo. En segundos ya está golpeando.
+	if profile.earned == 0 and profile.rebirths == 0 then
+		if not profile.starterGift then
+			profile.starterGift = true
+			DataService.AddItems(player, Config.Consumables[1].id, 1)
+			ToolService.RefreshTools(player)
+			task.delay(3, function()
+				ReplicatedStorage.Remotes.Notify:FireClient(player, "🎁 ¡Regalo de bienvenida: 1 DINAMITA! Está en tu barra de abajo")
+			end)
+		end
+		task.spawn(function()
+			local character = player.Character or player.CharacterAdded:Wait()
+			local root = character:WaitForChild("HumanoidRootPart", 10)
+			local target = root and player.Parent and BuildingService.GetPlotEntrance(player)
+			if target then
+				character:PivotTo(target)
+			end
+		end)
+	end
 end
 
 setupWorld()
@@ -238,6 +259,7 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 	end
 	local target = nil
 	if where == "plot" then
+		FriendService.LeaveCrew(player) -- volver a su obra = dejar de ayudar
 		target = BuildingService.GetPlotEntrance(player)
 	elseif where == "shop" then
 		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 - 7, 4, 0)

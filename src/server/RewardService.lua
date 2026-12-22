@@ -219,6 +219,17 @@ end
 	- cada compra se apunta (profile.codes["#compra:<id>"]) para no darla dos veces;
 	- solo se da por buena cuando se ha guardado; si no, Roblox lo volverá a intentar.
 ]]
+-- Premios al azar de pago (huevos, suerte): donde la ley no los deja comprar
+-- (PolicyService), ni se ofrecen ni se dan. Si falla la consulta, mejor no ofrecerlos.
+local PolicyService = game:GetService("PolicyService")
+local noRandom: { [Player]: boolean } = {}
+local function checkPolicy(player: Player)
+	local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+	local restricted = not ok or info.ArePaidRandomItemsRestricted == true
+	noRandom[player] = restricted or nil
+	player:SetAttribute("SinAzar", restricted or nil)
+end
+
 local function processReceipt(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	local profile = player and DataService.Get(player)
@@ -242,12 +253,15 @@ local function processReceipt(receipt)
 	end
 	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
 	local text = product.share and give(player, { money = product.share * contract.reward }, 1) or ""
-	if product.eggs then
+	if product.random and noRandom[player] then
+		-- No debería pasar (no se le ofrece): en vez del premio al azar, dinero
+		text = product.share and text or give(player, { money = 15 * contract.reward }, 1)
+	elseif product.eggs then
 		local egg = giftEgg(profile, product.eggPower)
 		PetService.GiveEggs(player, egg.id, product.eggs)
 		text ..= (text ~= "" and " · " or "") .. "+" .. product.eggs .. " " .. egg.name
 	end
-	if product.luck then
+	if product.luck and not (product.random and noRandom[player]) then
 		PetService.GiveLuck(player, product.luck * 60)
 		text ..= (text ~= "" and " · " or "") .. "🍀 " .. product.luck .. " min de suerte"
 	end
@@ -273,6 +287,13 @@ function RewardService.Start(refresh: (Player) -> ())
 		end
 	end
 	refreshTools = refresh
+	Players.PlayerAdded:Connect(checkPolicy)
+	Players.PlayerRemoving:Connect(function(player)
+		noRandom[player] = nil
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		task.spawn(checkPolicy, player)
+	end
 	Remotes.ClaimDaily.OnServerInvoke = claimDaily
 	Remotes.RedeemCode.OnServerInvoke = redeemCode
 	local claim = Instance.new("RemoteFunction")

@@ -143,6 +143,7 @@ function PetService.Hatch(player: Player, eggId, count): (boolean, any)
 	local before = Pets.Completed(profile.petsFound)
 	local luck = Pets.PlayerLuck(player)
 	profile.eggs[egg.id] = have > count and have - count or nil
+	DataService.LogFunnel(player, DataService.Funnel.FirstEgg)
 	local results = {}
 	for _ = 1, count do
 		local pet = Pets.Roll(egg, luck)
