@@ -301,22 +301,89 @@ player.AttributeChanged:Connect(function(name)
 		refresh()
 	end
 end)
--- Oferta del pack de inicio: una vez por partida, al llegar a Config.StarterOfferLevel
+-- OFERTA DE BIENVENIDA (pack de inicio): una sola vez por cuenta, con calma. Sale al
+-- acabar un contrato (cuando no estás golpeando), a partir de Config.StarterOfferLevel y
+-- tras unos minutos jugando, nunca en una cinemática ni con una ventana abierta.
+-- Se cierra con la X y luego sigue en la tienda ROBUX. Sin cuentas atrás ni precios inventados.
 local offered = false
-local function offerStarter()
-	if offered or player:GetAttribute("PackInicio") or player:GetAttribute("SinAzar") or (player:GetAttribute("Level") or 1) < Config.StarterOfferLevel then
-		return
-	end
+local sessionStart = os.clock()
+local function starterProduct()
 	for _, product in ipairs(Config.DevProducts) do
-		if product.key == "Inicio" and product.id ~= 0 then
-			offered = true
-			task.delay(4, function()
-				if not Ui.windowOpen() and not player:GetAttribute("PackInicio") then
-					MarketplaceService:PromptProductPurchase(player, product.id)
-				end
-			end)
+		if product.key == "Inicio" then
+			return product
 		end
 	end
+	return nil
+end
+local function showStarterOffer(product)
+	local gui = Ui.new("ScreenGui", nil, { Name = "DemoledoresOferta", ResetOnSpawn = false, DisplayOrder = 4 })
+	Ui.fit(gui)
+	local card = Ui.panel(gui, Ui.Colors.pink, 20, { Size = UDim2.fromOffset(420, 250), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52) })
+	Ui.outline(card, 4)
+	local scale = Ui.new("UIScale", card, { Scale = 0 })
+	game:GetService("TweenService"):Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	Ui.text(card, "🎁 PACK DE BIENVENIDA", { Size = UDim2.new(1, -70, 0, 34), Position = UDim2.fromOffset(16, 10), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(card, "Una ayuda para empezar fuerte. Solo se puede comprar una vez.", { Size = UDim2.new(1, -32, 0, 20), Position = UDim2.fromOffset(16, 46), TextXAlignment = Enum.TextXAlignment.Left })
+	local level = player:GetAttribute("Level") or 1
+	local contract = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
+	local items = {
+		{ "moneda", Ui.short(product.share * contract.reward * (player:GetAttribute("MoneyMultiplier") or 1)) .. " $" },
+		{ "huevo", "x" .. product.eggs .. " huevos buenos" },
+		{ "suerte", product.luck .. " min de SUERTE x2" },
+	}
+	for i, item in ipairs(items) do
+		local box = Ui.panel(card, Color3.fromRGB(40, 34, 80), 12, { Size = UDim2.fromOffset(122, 96), Position = UDim2.fromOffset(16 + (i - 1) * 132, 74) })
+		Ui.icon(box, item[1], { Size = UDim2.fromOffset(54, 54), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4) })
+		Ui.text(box, item[2], { Size = UDim2.new(1, -8, 0, 32), Position = UDim2.fromOffset(4, 60), TextWrapped = true })
+	end
+	local function close()
+		gui:Destroy()
+	end
+	Ui.button(card, "X", Ui.Colors.red, { Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -54, 0, 8) }, close)
+	local buy = Ui.button(card, "\u{E002} " .. product.price, Ui.Colors.green, { Size = UDim2.new(1, -150, 0, 50), Position = UDim2.new(0, 16, 1, -62) }, function()
+		if product.id ~= 0 then
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		end
+		close()
+	end)
+	if product.id == 0 then
+		buy.set("PRONTO", Ui.Colors.grey) -- aún no existe en Roblox: no se puede comprar
+	end
+	Ui.button(card, "Luego", Ui.Colors.dark, { Size = UDim2.fromOffset(118, 50), Position = UDim2.new(1, -134, 1, -62) }, close)
+	gui.Parent = player:WaitForChild("PlayerGui")
+	player:GetAttributeChangedSignal("Cine"):Connect(function()
+		if player:GetAttribute("Cine") and gui.Parent then
+			close()
+		end
+	end)
+end
+local function offerStarter()
+	local product = starterProduct()
+	if offered or not product or player:GetAttribute("PackInicio") or player:GetAttribute("OfertaVista") or player:GetAttribute("SinAzar") or player:GetAttribute("ModoPruebas") then
+		return
+	end
+	if (player:GetAttribute("Level") or 1) < Config.StarterOfferLevel or os.clock() - sessionStart < (RunService:IsStudio() and 20 or 240) then
+		return
+	end
+	if product.id == 0 and not RunService:IsStudio() then
+		return -- sin producto en Roblox, ni se enseña
+	end
+	offered = true
+	task.spawn(function()
+		-- Espera a que acabe la cinemática del contrato nuevo y no haya ventanas abiertas
+		repeat
+			task.wait(1)
+		until not player:GetAttribute("Cine") and not Ui.windowOpen()
+		task.wait(2)
+		if player:GetAttribute("PackInicio") or player:GetAttribute("Cine") then
+			return
+		end
+		local mark = Remotes:FindFirstChild("OfertaVista")
+		if mark then
+			mark:FireServer() -- no vuelve a salir nunca
+		end
+		showStarterOffer(product)
+	end)
 end
 player:GetAttributeChangedSignal("Level"):Connect(offerStarter)
 

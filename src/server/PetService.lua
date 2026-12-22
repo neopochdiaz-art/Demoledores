@@ -9,7 +9,6 @@
 	  unidades de cada uno) y "MascotasVistas" (ids que ya le han salido, con comas).
 ]]
 
-local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -92,7 +91,7 @@ end
 
 local function nearShop(player: Player): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and (root.Position - Pets.ShopPosition).Magnitude < 40
+	return root ~= nil and (root.Position - Pets.ShopPosition).Magnitude < Pets.PlazaRadius + 22 -- toda la plaza y el mostrador de Lola
 end
 
 -- Compra huevos en la tienda: van al inventario. Devuelve: éxito, mensaje

@@ -63,6 +63,27 @@ local function playedSeconds(player: Player, profile): number
 	return profile.giftSeconds
 end
 
+-- Qué trae el regalo de mañana (si mantienes la racha), con iconos y cantidades
+local function tomorrowText(player: Player, profile): string
+	local prize, bonus = Config.DailyPrize(profile.dailyStreak + 1)
+	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
+	local parts = { "💰 " .. Config.FormatMoney(math.floor(prize.share * contract.reward * bonus * DataService.GetMoneyMultiplier(player) + 0.5)) .. " $" }
+	for id, count in pairs(prize.items or {}) do
+		local cfg = Config.GetTool(id)
+		if cfg then
+			table.insert(parts, (cfg.emoji or "") .. " " .. cfg.name .. " x" .. math.floor(count * bonus + 0.5))
+		end
+	end
+	if prize.eggs then
+		table.insert(parts, "🥚 Huevos x" .. math.floor(prize.eggs * bonus + 0.5))
+	end
+	if prize.luck then
+		table.insert(parts, "🍀 " .. math.floor(prize.luck * bonus) .. " min de suerte")
+	end
+	return table.concat(parts, " · ")
+end
+
+local tomorrowAnnounced = setmetatable({}, { __mode = "k" })
 local announced = setmetatable({}, { __mode = "k" })
 
 -- Pone los atributos que ve la interfaz
@@ -104,6 +125,17 @@ function RewardService.Sync(player: Player)
 	end
 	player:SetAttribute("RegalosCobrados", table.concat(claimed, ","))
 	player:SetAttribute("PackInicio", profile.codes["#Inicio"] == true) -- ya ha comprado el pack de inicio
+	player:SetAttribute("OfertaVista", profile.codes["#OfertaVista"] == true)
+	-- A los 10 minutos de jugar, si ya ha cogido el de hoy, un aviso (una vez) de lo que trae mañana
+	if not tomorrowAnnounced[player] then
+		tomorrowAnnounced[player] = true
+		task.delay(600, function()
+			local now = DataService.Get(player)
+			if player.Parent and now and now.dailyDay >= today() then
+				Remotes.Notify:FireClient(player, "📅 Mañana te espera: " .. tomorrowText(player, now) .. " · ¡no pierdas la racha!")
+			end
+		end)
+	end
 end
 
 -- El huevo de regalo: "power" veces mejor que el que te tocaría por tu contrato
@@ -151,6 +183,7 @@ local function claimDaily(player: Player)
 	Remotes.Effects:FireClient(player, "buy")
 	local message = "🎁 Regalo del día " .. profile.dailyStreak .. ": " .. text
 	Remotes.Notify:FireClient(player, message)
+	Remotes.Notify:FireClient(player, "📅 Mañana te espera: " .. tomorrowText(player, profile))
 	task.spawn(DataService.Save, player)
 	return true, message
 end
@@ -301,6 +334,18 @@ function RewardService.Start(refresh: (Player) -> ())
 	claim.Name = "ClaimGift"
 	claim.OnServerInvoke = claimGift
 	claim.Parent = Remotes
+	-- La oferta de bienvenida se enseña una sola vez por cuenta
+	local offerSeen = Instance.new("RemoteEvent")
+	offerSeen.Name = "OfertaVista"
+	offerSeen.OnServerEvent:Connect(function(player: Player)
+		local profile = DataService.Get(player)
+		if profile and not profile.codes["#OfertaVista"] then
+			profile.codes["#OfertaVista"] = true
+			player:SetAttribute("OfertaVista", true)
+			DataService.MarkChanged(player)
+		end
+	end)
+	offerSeen.Parent = Remotes
 	Players.PlayerRemoving:Connect(function(player)
 		lastCode[player] = nil
 		announced[player] = nil

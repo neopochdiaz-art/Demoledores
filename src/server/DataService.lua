@@ -352,6 +352,12 @@ local function notifyChanged(player)
 	end
 end
 
+-- Quien entra por primera vez (sin datos guardados). Lo usa el premio por invitar.
+local isNew = setmetatable({}, { __mode = "k" })
+function DataService.IsNew(player: Player): boolean
+	return isNew[player] == true
+end
+
 function DataService.Load(player: Player)
 	while leaving[player.UserId] do
 		task.wait(0.1)
@@ -372,6 +378,7 @@ function DataService.Load(player: Player)
 		return nil -- el jugador se fue mientras cargábamos
 	end
 	profiles[player] = fromSaved(saved)
+	isNew[player] = saved == nil and not loadFailed[player] -- primera vez en el juego
 	DataService.LogFunnel(player, DataService.Funnel.Join)
 	return profiles[player]
 end

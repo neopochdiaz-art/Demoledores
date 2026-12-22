@@ -535,6 +535,9 @@ end
 -- ROMPER CON AMIGOS (FriendService): ayudantes por obra, extra por ir juntos (0.15 = +15 %
 -- en el dinero de los bloques y en la paga del contrato) y segundos para aceptar
 Config.Crew = { MaxHelpers = 3, Bonus = 0.15, InviteSeconds = 30, MinShare = 0.05 }
+-- Premio por invitar (ReferralService): si alguien entra por tu invitación, los dos ganáis
+-- huevos especiales. El invitado cobra tras jugar Minutes minutos su primera vez.
+Config.Referral = { Minutes = 5, Eggs = 2, EggPower = 3, MaxRewards = 25 }
 
 -- EDIFICIOS RAROS POR SORPRESA: a veces el contrato sale con otro aspecto, brillos,
 -- un cartel encima y más premio (reward = multiplica la paga del contrato y de cada bloque).

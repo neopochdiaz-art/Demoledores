@@ -20,6 +20,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Ui = require(Shared:WaitForChild("Ui"))
+local Pets = require(Shared:WaitForChild("Pets"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -117,7 +118,25 @@ Ui.outline(contractFrame, 4)
 local contractLabel = Ui.text(contractFrame, "Cargando obra...", { Size = UDim2.new(1, -180, 0, 26), Position = UDim2.fromOffset(14, 8), Font = Ui.TITLE, TextXAlignment = Enum.TextXAlignment.Left })
 local rewardLabel = Ui.text(contractFrame, "", { Size = UDim2.fromOffset(150, 26), Position = UDim2.new(1, -164, 0, 8), Font = Ui.TITLE, TextColor3 = Color3.fromRGB(255, 240, 120), TextXAlignment = Enum.TextXAlignment.Right })
 local progressBar = Ui.bar(contractFrame, Ui.Colors.green, { Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(12, 40) })
-local goalLabel = Ui.text(gui, "", { Size = UDim2.fromOffset(contractWidth + 60, 24), Position = topCenter(contractWidth + 60, isTouch and 74 or 88), TextColor3 = Ui.Colors.yellow })
+-- "¿QUÉ TOCA AHORA?": el siguiente objetivo, con su icono y una barrita
+local goalWidth = contractWidth + 40
+local goalFrame = Ui.new("Frame", gui, { Size = UDim2.fromOffset(goalWidth, 28), Position = topCenter(goalWidth, isTouch and 72 or 86), BackgroundColor3 = Color3.fromRGB(30, 28, 66), BackgroundTransparency = 0.25 })
+Ui.new("UICorner", goalFrame, { CornerRadius = UDim.new(0, 14) })
+local goalIcon = Ui.new("Frame", goalFrame, { Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(2, -1), BackgroundTransparency = 1 })
+local goalLabel = Ui.text(goalFrame, "", { Size = UDim2.new(1, -44, 0, 20), Position = UDim2.fromOffset(36, 1), TextColor3 = Ui.Colors.yellow, TextXAlignment = Enum.TextXAlignment.Left })
+local goalTrack = Ui.new("Frame", goalFrame, { Size = UDim2.new(1, -48, 0, 4), Position = UDim2.new(0, 36, 1, -6), BackgroundColor3 = Color3.fromRGB(70, 66, 110), BorderSizePixel = 0 })
+local goalFill = Ui.new("Frame", goalTrack, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.Colors.green, BorderSizePixel = 0 })
+local shownIcon = nil
+local function setGoal(icon: string, text: string, progress: number?)
+	goalLabel.Text = text
+	goalTrack.Visible = progress ~= nil
+	goalFill.Size = UDim2.fromScale(math.clamp(progress or 0, 0, 1), 1)
+	if icon ~= shownIcon then
+		shownIcon = icon
+		goalIcon:ClearAllChildren()
+		Ui.icon(goalIcon, icon, { Size = UDim2.fromScale(1, 1) })
+	end
+end
 
 Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: number, reward: number, rebirths: number?)
 	-- Con rebirths: sus estrellas delante
@@ -126,15 +145,6 @@ Remotes.BuildingProgress.OnClientEvent:Connect(function(name: string, percent: n
 	local value = math.clamp(percent / Config.Demolition.CompletePercent, 0, 1)
 	progressBar.set(value, math.floor(value * 100) .. "%")
 end)
-
-local function ownsBetterHammer(): boolean
-	for id in string.gmatch(player:GetAttribute("OwnedTools") or "", "[^,]+") do
-		if id ~= Config.Hammers[1].id then
-			return true
-		end
-	end
-	return false
-end
 
 -- Qué toca hacer ahora: siempre hay algo a la vista
 local function refreshLevel()
@@ -145,22 +155,53 @@ local function refreshLevel()
 	local hammer = Config.NextHammer(player:GetAttribute("OwnedTools"))
 	local missing = (player:GetAttribute("RebirthCost") or math.huge) - (player:GetAttribute("Money") or 0)
 	local money = player:GetAttribute("Money") or 0
+	local rebirths = player:GetAttribute("Rebirths") or 0
 	local ok, eggs = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Huevos") or "{}")
 	if not contract and missing <= 0 then
-		goalLabel.Text = "¡Ya puedes hacer REBIRTH!"
+		return setGoal("rebirth", "¡Ya puedes hacer REBIRTH!", 1)
 	elseif ok and type(eggs) == "table" and next(eggs) then
-		goalLabel.Text = "¡Tienes huevos sin abrir! Mira tu INVENTARIO"
-	elseif hammer and money >= Config.ToolPrice(hammer, player:GetAttribute("Rebirths") or 0) then
-		goalLabel.Text = "¡Ya puedes comprar el " .. hammer.name .. "! Ve a la TIENDA"
-	elseif hammer and contract and not ownsBetterHammer() then
-		goalLabel.Text = "Te faltan " .. formatMoney(Config.ToolPrice(hammer, player:GetAttribute("Rebirths") or 0) - money) .. " $ para el " .. hammer.name
+		return setGoal("huevo", "¡Tienes huevos sin abrir! Mira tu INVENTARIO")
+	end
+	local hammerPrice = hammer and Config.ToolPrice(hammer, rebirths)
+	if hammer and money >= hammerPrice then
+		return setGoal("mazo", "¡Ya puedes comprar el " .. hammer.name .. "! Ve a la TIENDA", 1)
+	end
+	-- Lo más cercano entre: el siguiente mazo, el siguiente huevo, el gimnasio y el rebirth
+	local best = nil
+	local function offer(icon: string, progress: number, text: string)
+		if not best or progress > best.progress then
+			best = { icon = icon, progress = progress, text = text }
+		end
+	end
+	if hammer and hammerPrice > 0 then
+		offer("mazo", money / hammerPrice, "Te faltan " .. formatMoney(hammerPrice - money) .. " $ para el " .. hammer.name)
+	end
+	for _, egg in ipairs(Pets.Eggs) do
+		if egg.rebirths <= rebirths and egg.price > money then
+			offer("huevo", money / egg.price * 0.95, "Te faltan " .. formatMoney(egg.price - money) .. " $ para el " .. egg.name)
+			break
+		end
+	end
+	local strength = player:GetAttribute("Stat_Fuerza") or 0
+	for _, station in ipairs(Config.Gym.Stations) do
+		if station.rebirths <= rebirths and station.strength > strength then
+			offer("pesa", strength / station.strength * 0.9, "Fuerza " .. strength .. "/" .. station.strength .. " para: " .. station.name .. " (GIMNASIO)")
+			break
+		end
+	end
+	if not contract then
+		offer("rebirth", money / (player:GetAttribute("RebirthCost") or math.huge), "Te faltan " .. formatMoney(missing) .. " $ para hacer REBIRTH")
+	end
+	if best and (best.progress >= 0.25 or not contract) then
+		return setGoal(best.icon, best.text, best.progress)
 	elseif contract then
-		goalLabel.Text = "Demuele: " .. contract.name .. " → serás " .. Config.GetRank(level + 1)
-	else
-		goalLabel.Text = "Te faltan " .. formatMoney(missing) .. " $ para hacer REBIRTH"
+		return setGoal("casa", "Demuele: " .. contract.name .. " → serás " .. Config.GetRank(level + 1))
+	end
+	if best then
+		setGoal(best.icon, best.text, best.progress)
 	end
 end
-for _, name in ipairs({ "Level", "Rank", "Money", "OwnedTools", "Huevos", "RebirthCost" }) do
+for _, name in ipairs({ "Level", "Rank", "Money", "OwnedTools", "Huevos", "RebirthCost", "Rebirths", "Stat_Fuerza" }) do
 	player:GetAttributeChangedSignal(name):Connect(refreshLevel)
 end
 refreshLevel()
@@ -383,11 +424,14 @@ end)
 local friends = Ui.menuTile(9, "amigos", "AMIGOS", Ui.Colors.blue, function()
 	local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
 	if ok and can then
+		showToast("👥 Si tu amigo entra por tu invitación, ¡los dos ganáis 🥚 x" .. Config.Referral.Eggs .. " huevos especiales!")
 		pcall(SocialService.PromptGameInvite, SocialService, player)
 	else
-		showToast("Con amigos en tu servidor ganas hasta +" .. Config.Friends.Max * 100 .. " % de dinero")
+		showToast("Con amigos en tu servidor ganas hasta +" .. Config.Friends.Max * 100 .. " % de dinero · Si entran por tu invitación, 🥚 x" .. Config.Referral.Eggs .. " para los dos")
 	end
 end)
+-- Premio por invitar (ReferralService): se ve en el propio botón
+Ui.text(friends.button, "🥚 x" .. Config.Referral.Eggs, { Size = UDim2.fromOffset(46, 20), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 4, 0, -6), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, ZIndex = 5 })
 local function refreshFriends()
 	local count = player:GetAttribute("Amigos") or 0
 	friends.set("+" .. math.floor(Config.FriendBonus(math.max(count, 1)) * 100 + 0.5) .. " %", count > 0 and Ui.Colors.green or Ui.Colors.blue)
@@ -452,7 +496,7 @@ player:GetAttributeChangedSignal("Cine"):Connect(function()
 	if not isTouch then
 		autoButton.button.Visible = show
 	end
-	goalLabel.Visible = show
+	goalFrame.Visible = show
 	-- En la de la tienda, nada: taparía los mazos y a Paco
 	local tour = player:GetAttribute("Cine") == "tienda"
 	moneyPill.Visible = not tour
