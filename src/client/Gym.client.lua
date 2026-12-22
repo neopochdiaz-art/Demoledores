@@ -74,6 +74,57 @@ player:GetAttributeChangedSignal("Puesto"):Connect(refresh)
 player:GetAttributeChangedSignal("PesaPuesta"):Connect(refresh)
 refresh()
 
+-- Cada repetición: COMBO en grande, la cámara tiembla un poco y sudas
+local comboText = Ui.text(gui, "", { Size = UDim2.fromOffset(260, 44), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -184), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow })
+local comboScale = Ui.new("UIScale", comboText)
+local shakeUntil = 0
+Remotes:WaitForChild("Effects").OnClientEvent:Connect(function(kind, xp, combo)
+	if kind ~= "gymrep" then
+		return
+	end
+	if combo >= 3 then
+		comboText.Text = "🔥 COMBO x" .. combo .. "  +" .. math.min(combo - 1, 50) .. " %"
+		comboText.TextColor3 = Ui.Colors.yellow:Lerp(Color3.fromRGB(255, 80, 200), math.min(combo, 50) / 50)
+		comboScale.Scale = 1.3
+		TweenService:Create(comboScale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	else
+		comboText.Text = ""
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local head = character and character:FindFirstChild("Head")
+	if humanoid then
+		shakeUntil = os.clock() + 0.18
+		task.spawn(function()
+			while os.clock() < shakeUntil do
+				humanoid.CameraOffset = Vector3.new(math.random(-10, 10), math.random(-10, 10), 0) / 70
+				task.wait()
+			end
+			humanoid.CameraOffset = Vector3.zero
+		end)
+	end
+	if head then
+		local sweat = head:FindFirstChild("Sudor")
+		if not sweat then
+			sweat = Instance.new("ParticleEmitter")
+			sweat.Name = "Sudor"
+			sweat.Enabled = false
+			sweat.Color = ColorSequence.new(Color3.fromRGB(170, 220, 255))
+			sweat.LightEmission = 0.4
+			sweat.Size = NumberSequence.new(0.18, 0.05)
+			sweat.Lifetime = NumberRange.new(0.4, 0.7)
+			sweat.Speed = NumberRange.new(3, 6)
+			sweat.SpreadAngle = Vector2.new(70, 70)
+			sweat.Acceleration = Vector3.new(0, -30, 0)
+			sweat.Parent = head
+		end
+		sweat:Emit(combo >= 10 and 6 or 3)
+	end
+end)
+player:GetAttributeChangedSignal("Puesto"):Connect(function()
+	comboText.Text = ""
+end)
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or not player:GetAttribute("Puesto") then
 		return

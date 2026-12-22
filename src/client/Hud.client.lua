@@ -150,10 +150,10 @@ local function refreshLevel()
 		goalLabel.Text = "¡Ya puedes hacer REBIRTH!"
 	elseif ok and type(eggs) == "table" and next(eggs) then
 		goalLabel.Text = "¡Tienes huevos sin abrir! Mira tu INVENTARIO"
-	elseif hammer and money >= hammer.price then
+	elseif hammer and money >= Config.ToolPrice(hammer, player:GetAttribute("Rebirths") or 0) then
 		goalLabel.Text = "¡Ya puedes comprar el " .. hammer.name .. "! Ve a la TIENDA"
 	elseif hammer and contract and not ownsBetterHammer() then
-		goalLabel.Text = "Te faltan " .. formatMoney(hammer.price - money) .. " $ para el " .. hammer.name
+		goalLabel.Text = "Te faltan " .. formatMoney(Config.ToolPrice(hammer, player:GetAttribute("Rebirths") or 0) - money) .. " $ para el " .. hammer.name
 	elseif contract then
 		goalLabel.Text = "Demuele: " .. contract.name .. " → serás " .. Config.GetRank(level + 1)
 	else
@@ -467,8 +467,8 @@ local function refreshShopSigns()
 					price.Text = "🔒 " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 					price.TextColor3 = Color3.fromRGB(150, 200, 255)
 				else
-					price.Text = formatMoney(cfg.price) .. " $"
-					price.TextColor3 = money >= cfg.price and Color3.fromRGB(255, 210, 60) or Color3.fromRGB(255, 110, 110)
+					price.Text = formatMoney(Config.ToolPrice(cfg, player:GetAttribute("Rebirths") or 0)) .. " $"
+					price.TextColor3 = money >= Config.ToolPrice(cfg, player:GetAttribute("Rebirths") or 0) and Color3.fromRGB(255, 210, 60) or Color3.fromRGB(255, 110, 110)
 				end
 			end
 		end

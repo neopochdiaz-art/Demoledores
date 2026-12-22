@@ -144,7 +144,8 @@ for k, row in ipairs(REBIRTH_HAMMERS) do
 	local hammer = tierStats(tier)
 	hammer.id, hammer.name, hammer.rebirths, hammer.look = row[1], row[2], row[3], row[5]
 	hammer.tier = tier
-	hammer.price = nice(2000 * 2.2 ^ (k - 1))
+	-- Base: 40 % de lo que costaría un mazo normal tan fuerte (luego sube con los rebirths: Config.ToolPrice)
+	hammer.price = nice(HAMMER_CURVE.firstPrice * HAMMER_CURVE.priceGrowth ^ (tier - 2) * 0.4)
 	hammer.look.headSize = hammer.look.headSize or headSizeFor(tier, hammer.look.shape)
 	table.insert(Config.Hammers, hammer)
 end
@@ -402,17 +403,26 @@ Config.Combo = {
 -- (Velocidad ya no existe: lo que tuviera una partida guardada se ignora.)
 Config.Stats = {
 	Order = { "Fuerza", "Resistencia" },
-	MaxLevel = 100,
+	MaxLevel = 200,
 	Info = {
 		Fuerza = { icon = "💪", how = "Entrena en el GIMNASIO, levanta la pesa y rompe bloques" },
 		Resistencia = { icon = "❤️", how = "Corre (Shift o el botón 🏃): sube sola" },
 	},
-	DamagePerStrength = 0.04, -- +4 % de daño por cada nivel de Fuerza
+	DamagePerStrength = 0.04, -- +4 % de daño por nivel de Fuerza...
+	StrengthBoost = 1.025, -- ...y desde el nivel 20, además ×1,025 por nivel (Config.StrengthMultiplier)
 	StaminaPerLevel = 5, -- +5 de stamina máxima por nivel de Resistencia
 	RegenPerLevel = 0.02, -- +2 % de recarga de stamina por nivel de Resistencia
 	XpPerBlock = 0.5, -- XP de Fuerza por bloque roto
 	XpPerSprintSecond = 1, -- XP de Resistencia por segundo esprintando
 }
+
+-- Cuánto multiplica tu Fuerza el daño (mazos, obreros...). Al principio sube poco a poco;
+-- luego mucho: con rebirths altos, sin entrenar en el gimnasio no se avanza.
+--   Fuerza 10 → x1,4 · 25 → x2,2 · 50 → x6 · 100 → x36 · 150 → x170 · 200 → x780
+function Config.StrengthMultiplier(level: number): number
+	local S = Config.Stats
+	return (1 + (level - 1) * S.DamagePerStrength) * S.StrengthBoost ^ math.max(0, level - 20)
+end
 
 -- XP necesaria para pasar del nivel "level" al siguiente
 function Config.XpToNext(level: number): number
@@ -433,11 +443,19 @@ Config.Sprint = {
 -- Rebirth: vuelves a empezar (dinero, mazos normales y contratos) a cambio de
 -- ganar más dinero para siempre y poder comprar los mazos de rebirth.
 -- Se conservan: mazos de rebirth, obreros, estadísticas, explosivos y récords.
+-- Dificultad (como los juegos grandes: el coste crece mucho más que lo que ganas):
+--   · cada rebirth los edificios son más duros (Hardness) y los mazos más caros
+--   · el multiplicador de dinero crece cada vez menos
+--   · la Fuerza del gimnasio es lo que te deja seguir avanzando
+-- Simulado: rebirth 1 ≈ 60 min, el 2 ≈ 25 min y luego cada uno un poco más largo.
 Config.Rebirth = {
-	MoneyBonus = 0.75, -- +75 % de dinero por cada rebirth
+	MoneyBonus = 0.6, -- dinero: x(1 + 0,6 × rebirths ^ 0,8) → x1,6 · x2,04 · x2,44 ... x4,8 con 10
+	MoneyCurve = 0.8,
 	XpBonus = 0.25, -- +25 % de XP de entrenamiento por cada rebirth
 	BaseCost = 300000, -- dinero que necesitas para el primer rebirth
-	CostGrowth = 1.25, -- cada rebirth cuesta esto × el anterior
+	CostGrowth = 1.8, -- cada rebirth cuesta esto × el anterior
+	FirstHardness = 2.4, -- con 1 rebirth, los bloques aguantan x2,4...
+	HardnessGrowth = 1.5, -- ...y cada rebirth más, x1,5 otra vez
 }
 
 -- Lo que cuesta hacer el rebirth número rebirths + 1
@@ -449,7 +467,30 @@ end
 
 -- Multiplicador de dinero según los rebirths
 function Config.MoneyMultiplier(rebirths: number): number
-	return 1 + rebirths * Config.Rebirth.MoneyBonus
+	local R = Config.Rebirth
+	return math.floor((1 + R.MoneyBonus * rebirths ^ R.MoneyCurve) * 100 + 0.5) / 100
+end
+
+-- Lo duros que son los edificios con esos rebirths (multiplica la vida de los bloques)
+function Config.RebirthHardness(rebirths: number): number
+	local R = Config.Rebirth
+	return rebirths <= 0 and 1 or math.floor(R.FirstHardness * R.HardnessGrowth ^ (rebirths - 1) * 10 + 0.5) / 10
+end
+
+-- El contrato tal y como se construye para alguien con esos rebirths (más duro)
+function Config.ContractFor(index: number, rebirths: number)
+	local contract = table.clone(Config.Contracts[math.clamp(index, 1, #Config.Contracts)])
+	contract.toughness = (contract.toughness or 1) * Config.RebirthHardness(rebirths)
+	return contract
+end
+
+-- Precio real de una herramienta: los mazos suben con tus rebirths (ganas más y los
+-- edificios son más duros, así que también cuestan más). El resto, su precio.
+function Config.ToolPrice(tool, rebirths: number?): number
+	if tool.kind ~= "hammer" or (tool.price or 0) == 0 or (rebirths or 0) <= 0 then
+		return tool.price or 0
+	end
+	return nice(tool.price * Config.MoneyMultiplier(rebirths :: number) * Config.RebirthHardness(rebirths :: number))
 end
 
 -- Cada rebirth cambia el estilo de los edificios. Al acabar la lista, vuelve al principio.

@@ -285,6 +285,32 @@ StatService.OnRebirth(function(player: Player)
 	BuildingService.AssignPlot(player)
 	BuildingService.SendProgressTo(player)
 	ToolService.RefreshTools(player)
+	-- Premio: huevos del mejor tipo que ya puedes abrir (más cuantos más rebirths) y suerte
+	local profile = DataService.Get(player)
+	if profile then
+		local best = Pets.Eggs[1]
+		for _, egg in ipairs(Pets.Eggs) do
+			if egg.rebirths <= profile.rebirths then
+				best = egg
+			end
+		end
+		local count = math.min(10, 2 + profile.rebirths)
+		PetService.GiveEggs(player, best.id, count)
+		PetService.GiveLuck(player, 10 * 60)
+		local news = {}
+		for _, hammer in ipairs(Config.Hammers) do
+			if hammer.rebirths == profile.rebirths then
+				table.insert(news, hammer.name)
+			end
+		end
+		task.delay(4, function()
+			ReplicatedStorage.Remotes.Notify:FireClient(player, "🎁 Premio de rebirth: " .. count .. " × " .. best.name .. " y 10 min de SUERTE")
+			if #news > 0 then
+				ReplicatedStorage.Remotes.Notify:FireClient(player, "🔨 ¡Nuevo en la TIENDA: " .. table.concat(news, " y ") .. "!")
+			end
+			ReplicatedStorage.Remotes.Notify:FireClient(player, "⚠️ Edificios x" .. Config.RebirthHardness(profile.rebirths) .. " más duros: ¡entrena FUERZA en el GIMNASIO!")
+		end)
+	end
 end)
 
 Players.PlayerAdded:Connect(onPlayerAdded)

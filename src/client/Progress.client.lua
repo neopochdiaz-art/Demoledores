@@ -139,7 +139,7 @@ local function refreshStats()
 		row.title.Text = string.upper(name) .. " · NIVEL " .. level
 		row.bar.set(maxed and 1 or xp / need, maxed and "MÁX" or math.floor(xp) .. " / " .. need .. " XP")
 		if name == "Fuerza" then
-			row.effect.Text = "+" .. math.floor((level - 1) * S.DamagePerStrength * 100 + 0.5) .. " % de daño"
+			row.effect.Text = "Daño x" .. (math.floor(Config.StrengthMultiplier(level) * 10 + 0.5) / 10)
 		else
 			row.effect.Text = "Estamina " .. (Config.Sprint.BaseStamina + (level - 1) * S.StaminaPerLevel) .. " · recarga +" .. math.floor((level - 1) * S.RegenPerLevel * 100 + 0.5) .. " %"
 		end
@@ -195,7 +195,7 @@ for i, icon in ipairs({ "rayo", "mazo", "casco", "mascota" }) do
 	Ui.icon(card, icon, { Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(6, 5) })
 	benefits[i] = Ui.text(card, "", { Size = UDim2.new(1, -70, 0, 42), Position = UDim2.fromOffset(60, 8), TextWrapped = true, TextXAlignment = LEFT })
 end
-Ui.text(body, "Vuelves a la Caseta, sin dinero ni mazos normales. Todo lo demás te lo quedas.", { Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 248), TextColor3 = Color3.fromRGB(255, 170, 160) })
+local warning = Ui.text(body, "", { Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 248), TextColor3 = Color3.fromRGB(255, 170, 160) })
 local contractBar = Ui.bar(body, Ui.Colors.orange, { Size = UDim2.new(1, -40, 0, 32), Position = UDim2.fromOffset(20, 280) })
 local costBar = Ui.bar(body, Ui.Colors.yellow, { Size = UDim2.new(1, -40, 0, 32), Position = UDim2.fromOffset(20, 322) })
 
@@ -208,9 +208,16 @@ local function refreshRebirth()
 	nowText.Text = "x" .. Config.MoneyMultiplier(rebirths)
 	afterText.Text = "x" .. Config.MoneyMultiplier(rebirths + 1)
 	benefits[1].Text = "Entrenas un " .. math.floor(Config.Rebirth.XpBonus * (rebirths + 1) * 100 + 0.5) .. " % más rápido"
-	benefits[2].Text = "Mazos de rebirth y edificios de " .. Config.RebirthTheme(rebirths + 1).name
+	local news = 0
+	for _, hammer in ipairs(Config.Hammers) do
+		if hammer.rebirths == rebirths + 1 then
+			news += 1
+		end
+	end
+	benefits[2].Text = (news > 0 and "¡" .. news .. " mazo" .. (news == 1 and "" or "s") .. " nuevo" .. (news == 1 and "" or "s") .. "! " or "") .. "Edificios de " .. Config.RebirthTheme(rebirths + 1).name
+	warning.Text = "Vuelves a la Caseta sin dinero ni mazos normales · edificios x" .. Config.RebirthHardness(rebirths + 1) .. " más duros"
 	benefits[3].Text = table.find(Config.WorkerRules.ExtraAtRebirths, rebirths + 1) and "¡Sitio para un obrero más!" or "Te quedas todos tus obreros"
-	benefits[4].Text = "Te quedas mascotas, huevos, pesas y stats"
+	benefits[4].Text = "Premio: " .. math.min(10, 3 + rebirths) .. " huevos y 10 min de suerte"
 	local total = #Config.Contracts
 	local done = math.min(level - 1, total)
 	contractBar.set(done / total, done >= total and "¡" .. Config.Contracts[total].name .. " demolido!" or "Contratos: " .. done .. " / " .. total, done >= total and Ui.Colors.green or Ui.Colors.orange)

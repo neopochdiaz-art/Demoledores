@@ -1051,10 +1051,25 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		scale.Scale = 0.3
 		scale.Parent = banner
 		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit() }):Play()
-		task.delay(1.8, function()
+		local stay = kind == "rebirth" and 3.6 or 1.8
+		task.delay(stay, function()
 			TweenService:Create(banner, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		end)
-		Debris:AddItem(banner, 2.3)
+		Debris:AddItem(banner, stay + 0.5)
+		if kind == "rebirth" then
+			-- Debajo: lo que cambia (más dinero, pero edificios más duros)
+			local rebirths = ...
+			local sub = makeLabel({
+				Size = UDim2.fromOffset(620, 36),
+				Position = UDim2.new(0.5, 0, (fit() < 1 and 0.4 or 0.32) + 0.09, 0),
+				Text = "💰 Dinero x" .. Config.MoneyMultiplier(rebirths) .. "   ·   🏚️ Edificios x" .. Config.RebirthHardness(rebirths) .. " más duros",
+				TextColor3 = Color3.fromRGB(255, 225, 120),
+			})
+			task.delay(stay, function()
+				TweenService:Create(sub, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			end)
+			Debris:AddItem(sub, stay + 0.5)
+		end
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root then
@@ -1069,9 +1084,26 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 				SpreadAngle = Vector2.new(180, 180),
 			}, kind == "rebirth" and 160 or 50)
 			if kind == "rebirth" then
-				flash(Color3.fromRGB(150, 235, 255), 0.35)
-				confetti(90)
-				addShake(1.2)
+				-- Tres oleadas de fuegos artificiales de colores
+				flash(Color3.fromRGB(150, 235, 255), 0.5)
+				addShake(2)
+				for wave = 1, 3 do
+					task.delay((wave - 1) * 0.7, function()
+						confetti(wave == 1 and 160 or 90)
+						local spot = root.Position + Vector3.new(math.random(-6, 6), 8 + wave * 3, math.random(-6, 6))
+						local _, sky = anchorAt(spot, 3)
+						burst(sky, {
+							Texture = SPARK,
+							Color = ColorSequence.new(Color3.fromHSV(math.random(), 0.6, 1)),
+							LightEmission = 1,
+							Size = NumberSequence.new(1.1, 0),
+							Lifetime = NumberRange.new(0.8, 1.6),
+							Speed = NumberRange.new(18, 34),
+							SpreadAngle = Vector2.new(180, 180),
+						}, 140)
+						playSound(root, Config.Sounds.Sparkle, 0.7, 0.8 + wave * 0.15)
+					end)
+				end
 			end
 			playSound(root, (kind == "rebirth" or kind == "golden") and Config.Sounds.LevelUp or Config.Sounds.Sparkle, 0.8, 1)
 		end

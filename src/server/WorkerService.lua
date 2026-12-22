@@ -111,7 +111,7 @@ local function step(player: Player, crew, slot: number, tier: number, from: Vect
 	-- El daño llega cuando baja el mazo
 	task.delay(W.SwingDelay, function()
 		local strength = DataService.GetStatLevel(player, "Fuerza")
-		local damage = (cfg.damage + cfg.share * bestHammer(player)) * (1 + (strength - 1) * Config.Stats.DamagePerStrength)
+		local damage = (cfg.damage + cfg.share * bestHammer(player)) * Config.StrengthMultiplier(strength)
 		local money = BuildingService.WorkerHit(player, job.part, damage)
 		if money > 0 then
 			-- Sin combo ni XP de Fuerza: eso se gana golpeando tú
@@ -149,9 +149,9 @@ end
 -- Dinero por segundo que sacan los obreros de un jugador en su contrato de ahora
 -- (sin los multiplicadores de dinero)
 local function moneyPerSecond(player: Player, profile): number
-	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
+	local contract = Config.ContractFor(profile.level, profile.rebirths)
 	local health = Config.Offline.BlockHealth * (contract.toughness or 1)
-	local strength = 1 + (DataService.GetStatLevel(player, "Fuerza") - 1) * Config.Stats.DamagePerStrength
+	local strength = Config.StrengthMultiplier(DataService.GetStatLevel(player, "Fuerza"))
 	local hammer = bestHammer(player)
 	local total = 0
 	for slot = 1, math.min(#profile.workers, Config.MaxWorkers(player)) do

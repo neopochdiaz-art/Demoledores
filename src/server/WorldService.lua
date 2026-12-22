@@ -520,6 +520,10 @@ local function isClear(x: number, z: number): boolean
 	if math.abs(z) > 44 then
 		return false -- parcelas
 	end
+	local gym, half = Config.Gym.Position, Config.Gym.Size / 2 + Vector3.new(3, 0, 3)
+	if math.abs(x - gym.X) < half.X and math.abs(z - gym.Z) < half.Z then
+		return false -- el gimnasio
+	end
 	for _, r in ipairs(CLEAR) do
 		if x > r[1] and x < r[2] and z > r[3] and z < r[4] then
 			return false
@@ -552,9 +556,7 @@ local function buildNature(world)
 			model(nature, "Arbusto", CFrame.new(x, -0.3, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0), random:NextNumber(0.6, 1))
 		end
 	end
-	for _, spot in ipairs({ { -100, 14 }, { -100, -14 }, { -90, 17 }, { -90, -17 } }) do
-		buildTree(nature, spot[1], spot[2])
-	end
+	-- (los 4 árboles de aquí al lado ya no: ahí está el gimnasio)
 end
 
 local function buildPalm(parent, x: number, z: number)

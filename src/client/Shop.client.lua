@@ -85,7 +85,8 @@ local function refresh()
 		elseif cfg.rebirths > rebirths then
 			card.button.set("🔒 " .. cfg.rebirths .. " REBIRTH" .. (cfg.rebirths == 1 and "" or "S"), Ui.Colors.grey)
 		else
-			card.button.set(Ui.short(cfg.price) .. " $", money >= cfg.price and Ui.Colors.green or Ui.Colors.red)
+			local price = Config.ToolPrice(cfg, rebirths)
+			card.button.set(Ui.short(price) .. " $", money >= price and Ui.Colors.green or Ui.Colors.red)
 		end
 		card.edge.Color = carried == id and Ui.Colors.green or Ui.OUTLINE
 		card.edge.Thickness = carried == id and 5 or 3

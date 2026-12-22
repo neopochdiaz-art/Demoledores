@@ -1292,7 +1292,8 @@ local function spawnNext(plot)
 	local rebirths = profile and profile.rebirths or 0
 	local style = Config.RebirthTheme(rebirths)
 	local withChest = math.random() < Config.Chest.Chance
-	use(build(Config.Contracts[index], plot, style and THEMES[style.id], withChest))
+	-- Con cada rebirth, el mismo contrato es más duro (Config.RebirthHardness)
+	use(build(Config.ContractFor(index, rebirths), plot, style and THEMES[style.id], withChest))
 	plot.building = current
 	current.rebirths = rebirths
 	current.index = index

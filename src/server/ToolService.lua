@@ -604,7 +604,7 @@ local function onSwing(player: Player, target)
 	if cfg.damage then
 		local strength = DataService.GetStatLevel(player, "Fuerza")
 		cfg = table.clone(cfg)
-		cfg.damage *= 1 + (strength - 1) * Config.Stats.DamagePerStrength
+		cfg.damage *= Config.StrengthMultiplier(strength)
 		if cfg.kind == "hammer" and math.random() < Config.Crit.Chance then
 			cfg.crit = true
 			cfg.damage *= Config.Crit.Multiplier
@@ -686,8 +686,9 @@ function ToolService.Buy(player: Player, toolId, count)
 		if cfg.rebirths > profile.rebirths then
 			return false, "🔒 Necesitas " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 		end
-		if not DataService.SpendMoney(player, cfg.price) then
-			return false, "Te faltan " .. Config.FormatMoney(cfg.price - profile.money) .. " $ para el " .. cfg.name
+		local price = Config.ToolPrice(cfg, profile.rebirths)
+		if not DataService.SpendMoney(player, price) then
+			return false, "Te faltan " .. Config.FormatMoney(price - profile.money) .. " $ para el " .. cfg.name
 		end
 		-- Si es mejor que el que lleva, se lo pone
 		local carried = ToolService.CarriedHammer(profile)
