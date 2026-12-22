@@ -1103,9 +1103,14 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		}):Play()
 		Debris:AddItem(float, 1)
 	elseif kind == "statup" or kind == "rebirth" or kind == "golden" or kind == "achievement" or kind == "lucky" or kind == "eggcomplete" or kind == "petjackpot" then
-		local turn = math.max(os.clock(), bannerFreeAt)
-		bannerFreeAt = turn + 2.2
-		task.wait(turn - os.clock())
+		-- De uno en uno, y ni encima de una cinemática ni de un aviso (Hud): espera su turno.
+		-- (Comprobar y apuntar el turno va sin esperas entre medias: dos no salen a la vez)
+		local waitUntil = os.clock() + 30
+		while (os.clock() < bannerFreeAt or player:GetAttribute("Cine") or player:GetAttribute("Aviso")) and os.clock() < waitUntil do
+			task.wait(0.15)
+		end
+		bannerFreeAt = os.clock() + (kind == "rebirth" and 4 or 2.2)
+		player:SetAttribute("Cartel", true) -- y los avisos esperan a que se vaya este
 		local text
 		local color = kind == "rebirth" and Color3.fromRGB(120, 230, 255) or Color3.fromRGB(255, 170, 60)
 		if kind == "lucky" then
@@ -1148,6 +1153,11 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			TweenService:Create(banner, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		end)
 		Debris:AddItem(banner, stay + 0.5)
+		task.delay(stay + 0.4, function()
+			if os.clock() >= bannerFreeAt - 0.05 then -- si no viene otro detrás
+				player:SetAttribute("Cartel", nil)
+			end
+		end)
 		if kind == "rebirth" then
 			-- Debajo: lo que cambia (más dinero, pero edificios más duros)
 			local rebirths = ...

@@ -262,7 +262,8 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 		FriendService.LeaveCrew(player) -- volver a su obra = dejar de ayudar
 		target = BuildingService.GetPlotEntrance(player)
 	elseif where == "shop" then
-		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 - 7, 4, 0)
+		-- Justo dentro de la puerta, mirando a la escalera (fuera, la cámara chocaba con la fachada)
+		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 + 5, 4, 0)
 		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
 	elseif where == "pets" then
 		-- Dentro de la tienda, delante de los huevos, mirando al mostrador de Lola

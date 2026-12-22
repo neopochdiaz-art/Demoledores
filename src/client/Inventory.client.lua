@@ -119,7 +119,7 @@ do
 	local panel = EggPanel.new(page, { Size = UDim2.new(0, 366, 1.11, 0), Position = UDim2.new(1, -330, 0, 0) })
 	-- Esta ficha es más baja que la de la tienda: todo un poco más junto
 	Ui.new("UIScale", panel.frame, { Scale = 0.9 })
-	local empty = Ui.text(page, "Aún no tienes huevos.\n¡Ve a la Tienda de huevos y habla con Lola!", { Size = UDim2.new(0.8, 0, 0, 70), Position = UDim2.new(0.1, 0, 0.2, 0) })
+	local empty = Ui.text(page, "Aún no tienes huevos.\n¡Ve a la TIENDA (zona de huevos) y habla con Lola!", { Size = UDim2.new(0.8, 0, 0, 70), Position = UDim2.new(0.1, 0, 0.2, 0) })
 	local travel = Ui.button(page, "IR A LA TIENDA", Ui.Colors.pink, { Size = UDim2.fromOffset(280, 60), Position = UDim2.new(0.5, -140, 0.44, 0) }, function()
 		window.close()
 		Remotes:WaitForChild("Teleport"):FireServer("pets")
@@ -220,7 +220,7 @@ do
 		panel.frame.Visible = selectedEgg ~= nil
 		local auto = readSet("AutoBorrar")
 		for rarity, item in pairs(toggles) do
-			item.set((auto[rarity] and "✔ " or "") .. Pets.Rarities[rarity].name, auto[rarity] and Ui.Colors.red or Ui.Colors.dark)
+			item.set((auto[rarity] and "✅ " or "") .. Pets.Rarities[rarity].name, auto[rarity] and Ui.Colors.red or Ui.Colors.dark)
 		end
 		if selectedEgg then
 			local count = owned[selectedEgg.id]
@@ -429,7 +429,7 @@ do
 				item.card.LayoutOrder = i
 				item.info.Text = percent(entry.bonus)
 				item.corner.Text = #entry.uids > 1 and "x" .. #entry.uids or ""
-				item.worn.Text = #entry.on > 0 and "✔" .. (#entry.on > 1 and " " .. #entry.on or "") or ""
+				item.worn.Text = #entry.on > 0 and "✅" .. (#entry.on > 1 and " " .. #entry.on or "") or ""
 				mark(item, entry.key == selected or #entry.on > 0, entry.key == selected and Ui.Colors.yellow or Ui.Colors.green)
 				if made >= 6 then -- unas pocas por fotograma: que no se note el tirón
 					made = 0
@@ -554,7 +554,7 @@ do
 			if item then
 				local on = cfg.id == carried
 				item.card.Visible = owned[cfg.id] == true
-				item.state.Text = on and "✔ LO LLEVAS" or "LLEVAR"
+				item.state.Text = on and "✅ LO LLEVAS" or "LLEVAR"
 				item.state.TextColor3 = on and Color3.fromRGB(170, 255, 140) or Color3.new(1, 1, 1)
 				item.edge.Color = on and Ui.Colors.green or Ui.OUTLINE
 				item.edge.Thickness = on and 5 or 3

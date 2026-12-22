@@ -94,3 +94,7 @@ local function refresh()
 end
 player:GetAttributeChangedSignal("AyudandoA"):Connect(refresh)
 refresh()
+-- En las cinemáticas no se ve nada de esto
+player:GetAttributeChangedSignal("Cine"):Connect(function()
+	gui.Enabled = not player:GetAttribute("Cine")
+end)

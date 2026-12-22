@@ -4,7 +4,7 @@
 	- Arriba, en el centro: contrato actual con barra de demolición y qué toca hacer
 	- Derecha: viajes (MI OBRA, TIENDA y HUEVOS) y los eventos (hora dorada y de la suerte)
 	- Avisos que entran botando
-	Además actualiza los carteles de la tienda ("✔ Tuyo") y hace girar el escaparate.
+	Además actualiza los carteles de la tienda ("✅ Tuyo") y hace girar el escaparate.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -224,7 +224,8 @@ eventPill("suerte", 2, function(now: number)
 end)
 
 ------------------------------------------------------------------
--- Avisos: entran botando, uno debajo de otro (3 como mucho)
+-- Avisos: EN COLA, de uno en uno, sin taparse. Esperan mientras hay una cinemática
+-- (atributo Cine) o el aviso de bienvenida (AvisoFijo)
 ------------------------------------------------------------------
 
 -- Van en su propia capa: si no, una ventana abierta los taparía
@@ -234,7 +235,8 @@ toastGui.Parent = gui.Parent
 local toasts = Ui.new("Frame", toastGui, { Size = UDim2.fromOffset(600, 170), Position = isTouch and topCenter(600, 134) or UDim2.new(0.5, -300, 0, 156), BackgroundTransparency = 1 })
 Ui.new("UIListLayout", toasts, { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder })
 local toastOrder = 0
-local active = {} -- avisos en pantalla, del más viejo al más nuevo
+local active = {} -- el aviso en pantalla (como mucho uno)
+local queue = {} -- los que esperan su turno
 
 local function hideToast(item)
 	local index = table.find(active, item)
@@ -244,8 +246,20 @@ local function hideToast(item)
 		task.delay(0.2, item.frame.Destroy, item.frame)
 	end
 end
+local function displayToast(text: string, seconds: number)
+	local bad = string.find(text, "^Te faltan") or string.find(text, "🔒") or string.find(text, "^Solo") or string.find(text, "^Ve a")
+	toastOrder += 1
+	local frame = Ui.panel(toasts, bad and Ui.Colors.red or Ui.Colors.purple, 14, { Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = toastOrder })
+	Ui.outline(frame, 4)
+	Ui.new("UIPadding", frame, { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) })
+	Ui.text(frame, text, { Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 22 })
+	local item = { frame = frame, text = text, scale = Ui.new("UIScale", frame, { Scale = 0.3 }), hideAt = os.clock() + seconds }
+	table.insert(active, item)
+	TweenService:Create(item.scale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	return item
+end
 local function showToast(text: string)
-	-- El mismo aviso otra vez: solo bota
+	-- El mismo aviso otra vez: si se ve, solo bota; si ya espera, no se repite
 	for _, item in ipairs(active) do
 		if item.text == text then
 			item.scale.Scale = 1.15
@@ -254,25 +268,31 @@ local function showToast(text: string)
 			return
 		end
 	end
-	local bad = string.find(text, "^Te faltan") or string.find(text, "🔒") or string.find(text, "^Solo") or string.find(text, "^Ve a")
-	toastOrder += 1
-	local frame = Ui.panel(toasts, bad and Ui.Colors.red or Ui.Colors.purple, 14, { Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = toastOrder })
-	Ui.outline(frame, 4)
-	Ui.new("UIPadding", frame, { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) })
-	Ui.text(frame, text, { Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 22 })
-	local item = { frame = frame, text = text, scale = Ui.new("UIScale", frame, { Scale = 0.3 }), hideAt = os.clock() + 3 }
-	table.insert(active, item)
-	TweenService:Create(item.scale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	if #active > 3 then
-		hideToast(active[1])
+	if table.find(queue, text) then
+		return
 	end
-	task.spawn(function()
-		while os.clock() < item.hideAt do
-			task.wait(0.2)
-		end
-		hideToast(item)
-	end)
+	table.insert(queue, text)
+	if #queue > 8 then
+		table.remove(queue, 1) -- demasiados: los más viejos ya no importan
+	end
 end
+task.spawn(function()
+	while true do
+		task.wait(0.15)
+		if #queue > 0 and not player:GetAttribute("Cine") and not player:GetAttribute("AvisoFijo") and not player:GetAttribute("Cartel") then
+			local text = table.remove(queue, 1)
+			player:SetAttribute("Aviso", true) -- los carteles grandes (Effects) esperan
+			-- Con cola, cada uno dura algo menos
+			local item = displayToast(text, #queue >= 2 and 2.2 or 3)
+			while os.clock() < item.hideAt and not player:GetAttribute("Cine") do
+				task.wait(0.15)
+			end
+			hideToast(item)
+			player:SetAttribute("Aviso", nil)
+			task.wait(0.25)
+		end
+	end
+end)
 Remotes.Notify.OnClientEvent:Connect(showToast)
 
 ------------------------------------------------------------------
@@ -428,7 +448,7 @@ RunService.Heartbeat:Connect(function()
 end)
 
 ------------------------------------------------------------------
--- Tienda: carteles "✔ Tuyo" y escaparate girando
+-- Tienda: carteles "✅ Tuyo" y escaparate girando
 ------------------------------------------------------------------
 
 local function ownedSet()
@@ -460,7 +480,7 @@ local function refreshShopSigns()
 			local price = billboard:FindFirstChild("Precio")
 			if price and cfg then
 				if owned[id] then
-					price.Text = "✔ TUYO"
+					price.Text = "✅ TUYO"
 					price.TextColor3 = Color3.fromRGB(120, 255, 120)
 				elseif cfg.kind == "consumable" then
 					local have = player:GetAttribute("Item_" .. id) or 0

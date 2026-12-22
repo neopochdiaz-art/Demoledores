@@ -55,18 +55,20 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "DemoledoresBienvenida"
 gui.DisplayOrder = 5
 gui.ResetOnSpawn = false
+Ui.fit(gui) -- mismo tamaño y sitio que los avisos (Hud), también en el móvil
 local banner = Ui.panel(gui, Ui.Colors.orange, 18, {
 	AnchorPoint = Vector2.new(0.5, 0),
-	Size = UDim2.fromOffset(460, 92),
-	Position = UDim2.new(0.5, 0, 0, Ui.isTouch and 150 or 176),
+	Size = UDim2.fromOffset(440, 84),
+	Position = Ui.isTouch and UDim2.new(0.4, 190, 0, 134) or UDim2.new(0.5, 0, 0, 156),
 })
 Ui.outline(banner, 4)
-Ui.icon(banner, "mazo", { Size = UDim2.fromOffset(76, 76), Position = UDim2.fromOffset(8, 8) }, true)
-Ui.text(banner, "¡BIENVENIDO, DEMOLEDOR!", { Size = UDim2.new(1, -100, 0, 38), Position = UDim2.fromOffset(92, 8), Font = Ui.TITLE })
-Ui.text(banner, Ui.isTouch and "Toca tu edificio para romperlo y ganar dinero" or "Haz clic en tu edificio para romperlo y ganar dinero", { Size = UDim2.new(1, -104, 0, 36), Position = UDim2.fromOffset(92, 48), TextWrapped = true })
+Ui.icon(banner, "mazo", { Size = UDim2.fromOffset(68, 68), Position = UDim2.fromOffset(8, 8) }, true)
+Ui.text(banner, "¡BIENVENIDO, DEMOLEDOR!", { Size = UDim2.new(1, -96, 0, 34), Position = UDim2.fromOffset(84, 8), Font = Ui.TITLE })
+Ui.text(banner, Ui.isTouch and "Toca tu edificio para romperlo y ganar dinero" or "Haz clic en tu edificio para romperlo y ganar dinero", { Size = UDim2.new(1, -96, 0, 32), Position = UDim2.fromOffset(84, 44), TextWrapped = true })
 local pop = Ui.new("UIScale", banner, { Scale = 0 })
 TweenService:Create(pop, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 gui.Parent = playerGui
+player:SetAttribute("AvisoFijo", true) -- mientras se ve, los avisos (Hud) esperan su turno
 
 local gone = false
 local function hide()
@@ -74,6 +76,7 @@ local function hide()
 		return
 	end
 	gone = true
+	player:SetAttribute("AvisoFijo", nil)
 	local tween = TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 })
 	tween.Completed:Once(function()
 		gui:Destroy()

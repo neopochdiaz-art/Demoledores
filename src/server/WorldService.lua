@@ -360,7 +360,7 @@ local function buildPlaza(world)
 	-- Farolas de los paseos
 	for _, side in ipairs({ -1, 1 }) do
 		for _, x in ipairs({ -88, -52, -15, 15, 52, 88 }) do
-			if x < 80 then -- ahí está la tienda de huevos
+			if x < 20 then -- a la derecha está la tienda grande (con los huevos dentro)
 				plazaLamp(plaza, x, side * 26.5)
 			end
 		end
@@ -450,7 +450,7 @@ local function buildPlaza(world)
 
 	-- Jardineras con flores junto a la plaza
 	for _, side in ipairs({ -1, 1 }) do
-		for _, x in ipairs({ -70, -34, 34 }) do
+		for _, x in ipairs({ -70, -34 }) do -- en x = 34 ya está la tienda
 			local box = group(plaza, "Jardinera")
 			block(box, Vector3.new(13, 1.2, 3.4), CFrame.new(x, 0.6, side * 25), Color3.fromRGB(225, 215, 198), M.Marble, true, true)
 			block(box, Vector3.new(12.4, 0.3, 2.8), CFrame.new(x, 1.15, side * 25), Color3.fromRGB(95, 70, 50), M.Ground)

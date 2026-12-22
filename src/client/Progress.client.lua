@@ -376,9 +376,10 @@ local function refreshGifts()
 	local _, bonus = Config.DailyPrize(current)
 	local today = (current - 1) % #Config.Daily + 1
 	local contractNow = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
-	weekText.Text = "Racha: " .. streak .. " días" .. (bonus > 1 and "  ·  ¡Semana " .. math.floor((current - 1) / #Config.Daily) + 1 .. ": premios x" .. bonus .. "!" or "  ·  ¡El día 7 es el gordo!")
+	weekText.Text = "Racha: " .. streak .. (streak == 1 and " día" or " días") .. (bonus > 1 and "  ·  ¡Semana " .. math.floor((current - 1) / #Config.Daily) + 1 .. ": premios x" .. bonus .. "!" or "  ·  ¡El día 7 es el gordo!")
 	local S = Config.GymStreak
-	gymText.Text = "🏋️ Racha de gimnasio: " .. (player:GetAttribute("GymStreak") or 0) .. " días · hoy " .. (player:GetAttribute("GymDone") and "✔" or math.min(player:GetAttribute("GymReps") or 0, S.Reps) .. "/" .. S.Reps .. " repeticiones")
+	local gymStreak = player:GetAttribute("GymStreak") or 0
+	gymText.Text = "🏋️ Racha de gimnasio: " .. gymStreak .. (gymStreak == 1 and " día" or " días") .. " · hoy " .. (player:GetAttribute("GymDone") and "¡hecho!" or math.min(player:GetAttribute("GymReps") or 0, S.Reps) .. "/" .. S.Reps .. " repeticiones")
 	for i, day in ipairs(days) do
 		day.amount.Text = "+" .. Ui.short(day.prize.share * contractNow.reward * multiplier * bonus) .. " $"
 		local isToday = i == today

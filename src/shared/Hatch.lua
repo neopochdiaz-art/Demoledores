@@ -17,6 +17,16 @@ local Hatch = {}
 local player = Players.LocalPlayer
 
 local gui = Ui.new("ScreenGui", nil, { Name = "DemoledoresHuevo", DisplayOrder = 15, IgnoreGuiInset = true, ResetOnSpawn = false, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+-- Abriendo huevos cuenta como cinemática (atributo Cine): se esconden la barra de abajo,
+-- los botones y los avisos esperan a que acabe
+local function setOpen(on: boolean)
+	gui.Enabled = on
+	if on and not player:GetAttribute("Cine") then
+		player:SetAttribute("Cine", "huevo")
+	elseif not on and player:GetAttribute("Cine") == "huevo" then
+		player:SetAttribute("Cine", nil)
+	end
+end
 local shade = Ui.new("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0 })
 local stopped = false
 local stopButton = Ui.button(gui, "PARAR", Ui.Colors.red, { Size = UDim2.fromOffset(220, 60), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Visible = false, ZIndex = 8 }, function()
@@ -48,7 +58,7 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 	busy = true
 	stopped = false
 	player:SetAttribute("Ventana", "huevo") -- cierra las ventanas
-	gui.Enabled = true
+	setOpen(true)
 	stopButton.button.Visible = auto == true
 	stopButton.set("PARAR")
 	shade.BackgroundTransparency = 0.35
@@ -179,14 +189,14 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 	end
 	busy = false
 	local continue_ = auto == true and not stopped
-	gui.Enabled = continue_ -- en automático sigue abierta hasta el siguiente huevo
+	setOpen(continue_) -- en automático sigue abierta hasta el siguiente huevo
 	return continue_
 end
 
 -- Cierra la pantalla (cuando se acaban los huevos en automático)
 function Hatch.hide()
 	if not busy then
-		gui.Enabled = false
+		setOpen(false)
 	end
 end
 

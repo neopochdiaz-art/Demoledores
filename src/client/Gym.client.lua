@@ -70,10 +70,10 @@ local function refreshStreak()
 	local S = Config.GymStreak
 	local streak, done = player:GetAttribute("GymStreak") or 0, player:GetAttribute("GymDone")
 	if done then
-		streakText.Text = "🔥 Racha de gym: " .. streak .. " días ✔  ·  +" .. math.floor(S.XpBonus * math.min(streak, S.MaxDays) * 100) .. " % hoy"
+		streakText.Text = "🔥 Racha de gym: " .. streak .. (streak == 1 and " día" or " días") .. " · ¡hecho!  ·  +" .. math.floor(S.XpBonus * math.min(streak, S.MaxDays) * 100) .. " % hoy"
 		streakText.TextColor3 = Ui.Colors.yellow
 	else
-		streakText.Text = "🔥 Racha de gym: " .. streak .. " días  ·  hoy " .. math.min(player:GetAttribute("GymReps") or 0, S.Reps) .. "/" .. S.Reps
+		streakText.Text = "🔥 Racha de gym: " .. streak .. (streak == 1 and " día" or " días") .. "  ·  hoy " .. math.min(player:GetAttribute("GymReps") or 0, S.Reps) .. "/" .. S.Reps
 		streakText.TextColor3 = Color3.new(1, 1, 1)
 	end
 end

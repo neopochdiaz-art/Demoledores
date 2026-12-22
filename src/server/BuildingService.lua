@@ -424,13 +424,13 @@ local RARE_PAINT = {
 		part.Material = M.Slate
 		part.Color = i % 4 == 0 and rgb(70, 100, 72) or rgb(66, 54, 92)
 	end,
-	caramelo = function(part: BasePart)
+	caramelo = function(part: BasePart, i: number)
 		part.Material = M.SmoothPlastic
-		part.Color = ({ rgb(255, 150, 200), rgb(255, 246, 250), rgb(150, 235, 200) })[math.floor(part.Position.Y / 3) % 3 + 1]
+		part.Color = ({ rgb(255, 95, 170), rgb(255, 250, 252), rgb(80, 220, 170) })[i % 3 + 1]
 	end,
 	arcoiris = function(part: BasePart)
 		part.Material = M.SmoothPlastic
-		part.Color = Color3.fromHSV((part.Position.Y / 20) % 1, 0.7, 1)
+		part.Color = Color3.fromHSV((part.Position.Y / 7 + part.Position.X / 13) % 1, 0.75, 1)
 	end,
 }
 local function makeRare(building, rare)
@@ -459,14 +459,14 @@ local function makeRare(building, rare)
 	sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	sparkles.Color = ColorSequence.new(rare.color)
 	sparkles.LightEmission = 1
-	sparkles.Rate = 14
+	sparkles.Rate = 26
 	sparkles.Lifetime = NumberRange.new(1.5, 2.5)
 	sparkles.Speed = NumberRange.new(1, 3)
-	sparkles.Size = NumberSequence.new(1.2, 0)
+	sparkles.Size = NumberSequence.new(1.6, 0)
 	sparkles.Parent = box
 	local sign = Instance.new("BillboardGui")
 	sign.Size = UDim2.fromScale(16, 4)
-	sign.StudsOffset = Vector3.new(0, size.Y / 2 + 4, 0)
+	sign.StudsOffset = Vector3.new(0, size.Y / 2 + 2.5, 0)
 	sign.MaxDistance = 250
 	sign.LightInfluence = 0
 	sign.Parent = box

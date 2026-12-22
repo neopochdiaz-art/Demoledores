@@ -37,11 +37,13 @@ end)
 
 local gui = Ui.new("ScreenGui", nil, { Name = "DemoledoresBarra", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 2 })
 Ui.fit(gui)
--- Entrenando en el gimnasio, el panel del gimnasio ocupa su sitio
+-- Entrenando en el gimnasio, el panel del gimnasio ocupa su sitio. Y en las cinemáticas
+-- (atributo Cine: tienda, contrato, huevos...) no se ve: taparía el texto de abajo
 local function refreshVisible()
-	gui.Enabled = player:GetAttribute("Puesto") == nil
+	gui.Enabled = player:GetAttribute("Puesto") == nil and not player:GetAttribute("Cine")
 end
 player:GetAttributeChangedSignal("Puesto"):Connect(refreshVisible)
+player:GetAttributeChangedSignal("Cine"):Connect(refreshVisible)
 local bar = Ui.new("Frame", gui, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -12),
