@@ -283,17 +283,29 @@ end
 --   toughness = multiplica la vida de los bloques (edificios más duros)
 --   tnt = bloques de TNT escondidos en las paredes
 --   style = ladrillo, acero, cristal, piedra u oro
+-- 20 contratos (cada uno dura la mitad que los 10 de antes): el aspecto de cada uno está en
+-- BuildingService (LOOKS, por nombre).
 Config.Contracts = {
-	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 60, blockMoney = 4, toughness = 4, tnt = 0, style = "ladrillo" },
-	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 180, blockMoney = 4, toughness = 5, tnt = 1, style = "ladrillo" },
-	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 400, blockMoney = 5, toughness = 10, tnt = 2, style = "ladrillo" },
-	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 900, blockMoney = 6, toughness = 22, tnt = 2, style = "ladrillo" },
-	{ name = "Hotel", floors = 4, width = 6, depth = 5, reward = 1800, blockMoney = 10, toughness = 40, tnt = 2, style = "ladrillo" },
-	{ name = "Rascacielos de acero", floors = 5, width = 5, depth = 4, reward = 3500, blockMoney = 18, toughness = 125, tnt = 2, style = "acero" },
-	{ name = "Torre de cristal", floors = 6, width = 5, depth = 4, reward = 7000, blockMoney = 30, toughness = 200, tnt = 2, style = "cristal" },
-	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 12000, blockMoney = 45, toughness = 280, tnt = 3, style = "piedra" },
-	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 20000, blockMoney = 70, toughness = 560, tnt = 3, style = "acero" },
-	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 40000, blockMoney = 110, toughness = 720, tnt = 3, style = "oro" },
+	{ name = "Cobertizo", floors = 1, width = 3, depth = 3, reward = 15, blockMoney = 2, toughness = 1.5, tnt = 0, style = "ladrillo" },
+	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 30, blockMoney = 2, toughness = 2, tnt = 0, style = "ladrillo" },
+	{ name = "Pizzería", floors = 1, width = 5, depth = 4, reward = 52, blockMoney = 2, toughness = 3.4, tnt = 0, style = "ladrillo" },
+	{ name = "Casa", floors = 2, width = 6, depth = 5, reward = 90, blockMoney = 2, toughness = 2.5, tnt = 1, style = "ladrillo" },
+	{ name = "Gasolinera", floors = 1, width = 6, depth = 5, reward = 130, blockMoney = 2, toughness = 9.3, tnt = 1, style = "acero" },
+	{ name = "Bloque de pisos", floors = 3, width = 6, depth = 6, reward = 200, blockMoney = 3, toughness = 5, tnt = 2, style = "ladrillo" },
+	{ name = "Pisos con escalera de incendios", floors = 4, width = 5, depth = 4, reward = 300, blockMoney = 3, toughness = 8.5, tnt = 2, style = "ladrillo" },
+	{ name = "Torre", floors = 4, width = 5, depth = 5, reward = 450, blockMoney = 3, toughness = 11, tnt = 2, style = "ladrillo" },
+	{ name = "Cine", floors = 2, width = 6, depth = 5, reward = 640, blockMoney = 4, toughness = 27.8, tnt = 2, style = "ladrillo" },
+	{ name = "Hotel", floors = 4, width = 6, depth = 5, reward = 900, blockMoney = 5, toughness = 20, tnt = 2, style = "ladrillo" },
+	{ name = "Fábrica", floors = 2, width = 6, depth = 6, reward = 1300, blockMoney = 7, toughness = 60.6, tnt = 3, style = "acero" },
+	{ name = "Rascacielos de acero", floors = 5, width = 5, depth = 4, reward = 1800, blockMoney = 9, toughness = 62.5, tnt = 2, style = "acero" },
+	{ name = "Centro comercial", floors = 3, width = 6, depth = 6, reward = 2500, blockMoney = 12, toughness = 96.2, tnt = 2, style = "cristal" },
+	{ name = "Torre de cristal", floors = 6, width = 5, depth = 4, reward = 3500, blockMoney = 15, toughness = 100, tnt = 2, style = "cristal" },
+	{ name = "Museo", floors = 2, width = 6, depth = 5, reward = 4600, blockMoney = 18, toughness = 232.6, tnt = 2, style = "piedra" },
+	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 6000, blockMoney = 23, toughness = 140, tnt = 3, style = "piedra" },
+	{ name = "Torre de la tele", floors = 6, width = 4, depth = 4, reward = 7700, blockMoney = 28, toughness = 196.7, tnt = 3, style = "acero" },
+	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 10000, blockMoney = 35, toughness = 280, tnt = 3, style = "acero" },
+	{ name = "Casino", floors = 3, width = 6, depth = 6, reward = 14000, blockMoney = 44, toughness = 360.6, tnt = 3, style = "oro" },
+	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 20000, blockMoney = 55, toughness = 360, tnt = 3, style = "oro" },
 }
 
 -- Rangos: tu nivel es el contrato más alto que tienes desbloqueado.
@@ -312,8 +324,13 @@ Config.Ranks = {
 	"Dios de la demolición", -- tras completar el último contrato
 }
 
+-- Hay más contratos que rangos: cada rango dura 2 contratos (el último, al acabarlos todos)
 function Config.GetRank(level: number): string
-	return Config.Ranks[math.clamp(level, 1, #Config.Ranks)]
+	if level > #Config.Contracts then
+		return Config.Ranks[#Config.Ranks]
+	end
+	local index = math.ceil(level * (#Config.Ranks - 1) / #Config.Contracts)
+	return Config.Ranks[math.clamp(index, 1, #Config.Ranks - 1)]
 end
 
 -- Clasificación global (por dinero ganado en total)
@@ -456,18 +473,18 @@ Config.Sprint = {
 --   · cada rebirth los edificios son más duros (Hardness) y los mazos más caros
 --   · el multiplicador de dinero crece cada vez menos
 --   · la Fuerza del gimnasio es lo que te deja seguir avanzando
--- Simulado: rebirth 1 ≈ 60 min, el 2 ≈ 25 min y luego cada uno un poco más largo.
+-- Simulado (20 contratos): rebirth 1 ≈ 60 min, el 2 ≈ 25 min y luego cada uno un poco más largo.
 Config.Rebirth = {
 	MoneyBonus = 0.6, -- dinero: x(1 + 0,6 × rebirths ^ 0,8) → x1,6 · x2,04 · x2,44 ... x4,8 con 10
 	MoneyCurve = 0.8,
 	XpBonus = 0.25, -- +25 % de XP de entrenamiento por cada rebirth
 	BaseCost = 300000, -- dinero que necesitas para el primer rebirth
 	CostGrowth = 1.8, -- cada rebirth cuesta esto × el anterior...
-	FirstHardness = 2.4, -- con 1 rebirth, los bloques aguantan x2,4...
-	HardnessGrowth = 1.5, -- ...y cada rebirth más, x1,5 otra vez
+	FirstHardness = 5, -- con 1 rebirth, los bloques aguantan x5...
+	HardnessGrowth = 1.3, -- ...y cada rebirth más, x1,3 otra vez
 	LateFrom = 8, -- desde este rebirth suben más despacio (si no, sería imposible seguir):
-	LateCostGrowth = 1.4,
-	LateHardnessGrowth = 1.3,
+	LateCostGrowth = 1.3,
+	LateHardnessGrowth = 1.15,
 	HammerShare = 0.5, -- un mazo de rebirth cuesta la mitad del rebirth que lo desbloquea
 }
 
@@ -548,7 +565,7 @@ Config.Chest = {
 
 -- AUTO-GOLPE: el mazo golpea solo mientras miras tu obra, al mismo ritmo que a mano.
 -- Se desbloquea al llegar a este nivel o con el primer rebirth (así no se pierde al hacerlo).
-Config.AutoSwing = { Level = 5, Rebirths = 1 }
+Config.AutoSwing = { Level = 9, Rebirths = 1 }
 
 function Config.HasAutoSwing(player: Player): boolean
 	return (player:GetAttribute("Level") or 1) >= Config.AutoSwing.Level
@@ -568,13 +585,13 @@ end
 --   eggs = huevos (eggPower: cuánto mejores que los de los regalos por jugar)
 --   items = explosivos · luck = minutos de suerte x2
 Config.Daily = {
-	{ share = 2 },
-	{ share = 3, items = { Dinamita = 3 } },
-	{ share = 4, eggs = 2 },
-	{ share = 6, items = { Dinamita = 5, Bola = 2 }, luck = 10 },
-	{ share = 8, eggs = 3, eggPower = 2 },
-	{ share = 10, items = { Bola = 5 }, luck = 15 },
-	{ share = 15, eggs = 8, eggPower = 5, luck = 30, items = { Dinamita = 10, Bola = 5 } }, -- ¡el gordo!
+	{ share = 4 },
+	{ share = 6, items = { Dinamita = 3 } },
+	{ share = 8, eggs = 2 },
+	{ share = 12, items = { Dinamita = 5, Bola = 2 }, luck = 10 },
+	{ share = 16, eggs = 3, eggPower = 2 },
+	{ share = 20, items = { Bola = 5 }, luck = 15 },
+	{ share = 30, eggs = 8, eggPower = 5, luck = 30, items = { Dinamita = 10, Bola = 5 } }, -- ¡el gordo!
 }
 Config.DailyWeekBonus = 0.25 -- +25 % por cada semana completa de racha...
 Config.DailyWeekMax = 2 -- ...hasta x2
@@ -599,13 +616,13 @@ Config.GymStreak = {
 --   share = dinero: esta parte de lo que paga tu contrato · eggs = huevos (Pets.GiftEgg)
 --   items = explosivos · luck = minutos de suerte x2
 Config.PlayGifts = {
-	{ minutes = 1, share = 1 },
+	{ minutes = 1, share = 2 },
 	{ minutes = 3, eggs = 1 },
 	{ minutes = 6, items = { Dinamita = 2 } },
-	{ minutes = 10, share = 3 },
+	{ minutes = 10, share = 6 },
 	{ minutes = 15, eggs = 3 },
 	{ minutes = 22, items = { Bola = 2 } },
-	{ minutes = 30, share = 8 },
+	{ minutes = 30, share = 16 },
 	{ minutes = 45, eggs = 3, luck = 10 },
 }
 

@@ -220,6 +220,138 @@ local LOOKS = {
 		flags = rgb(120, 40, 150),
 	},
 }
+-- Los 10 contratos nuevos (ronda 19): cada uno con algo que lo distingue a simple vista
+--   neonSign = { texto, color } letrero vertical de neón en la esquina de la fachada
+--   canopy = { color, texto } marquesina con surtidores delante de la puerta (gasolinera)
+--   fireEscape = color de la escalera de incendios del lateral
+--   stacks = chimeneas de fábrica que echan humo · columns = columnas en la fachada
+--   spire = color de la aguja de la azotea (con luz roja arriba) · bulbs = bombillas en el cartel
+--   lit = parte de las ventanas con la luz encendida · signBack/signText = colores del cartel
+--   roof = "sierra": tejado de fábrica en dientes de sierra con claraboyas
+LOOKS["Cobertizo"] = {
+	walls = { { M.WoodPlanks, rgb(150, 120, 86) }, { M.WoodPlanks, rgb(120, 140, 110) } },
+	trim = rgb(90, 70, 52),
+	roof = "tejado",
+	roofColor = rgb(150, 156, 162),
+	roofMaterial = M.Metal,
+	flowers = true,
+}
+LOOKS["Pizzería"] = {
+	walls = { { M.Brick, rgb(186, 90, 64) }, { M.Plaster, rgb(240, 226, 196) } },
+	corner = { M.Brick, rgb(140, 66, 50) },
+	trim = rgb(40, 120, 60),
+	roof = "azotea",
+	shop = "🍕 PIZZERÍA",
+	awning = "ToldoRojo",
+	neonSign = { "PIZZA", rgb(255, 120, 60) },
+	top = { "AireAzotea" },
+	lit = 0.4,
+}
+LOOKS["Gasolinera"] = {
+	walls = { { M.SmoothPlastic, rgb(240, 240, 236) } },
+	corner = { M.Metal, rgb(210, 40, 40) },
+	trim = rgb(210, 40, 40),
+	roof = "azotea",
+	shop = "TIENDA 24H",
+	canopy = { rgb(220, 40, 40), "⛽ GAS" },
+	neon = rgb(255, 70, 70),
+	band = true,
+	lit = 0.5,
+}
+LOOKS["Pisos con escalera de incendios"] = {
+	walls = { { M.Brick, rgb(150, 66, 52) }, { M.Brick, rgb(120, 60, 50) } },
+	corner = { M.Brick, rgb(100, 50, 42) },
+	trim = rgb(210, 200, 186),
+	roof = "azotea",
+	band = true,
+	ac = true,
+	fireEscape = rgb(40, 42, 48),
+	shop = "LAVANDERÍA",
+	awning = "ToldoVerde",
+	top = { "Deposito", "AireAzotea" },
+	lit = 0.35,
+}
+LOOKS["Cine"] = {
+	walls = { { M.Plaster, rgb(70, 40, 90) }, { M.Plaster, rgb(110, 30, 50) } },
+	corner = { M.Concrete, rgb(40, 30, 50) },
+	trim = rgb(255, 200, 70),
+	roof = "azotea",
+	band = true,
+	shop = "🎬 TAQUILLA",
+	awning = "ToldoAzul",
+	bigSign = "CINE",
+	bulbs = true,
+	signBack = rgb(30, 20, 40),
+	signText = rgb(255, 220, 90),
+	neonSign = { "CINE", rgb(255, 60, 200) },
+	lit = 0.5,
+}
+LOOKS["Fábrica"] = {
+	walls = { { M.Metal, rgb(112, 130, 146) }, { M.Metal, rgb(160, 120, 80) } },
+	corner = { M.Brick, rgb(130, 70, 56) },
+	trim = rgb(230, 190, 40),
+	roof = "sierra",
+	stacks = 2,
+	shop = "⚙️ FÁBRICA",
+	lit = 0.3,
+}
+LOOKS["Centro comercial"] = {
+	walls = { { M.Concrete, rgb(236, 236, 240) } },
+	corner = { M.Concrete, rgb(220, 222, 228) },
+	trim = rgb(255, 255, 255),
+	curtain = { rgb(90, 190, 200), rgb(110, 205, 215) },
+	roof = "azotea",
+	band = true,
+	neon = rgb(255, 80, 200),
+	bigSign = "🛍️ MALL",
+	signBack = rgb(255, 80, 160),
+	signText = rgb(255, 255, 255),
+	top = { "AireAzotea", "AireAzotea", "Deposito" },
+}
+LOOKS["Museo"] = {
+	walls = { { M.Limestone, rgb(232, 224, 206) } },
+	corner = { M.Marble, rgb(244, 240, 232) },
+	trim = rgb(250, 248, 240),
+	roof = "almenas",
+	band = true,
+	columns = true,
+	bigSign = "MUSEO",
+	signBack = rgb(230, 222, 204),
+	signText = rgb(80, 64, 40),
+	flags = rgb(40, 90, 170),
+}
+LOOKS["Torre de la tele"] = {
+	walls = { { M.Metal, rgb(230, 230, 234) }, { M.Metal, rgb(200, 50, 50) } },
+	corner = { M.Metal, rgb(200, 50, 50) },
+	trim = rgb(255, 255, 255),
+	roof = "azotea",
+	band = true,
+	spire = rgb(220, 60, 60),
+	top = { "Antena", "Antena" },
+	lit = 0.3,
+}
+LOOKS["Casino"] = {
+	walls = { { M.Plaster, rgb(70, 20, 80) } },
+	corner = { M.Marble, rgb(48, 16, 58) },
+	trim = rgb(255, 210, 80),
+	roof = "azotea",
+	band = true,
+	neon = rgb(255, 210, 60),
+	bigSign = "🎰 CASINO",
+	bulbs = true,
+	signBack = rgb(120, 20, 40),
+	signText = rgb(255, 230, 120),
+	neonSign = { "777", rgb(255, 60, 60) },
+	shop = "★ ENTRADA ★",
+	awning = "ToldoRojo",
+	lit = 0.6,
+}
+-- Detalles extra en algunos de los de antes
+LOOKS["Rascacielos de acero"].spire = rgb(180, 186, 196)
+LOOKS["Torre de cristal"].lit = 0.35
+LOOKS["Megatorre"].spire = rgb(60, 220, 255)
+LOOKS["Hotel"].bulbs = true
+
 local STYLE_LOOKS = {
 	ladrillo = LOOKS["Bloque de pisos"],
 	acero = LOOKS["Rascacielos de acero"],
@@ -1087,6 +1219,77 @@ local function build(contract, plot, theme, withChest: boolean)
 		local step = makePart(model, Vector3.new(5, 0.5, 1.6), cf * CFrame.new(0, 0.25 - doorSlab.Position.Y, -3.8), "slab", wallColor)
 		step.Name = "Escalon"
 		step.Anchored = true
+		local ground = origin.Y - doorSlab.Position.Y -- altura del suelo, relativa al techo de la planta baja
+		if look.canopy then
+			-- Marquesina con dos pilares y dos surtidores
+			local color, text = look.canopy[1], look.canopy[2]
+			trimBox(doorSlab, Vector3.new(W * 0.9, 1, 7), cf * CFrame.new(0, ground + 8, -9), color, M.SmoothPlastic)
+			trimBox(doorSlab, Vector3.new(W * 0.9 + 0.2, 0.25, 7.2), cf * CFrame.new(0, ground + 7.4, -9), rgb(255, 255, 255), M.Neon)
+			trimSign(doorSlab, Vector3.new(6, 1, 0.2), cf * CFrame.new(0, ground + 8, -12.6), text, color, rgb(255, 255, 255))
+			for _, x in ipairs({ -1, 1 }) do
+				trimBox(doorSlab, Vector3.new(0.7, 7.5, 0.7), cf * CFrame.new(x * W * 0.3, ground + 3.75, -9), rgb(230, 230, 230), M.Metal)
+				trimBox(doorSlab, Vector3.new(1.3, 2.6, 0.9), cf * CFrame.new(x * W * 0.15, ground + 1.3, -9), color, M.SmoothPlastic)
+				trimBox(doorSlab, Vector3.new(1, 0.6, 0.95), cf * CFrame.new(x * W * 0.15, ground + 2, -9), rgb(30, 30, 34), M.Glass)
+			end
+		end
+		if look.columns then
+			-- Columnas clásicas delante de la fachada
+			for x = -2, 2 do
+				local column = trimBox(doorSlab, Vector3.new(wallsHeight * contract.floors + 1, 1.3, 1.3), cf * CFrame.new(x * W / 5.2, ground + (wallsHeight * contract.floors + 1) / 2, -cell / 2 - 1.3) * CFrame.Angles(0, 0, math.rad(90)), look.corner[2], M.Marble)
+				if column then
+					(column :: Part).Shape = Enum.PartType.Cylinder
+				end
+			end
+		end
+	end
+	if look.neonSign then
+		-- Letrero vertical de neón en la esquina de delante
+		local host = slabAt(0, 0, contract.depth - 1)
+		if host then
+			local text, color = look.neonSign[1], look.neonSign[2]
+			local cf = CFrame.lookAlong(host.Position, L(Vector3.new(-1, 0, 0)))
+			local blade = trimBox(host, Vector3.new(0.3, 6, 1.8), cf * CFrame.new(0, 2.4, -0.4), rgb(25, 22, 30), M.SmoothPlastic)
+			if blade then
+				trimBox(host, Vector3.new(0.35, 6.3, 0.15), cf * CFrame.new(0, 2.4, -1.35), color, M.Neon)
+				for _, face in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right }) do
+					local gui = Instance.new("SurfaceGui")
+					gui.Face = face
+					gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+					gui.PixelsPerStud = 30
+					gui.LightInfluence = 0
+					gui.Parent = blade
+					local label = Instance.new("TextLabel")
+					label.Size = UDim2.fromScale(0.9, 0.94)
+					label.Position = UDim2.fromScale(0.05, 0.03)
+					label.BackgroundTransparency = 1
+					label.Font = Enum.Font.FredokaOne
+					label.TextScaled = true
+					label.TextColor3 = color
+					label.TextStrokeTransparency = 0.3
+					label.Text = table.concat(string.split(text, ""), "\n")
+					label.Parent = gui
+				end
+			end
+		end
+	end
+	if look.fireEscape then
+		-- Escalera de incendios en el lateral derecho: rellano en cada planta y tramos en zigzag
+		local z = math.floor(contract.depth / 2)
+		for floor = 0, top - 1 do
+			local host = slabAt(floor, contract.width - 1, z)
+			if host then
+				local cf = CFrame.lookAlong(host.Position, L(Vector3.new(1, 0, 0)))
+				local length = math.min(DEPTH - 2, 10)
+				trimBox(host, Vector3.new(length, 0.25, 1.8), cf * CFrame.new(0, 0, -cell / 2 - 0.9), look.fireEscape, M.DiamondPlate)
+				trimBox(host, Vector3.new(length, 0.15, 0.15), cf * CFrame.new(0, 1.3, -cell / 2 - 1.75), look.fireEscape, M.Metal)
+				for _, x in ipairs({ -length / 2, length / 2 }) do
+					trimBox(host, Vector3.new(0.15, 1.3, 0.15), cf * CFrame.new(x, 0.65, -cell / 2 - 1.75), look.fireEscape, M.Metal)
+				end
+				-- Tramo que baja a la planta de abajo
+				local angle = math.atan2(floorHeight, length * 0.8) * (floor % 2 == 0 and 1 or -1)
+				trimBox(host, Vector3.new(math.sqrt(floorHeight ^ 2 + (length * 0.8) ^ 2), 0.3, 1.2), cf * CFrame.new(0, -floorHeight / 2, -cell / 2 - 0.9) * CFrame.Angles(0, 0, angle), look.fireEscape, M.DiamondPlate)
+			end
+		end
 	end
 
 	-- Tejado a dos aguas: una cuña por columna y lado
@@ -1124,9 +1327,70 @@ local function build(contract, plot, theme, withChest: boolean)
 			end
 		end
 	else
-		eachEdge(top, function(slab, cf)
-			trim(slab, look.roof == "almenas" and "Almena" or "Antepecho", cf, look.trim)
-		end)
+		if look.roof == "sierra" then
+			-- Dientes de sierra con claraboyas, fila a fila
+			for z = 0, contract.depth - 1 do
+				local host = slabAt(top, math.floor(contract.width / 2), z)
+				if host then
+					local base = Vector3.new(origin.X, host.Position.Y + 0.25, host.Position.Z)
+					local cf = CFrame.lookAlong(base + Vector3.new(0, 1.2, 0), L(Vector3.new(0, 0, 1)))
+					trimBox(host, Vector3.new(W, 2.4, cell), cf, look.trim:Lerp(rgb(120, 120, 124), 0.6), M.Metal, "WedgePart")
+					local skylight = trimBox(host, Vector3.new(W - 0.4, 2.2, 0.15), cf * CFrame.new(0, 0, cell / 2 - 0.1), rgb(150, 200, 230), M.Glass)
+					if skylight then
+						skylight.Transparency = 0.3
+					end
+				end
+			end
+		else
+			eachEdge(top, function(slab, cf)
+				trim(slab, look.roof == "almenas" and "Almena" or "Antepecho", cf, look.trim)
+			end)
+		end
+		-- Chimeneas de fábrica con humo
+		for i = 1, look.stacks or 0 do
+			local host = slabAt(top, i == 1 and 1 or contract.width - 2, contract.depth - 2)
+			if host then
+				local stack = trimBox(host, Vector3.new(16, 2.2, 2.2), CFrame.new(host.Position + Vector3.new(0, 8.3, 0)) * CFrame.Angles(0, 0, math.rad(90)), rgb(150, 70, 56), M.Brick)
+				if stack then
+					(stack :: Part).Shape = Enum.PartType.Cylinder
+					local band = trimBox(host, Vector3.new(1.2, 2.4, 2.4), CFrame.new(host.Position + Vector3.new(0, 14.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), rgb(240, 240, 240), M.SmoothPlastic)
+					if band then
+						(band :: Part).Shape = Enum.PartType.Cylinder
+					end
+					local smoke = Instance.new("ParticleEmitter")
+					smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+					smoke.Color = ColorSequence.new(rgb(200, 200, 200))
+					smoke.Transparency = NumberSequence.new(0.4, 1)
+					smoke.Size = NumberSequence.new(2, 6)
+					smoke.Lifetime = NumberRange.new(3, 5)
+					smoke.Rate = 2
+					smoke.Speed = NumberRange.new(3, 5)
+					smoke.EmissionDirection = Enum.NormalId.Right -- el cilindro está tumbado: su +X apunta arriba
+					smoke.SpreadAngle = Vector2.new(10, 10)
+					smoke.Parent = stack
+				end
+			end
+		end
+		-- Aguja en la azotea con luz roja arriba
+		if look.spire then
+			local host = slabAt(top, math.floor(contract.width / 2), math.floor(contract.depth / 2))
+			if host then
+				local height = 10 + contract.floors * 2
+				trimBox(host, Vector3.new(2.4, 1.2, 2.4), CFrame.new(host.Position + Vector3.new(0, 0.85, 0)), rgb(60, 62, 70), M.Metal)
+				trimBox(host, Vector3.new(0.6, height, 0.6), CFrame.new(host.Position + Vector3.new(0, height / 2 + 1, 0)), look.spire, M.Metal)
+				for _, k in ipairs({ 0.35, 0.65 }) do
+					trimBox(host, Vector3.new(1.6, 0.3, 1.6), CFrame.new(host.Position + Vector3.new(0, height * k, 0)), look.spire, M.Metal)
+				end
+				local beacon = trimBox(host, Vector3.one * 0.9, CFrame.new(host.Position + Vector3.new(0, height + 1.5, 0)), rgb(255, 40, 40), M.Neon)
+				if beacon then
+					(beacon :: Part).Shape = Enum.PartType.Ball
+					local light = Instance.new("PointLight")
+					light.Color = rgb(255, 40, 40)
+					light.Range = 14
+					light.Parent = beacon
+				end
+			end
+		end
 		-- Aparatos de la azotea, repartidos por el centro
 		local spots = {}
 		for x = 1, contract.width - 2 do
@@ -1170,7 +1434,18 @@ local function build(contract, plot, theme, withChest: boolean)
 				for _, x in ipairs({ -4, 4 }) do
 					trimBox(host, Vector3.new(0.35, 4, 0.35), cf * CFrame.new(x, 2.5, -0.6), rgb(50, 52, 58), M.Metal)
 				end
-				trimSign(host, Vector3.new(14, 4, 0.5), cf * CFrame.new(0, 5.6, -1), look.bigSign, rgb(150, 34, 48), rgb(255, 236, 190))
+				trimSign(host, Vector3.new(14, 4, 0.5), cf * CFrame.new(0, 5.6, -1), look.bigSign, look.signBack or rgb(150, 34, 48), look.signText or rgb(255, 236, 190))
+				if look.bulbs then
+					-- Bombillas alrededor del cartel, como en los cines de antes
+					for i = 0, 9 do
+						for _, y in ipairs({ 3.4, 7.8 }) do
+							local bulb = trimBox(host, Vector3.one * 0.5, cf * CFrame.new(-6.75 + i * 1.5, y, -1.35), i % 2 == 0 and rgb(255, 236, 160) or rgb(255, 170, 70), M.Neon)
+							if bulb then
+								(bulb :: Part).Shape = Enum.PartType.Ball
+							end
+						end
+					end
+				end
 			end
 		end
 	end
@@ -1178,11 +1453,12 @@ local function build(contract, plot, theme, withChest: boolean)
 	-- Ventanas, jardineras, toldos, aires y neones
 	for _, f in ipairs(facades) do
 		local glass = glassColors[math.random(1, #glassColors)]
+		local lit = look.lit and math.random() < look.lit
 		local function pane(width, height, py)
-			local p = trimBox(f.part, Vector3.new(width, height, 0.14), f.cf * CFrame.new(0, py, 0), glass, M.Glass)
+			local p = trimBox(f.part, Vector3.new(width, height, 0.14), f.cf * CFrame.new(0, py, 0), lit and rgb(255, 214, 140) or glass, lit and M.Neon or M.Glass)
 			if p then
-				p.Transparency = 0.2
-				p.Reflectance = 0.2
+				p.Transparency = lit and 0.35 or 0.2
+				p.Reflectance = lit and 0 or 0.2
 			end
 		end
 		if f.template == "MuroBajo" then

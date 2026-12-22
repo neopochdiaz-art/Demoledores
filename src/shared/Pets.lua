@@ -256,11 +256,11 @@ function Pets.PetBonus(id: string, v: number?): number
 	return pet and pet.bonus * (Pets.Variants[v or 0] or Pets.Variants[0]).mult or 0
 end
 
--- Huevo que se regala: el más caro que valga hasta 2 veces lo que paga tu contrato (reward)
+-- Huevo que se regala: el más caro que valga hasta 4 veces lo que paga tu contrato (reward)
 function Pets.GiftEgg(reward: number)
 	local best = Pets.Eggs[1]
 	for _, egg in ipairs(Pets.Eggs) do
-		if egg.rebirths == 0 and egg.price <= reward * 2 then
+		if egg.rebirths == 0 and egg.price <= reward * 4 then
 			best = egg
 		end
 	end

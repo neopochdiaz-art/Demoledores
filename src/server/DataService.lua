@@ -158,6 +158,10 @@ local function fromSaved(saved)
 			profile[field] = saved[field]
 		end
 	end
+	-- Antes había 10 contratos y ahora 20: el mismo edificio está en el doble de puesto
+	if (saved.contractsVersion or 1) < 2 and type(saved.level) == "number" then
+		profile.level = saved.level > 10 and #Config.Contracts + 1 or math.max(1, saved.level * 2)
+	end
 	if type(saved.items) == "table" then
 		for id, count in pairs(saved.items) do
 			local cfg = Config.GetTool(id)
@@ -298,6 +302,7 @@ local function toSaved(profile)
 		items = profile.items,
 		contracts = profile.contracts,
 		level = profile.level,
+		contractsVersion = 2,
 		bestCombo = profile.bestCombo,
 		blocks = profile.blocks,
 		rebirths = profile.rebirths,
@@ -543,7 +548,7 @@ function DataService.CompleteContract(player: Player, contractIndex: number): bo
 	local unlocked = false
 	-- Solo sube de nivel con SU siguiente contrato (ayudar a un amigo no salta niveles)
 	if contractIndex == profile.level then
-		profile.level = math.min(contractIndex + 1, #Config.Ranks)
+		profile.level = math.min(contractIndex + 1, #Config.Contracts + 1)
 		unlocked = true
 	end
 	notifyChanged(player)
