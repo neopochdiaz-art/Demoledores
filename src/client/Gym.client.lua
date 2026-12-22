@@ -74,8 +74,27 @@ player:GetAttributeChangedSignal("Puesto"):Connect(refresh)
 player:GetAttributeChangedSignal("PesaPuesta"):Connect(refresh)
 refresh()
 
+-- Racha de gimnasio: encima del panel (Config.GymStreak)
+local streakPill = Ui.panel(panel, Ui.Colors.dark, 10, { Size = UDim2.fromOffset(330, 26), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4) })
+local streakText = Ui.text(streakPill, "", { Size = UDim2.new(1, -12, 1, -4), Position = UDim2.fromOffset(6, 2) })
+local function refreshStreak()
+	local S = Config.GymStreak
+	local streak, done = player:GetAttribute("GymStreak") or 0, player:GetAttribute("GymDone")
+	if done then
+		streakText.Text = "🔥 Racha de gym: " .. streak .. " días ✔  ·  +" .. math.floor(S.XpBonus * math.min(streak, S.MaxDays) * 100) .. " % hoy"
+		streakText.TextColor3 = Ui.Colors.yellow
+	else
+		streakText.Text = "🔥 Racha de gym: " .. streak .. " días  ·  hoy " .. math.min(player:GetAttribute("GymReps") or 0, S.Reps) .. "/" .. S.Reps
+		streakText.TextColor3 = Color3.new(1, 1, 1)
+	end
+end
+for _, name in ipairs({ "GymStreak", "GymDone", "GymReps" }) do
+	player:GetAttributeChangedSignal(name):Connect(refreshStreak)
+end
+refreshStreak()
+
 -- Cada repetición: COMBO en grande, la cámara tiembla un poco y sudas
-local comboText = Ui.text(gui, "", { Size = UDim2.fromOffset(260, 44), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -184), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow })
+local comboText = Ui.text(gui, "", { Size = UDim2.fromOffset(260, 44), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -212), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow })
 local comboScale = Ui.new("UIScale", comboText)
 local shakeUntil = 0
 Remotes:WaitForChild("Effects").OnClientEvent:Connect(function(kind, xp, combo)

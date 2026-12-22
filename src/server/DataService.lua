@@ -98,6 +98,10 @@ local function defaultProfile()
 		stats = defaultStats(),
 		dailyDay = 0, -- último día (desde 1970) en que recogió el regalo diario
 		dailyStreak = 0, -- días seguidos recogiéndolo
+		gymDay = 0, -- racha de gimnasio: último día completado, días seguidos,
+		gymStreak = 0,
+		gymRepsDay = 0, -- y repeticiones hechas (y de qué día son)
+		gymReps = 0,
 		giftDay = 0, -- regalos por jugar: de qué día son, segundos jugados y cuáles ha cobrado
 		giftSeconds = 0,
 		gifts = {}, -- [número] = true
@@ -149,7 +153,7 @@ local function fromSaved(saved)
 	if type(saved.contracts) == "number" then
 		profile.contracts = saved.contracts
 	end
-	for _, field in ipairs({ "bestCombo", "earned", "level", "blocks", "rebirths", "dailyDay", "dailyStreak" }) do
+	for _, field in ipairs({ "bestCombo", "earned", "level", "blocks", "rebirths", "dailyDay", "dailyStreak", "gymDay", "gymStreak", "gymRepsDay", "gymReps" }) do
 		if type(saved[field]) == "number" then
 			profile[field] = saved[field]
 		end
@@ -300,6 +304,10 @@ local function toSaved(profile)
 		stats = profile.stats,
 		dailyDay = profile.dailyDay,
 		dailyStreak = profile.dailyStreak,
+		gymDay = profile.gymDay,
+		gymStreak = profile.gymStreak,
+		gymRepsDay = profile.gymRepsDay,
+		gymReps = profile.gymReps,
 		giftDay = profile.giftDay,
 		giftSeconds = profile.giftSeconds,
 		gifts = keysOf(profile.gifts),

@@ -292,16 +292,36 @@ local function claimDaily()
 		end)
 	end
 end
-Ui.text(giftWindow.body, "ENTRA CADA DÍA", { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 8), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, TextXAlignment = LEFT })
+Ui.text(giftWindow.body, "ENTRA CADA DÍA", { Size = UDim2.new(0.4, 0, 0, 26), Position = UDim2.fromOffset(20, 8), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, TextXAlignment = LEFT })
+-- A la derecha: semana de la racha (premios mejores) y la racha de gimnasio
+local weekText = Ui.text(giftWindow.body, "", { Size = UDim2.new(0.6, -40, 0, 18), Position = UDim2.new(0.4, 20, 0, 2), TextColor3 = Color3.fromRGB(255, 225, 150), TextXAlignment = Enum.TextXAlignment.Right })
+local gymText = Ui.text(giftWindow.body, "", { Size = UDim2.new(0.6, -40, 0, 16), Position = UDim2.new(0.4, 20, 0, 20), TextColor3 = Color3.fromRGB(255, 190, 150), TextXAlignment = Enum.TextXAlignment.Right })
 local days = {}
 for i, prize in ipairs(Config.Daily) do
-	local card = Ui.panel(giftWindow.body, ROW, 12, { Size = UDim2.new(1 / #Config.Daily, -10, 0, 140), Position = UDim2.new((i - 1) / #Config.Daily, 5, 0, 38) })
+	local big = i == #Config.Daily
+	local card = Ui.panel(giftWindow.body, big and Color3.fromRGB(255, 170, 40) or ROW, 12, { Size = UDim2.new(1 / #Config.Daily, -10, 0, 140), Position = UDim2.new((i - 1) / #Config.Daily, 5, 0, 38) })
 	local edge = Ui.outline(card, 3)
-	Ui.text(card, "Día " .. i, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 5) })
-	Ui.icon(card, prize.items and "regalo" or "moneda", { Size = UDim2.fromOffset(62, 62), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 24) })
+	Ui.text(card, big and "Día 7 🎉" or "Día " .. i, { Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 4) })
+	Ui.icon(card, prize.eggs and "huevo" or prize.items and "regalo" or "moneda", { Size = UDim2.fromOffset(big and 52 or 46, big and 52 or 46), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22) })
+	local extra = {}
+	if prize.eggs then
+		table.insert(extra, "🥚" .. prize.eggs)
+	end
+	local bombs = 0
+	for _, count in pairs(prize.items or {}) do
+		bombs += count
+	end
+	if bombs > 0 then
+		table.insert(extra, "💣" .. bombs)
+	end
+	if prize.luck then
+		table.insert(extra, "🍀" .. prize.luck .. "m")
+	end
 	days[i] = {
+		prize = prize,
 		edge = edge,
-		amount = Ui.text(card, "", { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 86), TextColor3 = GREEN_TEXT }),
+		amount = Ui.text(card, "", { Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 72), TextColor3 = GREEN_TEXT }),
+		extra = Ui.text(card, table.concat(extra, " "), { Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 90), TextColor3 = Color3.fromRGB(255, 235, 170) }),
 		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -10, 0, 28), Position = UDim2.new(0, 5, 1, -33) }, claimDaily),
 	}
 end
@@ -358,19 +378,28 @@ local function refreshGifts()
 	local level = player:GetAttribute("Level") or 1
 	local multiplier = player:GetAttribute("MoneyMultiplier") or 1
 	local streak, ready = player:GetAttribute("DailyStreak") or 0, player:GetAttribute("DailyReady") == true
-	-- Pasados los 7 días, siempre toca el último
-	local today = math.min(ready and streak + 1 or streak, #Config.Daily)
+	-- Ciclo de 7 días; cada semana seguida, mejor (Config.DailyPrize)
+	local current = ready and streak + 1 or math.max(streak, 1)
+	local _, bonus = Config.DailyPrize(current)
+	local today = (current - 1) % #Config.Daily + 1
+	local contractNow = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
+	weekText.Text = "Racha: " .. streak .. " días" .. (bonus > 1 and "  ·  ¡Semana " .. math.floor((current - 1) / #Config.Daily) + 1 .. ": premios x" .. bonus .. "!" or "  ·  ¡El día 7 es el gordo!")
+	local S = Config.GymStreak
+	gymText.Text = "🏋️ Racha de gimnasio: " .. (player:GetAttribute("GymStreak") or 0) .. " días · hoy " .. (player:GetAttribute("GymDone") and "✔" or math.min(player:GetAttribute("GymReps") or 0, S.Reps) .. "/" .. S.Reps .. " repeticiones")
 	for i, day in ipairs(days) do
-		day.amount.Text = "+" .. Ui.short(Config.Daily[i].money * level * multiplier) .. " $"
+		day.amount.Text = "+" .. Ui.short(day.prize.share * contractNow.reward * multiplier * bonus) .. " $"
 		local isToday = i == today
-		day.edge.Color = isToday and ready and Ui.Colors.yellow or Ui.OUTLINE
-		day.edge.Thickness = isToday and ready and 5 or 3
+		local isTomorrow = not ready and i == today % #Config.Daily + 1
+		day.edge.Color = isToday and ready and Ui.Colors.yellow or isTomorrow and Color3.fromRGB(90, 220, 255) or Ui.OUTLINE
+		day.edge.Thickness = (isToday and ready or isTomorrow) and 5 or 3
 		if isToday and ready then
 			day.button.set("COGER", Ui.Colors.green)
-		elseif i <= today then
+		elseif isTomorrow then
+			day.button.set(clock((player:GetAttribute("DailyNext") or 0) - os.time()), Ui.Colors.dark)
+		elseif i <= today and streak > 0 then
 			day.button.set("COGIDO", CLAIMED)
 		else
-			day.button.set(not ready and i == today + 1 and clock((player:GetAttribute("DailyNext") or 0) - os.time()) or "PRONTO", Ui.Colors.dark)
+			day.button.set("PRONTO", Ui.Colors.dark)
 		end
 	end
 	local contract = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
@@ -390,7 +419,7 @@ local function refreshGifts()
 end
 giftWindow.onOpen = refreshGifts
 player.AttributeChanged:Connect(function(name)
-	if giftWindow.gui.Enabled and (string.sub(name, 1, 5) == "Daily" or string.sub(name, 1, 7) == "Regalos") then
+	if giftWindow.gui.Enabled and (string.sub(name, 1, 5) == "Daily" or string.sub(name, 1, 3) == "Gym" or string.sub(name, 1, 7) == "Regalos") then
 		refreshGifts()
 	end
 end)

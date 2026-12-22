@@ -798,12 +798,100 @@ local function damageNumber(position: Vector3, damage: number, broke: boolean, c
 end
 
 ------------------------------------------------------------------
+-- Efecto propio de cada mazo bueno al golpear (Config: look.hit)
+------------------------------------------------------------------
+
+local RAINBOW_HIT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 220, 60)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 255, 120)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 160, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
+})
+
+local function effectPart(color: Color3): Part
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	return p
+end
+
+-- Anillo de onda que se abre donde golpeas
+local function shockRing(position: Vector3, color: Color3, size: number)
+	local ring = effectPart(color)
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Transparency = 0.25
+	ring.Size = Vector3.new(0.15, 1, 1)
+	ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = workspace
+	TweenService:Create(ring, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = Vector3.new(0.15, size, size), Transparency = 1 }):Play()
+	Debris:AddItem(ring, 0.4)
+end
+
+-- Rayo que cae del cielo en zigzag
+local function lightning(position: Vector3, color: Color3)
+	local from = position + Vector3.new(math.random(-4, 4), 28, math.random(-4, 4))
+	local last = from
+	for k = 1, 6 do
+		local point = k == 6 and position or from:Lerp(position, k / 6) + Vector3.new(math.random(-15, 15) / 10, 0, math.random(-15, 15) / 10)
+		local bolt = effectPart(color)
+		bolt.Size = Vector3.new(0.3, 0.3, (point - last).Magnitude)
+		bolt.CFrame = CFrame.lookAt((last + point) / 2, point)
+		bolt.Parent = workspace
+		TweenService:Create(bolt, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+		Debris:AddItem(bolt, 0.3)
+		last = point
+	end
+end
+
+local function hammerHit(position: Vector3, hammerId: string, mine: boolean)
+	local cfg = Config.GetTool(hammerId)
+	local look = cfg and cfg.look
+	if not look or not look.hit then
+		return
+	end
+	local color = look.glow or look.head
+	local colors = look.rainbow and RAINBOW_HIT or ColorSequence.new(color)
+	local p, attachment = anchorAt(position, 2)
+	local kind = look.hit
+	if kind == "fuego" then
+		burst(attachment, { Texture = FIRE, Color = ColorSequence.new(Color3.fromRGB(255, 210, 90), Color3.fromRGB(255, 60, 20)), LightEmission = 1, Size = NumberSequence.new(2.2, 0), Lifetime = NumberRange.new(0.3, 0.6), Speed = NumberRange.new(6, 14), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, 12, 0) }, 16)
+		burst(attachment, { Texture = SPARK, Color = ColorSequence.new(Color3.fromRGB(255, 170, 60)), LightEmission = 1, Size = NumberSequence.new(0.35, 0), Lifetime = NumberRange.new(0.5, 1), Speed = NumberRange.new(10, 22), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -20, 0) }, 14)
+	elseif kind == "rayo" then
+		lightning(position, color)
+		burst(attachment, { Texture = SPARK, Color = colors, LightEmission = 1, Size = NumberSequence.new(0.6, 0), Lifetime = NumberRange.new(0.15, 0.35), Speed = NumberRange.new(20, 35), SpreadAngle = Vector2.new(180, 180) }, 18)
+		if mine then
+			playSound(p, Config.Sounds.Explosion, 0.15, 2.2)
+		end
+	elseif kind == "hielo" then
+		chunks(attachment, Color3.fromRGB(190, 230, 255), 10)
+		burst(attachment, { Texture = SPARK, Color = ColorSequence.new(Color3.fromRGB(220, 245, 255)), LightEmission = 0.6, Size = NumberSequence.new(0.5, 0.2), Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(4, 10), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -6, 0) }, 20)
+		if mine then
+			playSound(p, Config.Sounds.Glass, 0.35, 1.4)
+		end
+	elseif kind == "agua" then
+		burst(attachment, { Texture = SMOKE, Color = ColorSequence.new(Color3.fromRGB(120, 200, 255)), Transparency = NumberSequence.new(0.3, 1), Size = NumberSequence.new(0.8, 2.4), Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(10, 18), SpreadAngle = Vector2.new(60, 60), Acceleration = Vector3.new(0, -40, 0), EmissionDirection = Enum.NormalId.Top }, 16)
+		burst(attachment, { Texture = SPARK, Color = colors, LightEmission = 1, Size = NumberSequence.new(0.3, 0), Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(12, 20), SpreadAngle = Vector2.new(70, 70), Acceleration = Vector3.new(0, -45, 0), EmissionDirection = Enum.NormalId.Top }, 14)
+	elseif kind == "oscuro" then
+		burst(attachment, { Texture = SMOKE, Color = ColorSequence.new(Color3.fromRGB(40, 0, 60), Color3.fromRGB(10, 0, 20)), Transparency = NumberSequence.new(0.2, 1), Size = NumberSequence.new(1, 4), Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(3, 8), SpreadAngle = Vector2.new(180, 180) }, 12)
+		burst(attachment, { Texture = SPARK, Color = colors, LightEmission = 1, Size = NumberSequence.new(0.7, 0), Lifetime = NumberRange.new(0.3, 0.6), Speed = NumberRange.new(14, 26), SpreadAngle = Vector2.new(180, 180) }, 18)
+	else -- estrellas y arcoíris
+		burst(attachment, { Texture = SPARK, Color = kind == "arcoiris" and RAINBOW_HIT or colors, LightEmission = 1, Size = NumberSequence.new(0.9, 0), Lifetime = NumberRange.new(0.4, 0.9), Speed = NumberRange.new(12, 26), SpreadAngle = Vector2.new(180, 180), Rotation = NumberRange.new(0, 360) }, 24)
+	end
+	-- Los mazos de rebirth además abren una onda de su color
+	if cfg.rebirths > 0 then
+		shockRing(position, color, 6 + math.min(cfg.rebirths, 20) * 0.4)
+	end
+end
+
+------------------------------------------------------------------
 -- Eventos del servidor
 ------------------------------------------------------------------
 
 Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	if kind == "hit" then
-		local position: Vector3, broken: number, glass: boolean, hitter: number?, damage: number?, crit: boolean? = ...
+		local position: Vector3, broken: number, glass: boolean, hitter: number?, damage: number?, crit: boolean?, hammerId: string? = ...
 		if hitter == player.UserId and damage then
 			damageNumber(position, damage, broken > 0, crit)
 			lastHit = position
@@ -841,6 +929,9 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 				playSound(p, Config.Sounds.Sparkle, 0.5, 1.5)
 				addShake(0.9, position)
 			end
+		end
+		if hammerId and (hitter == player.UserId or not player:GetAttribute("Ligero")) then
+			hammerHit(position, hammerId, hitter == player.UserId)
 		end
 	elseif kind == "worker" then
 		-- Golpe de un obrero: más flojo y bajito que el tuyo

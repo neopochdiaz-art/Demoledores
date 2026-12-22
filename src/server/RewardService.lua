@@ -1,7 +1,8 @@
 --[[
 	RewardService: el regalo diario, los regalos por jugar y los códigos.
 	- Regalo diario: se puede recoger una vez al día (hora UTC). Si entras días
-	  seguidos, el regalo es mayor (Config.Daily). Si fallas un día, vuelves al 1.
+	  seguidos, el regalo es mayor (Config.Daily, ciclo de 7 días que mejora cada semana).
+	  Si fallas un día, vuelves al 1. Al entrar te avisa si lo tienes sin recoger.
 	- Regalos por jugar: Config.PlayGifts. Cuentan los minutos jugados hoy, aunque salgas
 	  y vuelvas a entrar (atributos RegalosInicio y RegalosCobrados).
 	- Códigos: Config.Codes. Cada jugador puede canjear cada código una vez.
@@ -61,6 +62,8 @@ local function playedSeconds(player: Player, profile): number
 	return profile.giftSeconds
 end
 
+local announced = setmetatable({}, { __mode = "k" })
+
 -- Pone los atributos que ve la interfaz
 function RewardService.Sync(player: Player)
 	local profile = DataService.Get(player)
@@ -78,12 +81,35 @@ function RewardService.Sync(player: Player)
 	player:SetAttribute("DailyNext", (day + 1) * 86400)
 	playedSeconds(player, profile)
 	player:SetAttribute("RegalosInicio", playStart[player])
+	-- Racha de gimnasio (GymService la sube): repeticiones de hoy, días seguidos y si hoy ya está
+	if profile.gymRepsDay ~= day then
+		profile.gymRepsDay, profile.gymReps = day, 0
+	end
+	player:SetAttribute("GymReps", profile.gymReps)
+	player:SetAttribute("GymStreak", profile.gymDay >= day - 1 and profile.gymStreak or 0)
+	player:SetAttribute("GymDone", profile.gymDay == day)
+	-- Al entrar, si tiene el regalo diario sin recoger, se lo recordamos
+	if profile.dailyDay < day and not announced[player] then
+		announced[player] = true
+		task.delay(8, function()
+			if player.Parent and player:GetAttribute("DailyReady") then
+				Remotes.Notify:FireClient(player, "🎁 ¡Tu regalo diario te espera! Día " .. streak + 1 .. " de tu racha → REGALOS")
+			end
+		end)
+	end
 	local claimed = {}
 	for index in pairs(profile.gifts) do
 		table.insert(claimed, index)
 	end
 	player:SetAttribute("RegalosCobrados", table.concat(claimed, ","))
 end
+
+-- El huevo de regalo: "power" veces mejor que el que te tocaría por tu contrato
+local function giftEgg(profile, power: number?)
+	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
+	return Pets.GiftEgg(contract.reward * (power or 1))
+end
+RewardService.GiftEgg = giftEgg
 
 local function claimDaily(player: Player)
 	local profile = DataService.Get(player)
@@ -100,9 +126,24 @@ local function claimDaily(player: Player)
 		profile.dailyStreak = 1
 	end
 	profile.dailyDay = day
-	local prize = Config.Daily[math.min(profile.dailyStreak, #Config.Daily)]
-	-- El dinero crece con tu nivel para que siga mereciendo la pena
-	local text = give(player, prize, profile.level)
+	local prize, bonus = Config.DailyPrize(profile.dailyStreak)
+	-- El dinero va según lo que paga tu contrato, para que siga mereciendo la pena
+	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
+	local items = {}
+	for id, count in pairs(prize.items or {}) do
+		items[id] = math.floor(count * bonus + 0.5)
+	end
+	local text = give(player, { money = prize.share * contract.reward * bonus, items = items }, 1)
+	if prize.eggs then
+		local egg = giftEgg(profile, prize.eggPower)
+		local count = math.floor(prize.eggs * bonus + 0.5)
+		PetService.GiveEggs(player, egg.id, count)
+		text ..= " · +" .. count .. " " .. egg.name
+	end
+	if prize.luck then
+		PetService.GiveLuck(player, prize.luck * 60 * bonus)
+		text ..= " · 🍀 " .. math.floor(prize.luck * bonus) .. " min de suerte"
+	end
 	DataService.MarkChanged(player)
 	RewardService.Sync(player)
 	Remotes.Effects:FireClient(player, "buy")
@@ -180,6 +221,7 @@ function RewardService.Start(refresh: (Player) -> ())
 	claim.Parent = Remotes
 	Players.PlayerRemoving:Connect(function(player)
 		lastCode[player] = nil
+		announced[player] = nil
 	end)
 	-- A medianoche (UTC) el regalo vuelve a estar listo
 	task.spawn(function()

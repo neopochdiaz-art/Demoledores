@@ -22,6 +22,8 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DataService = require(script.Parent.DataService)
 local ShopService = require(script.Parent.ShopService)
+local PetService = require(script.Parent.PetService)
+local RewardService = require(script.Parent.RewardService)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -693,6 +695,30 @@ local function lift(player: Player)
 	combo.last = now
 	local weight = Config.GetTool(profile.weight)
 	local bonus = 1 + math.min(combo.count - 1, COMBO_MAX) / 100
+	-- Racha de gimnasio: hoy completada = entrenas más rápido el resto del día
+	local S, day = Config.GymStreak, math.floor(os.time() / 86400)
+	if profile.gymDay == day then
+		bonus *= 1 + S.XpBonus * math.min(profile.gymStreak, S.MaxDays)
+	end
+	if profile.gymRepsDay ~= day then
+		profile.gymRepsDay, profile.gymReps = day, 0
+	end
+	profile.gymReps += 1
+	player:SetAttribute("GymReps", profile.gymReps)
+	if profile.gymReps >= S.Reps and profile.gymDay < day then
+		profile.gymStreak = profile.gymDay == day - 1 and profile.gymStreak + 1 or 1
+		profile.gymDay = day
+		local streak = profile.gymStreak
+		local egg = RewardService.GiftEgg(profile, 2)
+		local eggs = math.min(5, S.Eggs + math.floor(streak / 2))
+		PetService.GiveEggs(player, egg.id, eggs)
+		PetService.GiveLuck(player, math.min(30, S.LuckMinutes * streak) * 60)
+		player:SetAttribute("GymStreak", streak)
+		player:SetAttribute("GymDone", true)
+		DataService.MarkChanged(player)
+		Remotes.Effects:FireClient(player, "buy")
+		Remotes.Notify:FireClient(player, "🔥 ¡Racha de gimnasio: " .. streak .. " día" .. (streak == 1 and "" or "s") .. "! +" .. eggs .. " " .. egg.name .. ", " .. math.min(30, S.LuckMinutes * streak) .. " min de suerte y +" .. math.floor(S.XpBonus * math.min(streak, S.MaxDays) * 100) .. " % de Fuerza hoy")
+	end
 	local xp = math.floor((weight and weight.xp or 1) * station.def.mult * bonus * 10 + 0.5) / 10
 	local level = DataService.AddXp(player, "Fuerza", xp)
 	Remotes.Effects:FireClient(player, "gymrep", xp, combo.count)

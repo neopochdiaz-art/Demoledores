@@ -285,6 +285,15 @@ local function buildHammerParts(cfg)
 	if look.grip then
 		-- Empuñadura con dos topes
 		round("Empunadura", 1.3, 0.5, Vector3.new(0, -1.15, 0), "Y", look.grip, Enum.Material.Fabric)
+	end
+	if look.aura then
+		-- Gemas brillantes a los lados de la cabeza
+		for _, side in ipairs({ -1, 1 }) do
+			local gem = piece("Gema", Vector3.new(0.38, 0.38, 0.38), CFrame.new(side * (headSize.X / 2 + 0.12), 2, 0) * CFrame.Angles(0, 0, math.rad(45)), look.ring or look.glow or look.head, Enum.Material.Neon)
+			gem.Shape = Enum.PartType.Block
+		end
+	end
+	if look.grip then
 		for _, y in ipairs({ -0.45, -1.8 }) do
 			round("Tope", 0.1, 0.58, Vector3.new(0, y, 0), "Y", look.grip:Lerp(black, 0.4), Enum.Material.SmoothPlastic)
 		end
@@ -336,6 +345,41 @@ local function buildHammerParts(cfg)
 		trail.Color = look.rainbow and RAINBOW or ColorSequence.new(look.trail)
 		trail.Transparency = NumberSequence.new(0.2, 1)
 		trail.Parent = head
+	end
+	if look.aura then
+		-- Mazos de rebirth: halo de luz que late alrededor de la cabeza y luz más fuerte
+		local color = look.rainbow and RAINBOW or ColorSequence.new(look.glow or look.head)
+		local aura = Instance.new("ParticleEmitter")
+		aura.Name = "Aura"
+		aura.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		aura.Color = color
+		aura.LightEmission = 1
+		aura.LockedToPart = true
+		aura.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, headSize.Y * 1.6), NumberSequenceKeypoint.new(1, 0) })
+		aura.Transparency = NumberSequence.new(0.55, 1)
+		aura.Lifetime = NumberRange.new(0.5, 0.8)
+		aura.Rate = 6
+		aura.Speed = NumberRange.new(0)
+		aura.Rotation = NumberRange.new(0, 360)
+		aura.RotSpeed = NumberRange.new(-90, 90)
+		aura.Parent = head
+		local embers = Instance.new("ParticleEmitter")
+		embers.Name = "Chispas"
+		embers.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		embers.Color = color
+		embers.LightEmission = 1
+		embers.Size = NumberSequence.new(0.2, 0)
+		embers.Lifetime = NumberRange.new(0.6, 1.2)
+		embers.Rate = 14
+		embers.Speed = NumberRange.new(1, 3)
+		embers.Acceleration = Vector3.new(0, 4, 0)
+		embers.SpreadAngle = Vector2.new(180, 180)
+		embers.Parent = head
+		local light = head:FindFirstChildOfClass("PointLight")
+		if light then
+			light.Range = 12
+			light.Brightness = 1.2
+		end
 	end
 	return handle, parts
 end
