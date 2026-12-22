@@ -107,19 +107,64 @@ end
 local BLACK = Color3.fromRGB(25, 25, 28)
 local GLASS = Color3.fromRGB(120, 165, 190)
 
--- Copia un vehículo de ReplicatedStorage.Modelos. Su punto de apoyo está en el
--- suelo, en el centro, y el morro mira hacia -Z.
+-- Coches de bloques, como los de toda la vida en Roblox: chasis, cabina con cristales,
+-- 4 ruedas, faros y algún detalle. El punto de apoyo está en el suelo y el morro mira a -Z.
+--   len/wid/h = chasis · cab = { largo, alto, sitio en Z } · r = radio de las ruedas
+local CAR_COLORS = {
+	Color3.fromRGB(200, 40, 40), Color3.fromRGB(30, 110, 200), Color3.fromRGB(245, 245, 240),
+	Color3.fromRGB(40, 160, 80), Color3.fromRGB(250, 150, 30), Color3.fromRGB(120, 60, 170), Color3.fromRGB(60, 60, 70),
+}
+local CARS = {
+	Coche = { len = 9, wid = 4.6, h = 1.8, cab = { 4.8, 1.7, 0.6 }, r = 0.95 },
+	Taxi = { len = 9, wid = 4.6, h = 1.8, cab = { 4.8, 1.7, 0.6 }, r = 0.95, color = Color3.fromRGB(250, 200, 30), sign = Color3.fromRGB(255, 255, 255) },
+	Policia = { len = 9.4, wid = 4.6, h = 1.8, cab = { 5, 1.7, 0.6 }, r = 0.95, color = Color3.fromRGB(245, 245, 245), lights = true },
+	Deportivo = { len = 9.5, wid = 4.8, h = 1.3, cab = { 4, 1.3, 1 }, r = 0.9 },
+	Todoterreno = { len = 9.6, wid = 5, h = 2.4, cab = { 6, 2, 1 }, r = 1.25 },
+	Pickup = { len = 10.5, wid = 4.8, h = 2.2, cab = { 3.8, 2, -1.8 }, r = 1.15 },
+	Autobus = { len = 20, wid = 5.6, h = 5.2, cab = { 19, 2.2, 0 }, r = 1.2, color = Color3.fromRGB(230, 70, 50) },
+	Camion = { len = 17, wid = 5.6, h = 2.4, cab = { 4, 2.6, -5.8 }, r = 1.3, box = Color3.fromRGB(240, 240, 235) },
+}
 local function movingCar(name: string)
-	local car = { pieces = {}, length = 0 }
-	for _, part in ipairs(models:WaitForChild(name):Clone():GetChildren()) do
-		local wheel = part.Name == "rueda"
-		part.CastShadow = not wheel
-		part.Parent = folder
-		table.insert(parts, part)
-		table.insert(cframes, CFrame.new(0, -100, 0))
-		table.insert(car.pieces, { id = #parts, offset = part.CFrame, radius = wheel and part.Size.Y / 2 or nil })
-		if not wheel then
-			car.length = part.Size.Z
+	local spec = CARS[name] or CARS.Coche
+	local car = { pieces = {}, length = spec.len }
+	local color = spec.color or CAR_COLORS[random:NextInteger(1, #CAR_COLORS)]
+	local function piece(size: Vector3, offset: CFrame, partColor: Color3, material: Enum.Material?, shape: Enum.PartType?, radius: number?)
+		local id = moving(size, partColor, material, shape)
+		parts[id].CastShadow = radius == nil and size.Magnitude > 3
+		table.insert(car.pieces, { id = id, offset = offset, radius = radius })
+	end
+	local r = spec.r
+	local floor = r * 0.7
+	piece(Vector3.new(spec.wid, spec.h, spec.len), CFrame.new(0, floor + spec.h / 2, 0), color)
+	-- Cabina: cristal con techo del color del coche
+	local cabLen, cabH, cabZ = spec.cab[1], spec.cab[2], spec.cab[3]
+	local cabY = floor + spec.h + cabH / 2
+	piece(Vector3.new(spec.wid - 0.5, cabH, cabLen), CFrame.new(0, cabY, cabZ), GLASS, M.Glass)
+	piece(Vector3.new(spec.wid - 0.3, 0.35, cabLen + 0.2), CFrame.new(0, cabY + cabH / 2 + 0.17, cabZ), color)
+	if spec.box then -- caja del camión
+		piece(Vector3.new(spec.wid, 5, spec.len - cabLen - 1), CFrame.new(0, floor + spec.h + 2.5, cabZ + cabLen / 2 + (spec.len - cabLen - 1) / 2 + 0.5), spec.box)
+	end
+	if name == "Autobus" then -- franja blanca entre las ventanas y el chasis
+		piece(Vector3.new(spec.wid + 0.05, 0.6, spec.len + 0.05), CFrame.new(0, floor + spec.h - 0.6, 0), Color3.fromRGB(250, 250, 245))
+	end
+	if spec.sign then
+		piece(Vector3.new(1.6, 0.6, 0.8), CFrame.new(0, cabY + cabH / 2 + 0.65, cabZ), spec.sign)
+	end
+	if spec.lights then
+		piece(Vector3.new(1.4, 0.45, 0.7), CFrame.new(-0.75, cabY + cabH / 2 + 0.55, cabZ), Color3.fromRGB(255, 40, 40), M.Neon)
+		piece(Vector3.new(1.4, 0.45, 0.7), CFrame.new(0.75, cabY + cabH / 2 + 0.55, cabZ), Color3.fromRGB(40, 90, 255), M.Neon)
+		piece(Vector3.new(spec.wid + 0.05, 0.6, 3), CFrame.new(0, floor + spec.h * 0.55, 0), Color3.fromRGB(30, 60, 160))
+	end
+	-- Faros delante y pilotos detrás
+	for _, x in ipairs({ -1, 1 }) do
+		local side = x * (spec.wid / 2 - 0.7)
+		piece(Vector3.new(0.9, 0.5, 0.2), CFrame.new(side, floor + spec.h * 0.6, -spec.len / 2 - 0.05), Color3.fromRGB(255, 250, 210), M.Neon)
+		piece(Vector3.new(0.9, 0.5, 0.2), CFrame.new(side, floor + spec.h * 0.6, spec.len / 2 + 0.05), Color3.fromRGB(220, 30, 30), M.Neon)
+	end
+	-- Ruedas (cilindros: su eje es X, así giran al rodar)
+	for _, x in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -1, 1 }) do
+			piece(Vector3.new(0.9, r * 2, r * 2), CFrame.new(x * (spec.wid / 2 - 0.35), r, z * (spec.len / 2 - r * 1.4)), BLACK, nil, Enum.PartType.Cylinder, r)
 		end
 	end
 	return car

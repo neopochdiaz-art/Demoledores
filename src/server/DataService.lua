@@ -359,10 +359,13 @@ function DataService.Load(player: Player)
 	return profiles[player]
 end
 
-function DataService.Save(player: Player)
+-- Devuelve true si se ha guardado (o si no hay DataStore, como en Studio sin publicar)
+function DataService.Save(player: Player): boolean
 	local profile = profiles[player]
-	if not store or not profile or loadFailed[player] then
-		return
+	if not profile or loadFailed[player] then
+		return false
+	elseif not store then
+		return true
 	end
 	local ok, err = withRetries(function()
 		store:UpdateAsync(keyFor(player), function()
@@ -373,6 +376,7 @@ function DataService.Save(player: Player)
 	if not ok then
 		warn("[Demoledores] No se pudieron guardar los datos de", player.Name, err)
 	end
+	local saved = ok
 	-- Clasificaciones globales: dinero ganado en total y bloques rotos
 	for field, ranking in pairs(rankings) do
 		if profile[field] > 0 then
@@ -381,6 +385,7 @@ function DataService.Save(player: Player)
 			end)
 		end
 	end
+	return saved
 end
 
 -- Los mejores de una clasificación global ("earned" o "blocks"): { { userId, score }, ... }
@@ -444,7 +449,7 @@ function DataService.GetMoneyMultiplier(player: Player): number
 	if not profile then
 		return 1
 	end
-	local pass = Config.HasPass(player, "Dinero") and Config.PassMoney or 1
+	local pass = (Config.HasPass(player, "Dinero") and Config.PassMoney or 1) * (Config.HasPass(player, "VIP") and Config.VipMoney or 1)
 	return Config.MoneyMultiplier(profile.rebirths) * (1 + (friendBonus[player] or 0)) * (1 + (petBonus[player] or 0)) * pass
 end
 
@@ -502,7 +507,7 @@ function DataService.Rebirth(player: Player): boolean
 	end
 	local tools = freeTools()
 	for _, hammer in ipairs(Config.Hammers) do
-		if hammer.rebirths > 0 and profile.tools[hammer.id] then
+		if (hammer.rebirths > 0 or hammer.vip) and profile.tools[hammer.id] then
 			tools[hammer.id] = true
 		end
 	end

@@ -727,6 +727,9 @@ function ToolService.Buy(player: Player, toolId, count)
 		if profile.tools[cfg.id] then
 			return false, "Ya tienes el " .. cfg.name
 		end
+		if cfg.vip then
+			return false, "⭐ El " .. cfg.name .. " viene con el pase VIP"
+		end
 		if cfg.rebirths > profile.rebirths then
 			return false, "🔒 Necesitas " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 		end

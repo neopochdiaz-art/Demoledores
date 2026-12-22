@@ -167,7 +167,9 @@ end
 local function showcase(c: Vector3, W: number, D: number)
 	local side, back, rebirth = {}, {}, {}
 	for _, cfg in ipairs(Config.HammersByPower) do
-		if cfg.rebirths > 0 then
+		if cfg.vip then
+			continue -- el Mazo VIP solo sale en el catálogo
+		elseif cfg.rebirths > 0 then
 			table.insert(rebirth, cfg)
 		else
 			table.insert(#side < 10 and side or back, cfg)

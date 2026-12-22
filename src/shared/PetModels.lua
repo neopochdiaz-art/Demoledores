@@ -609,7 +609,7 @@ local function paint(model: Model, v: number)
 			if v == 1 then
 				part.Color = GOLD_DARK:Lerp(GOLD_LIGHT, math.clamp(luminance(part.Color) * 1.15, 0.2, 1))
 				part.Material = M.SmoothPlastic
-				part.Reflectance = 0.12
+				part.Reflectance = 0.22
 			else
 				part.Color = rainbow(part.Position.Y + part.Position.X * 0.6, 0)
 				part.Material = M.SmoothPlastic
@@ -662,8 +662,38 @@ function PetModels.BuildPet(cfg, v: number?): Model
 	end
 	if v and v > 0 then
 		paint(model, v)
-		aura(model.PrimaryPart, v == 1 and GOLD or C(255, 140, 240), 9, 0.8)
+		aura(model.PrimaryPart, v == 1 and GOLD or C(255, 140, 240), 14, 0.9)
 		model:SetAttribute("Arcoiris", v == 2 or nil)
+	end
+	-- Las especiales brillan: luz propia y un aro de luz en el suelo (en las arcoíris, también cambia de color)
+	local special = (v and v > 0) or cfg.rarity == "Secreto" or cfg.rarity == "Mitico"
+	if special then
+		local color = v == 1 and GOLD_LIGHT or v == 2 and C(255, 140, 240) or vivid
+		local ring = add(model, "AroLuz", "cyl", V(0.08, 2.6, 2.6), CFrame.new(0, -1.5, 0.3) * CFrame.Angles(0, 0, math.rad(90)), color, M.Neon)
+		ring.Transparency = 0.55
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 7
+		light.Brightness = 1.4
+		light.Parent = model.PrimaryPart
+		if v == 2 or cfg.rarity == "Secreto" then
+			-- Estrellitas de todos los colores que se quedan atrás al andar
+			local e = Instance.new("ParticleEmitter")
+			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			e.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, C(255, 90, 90)),
+				ColorSequenceKeypoint.new(0.33, C(255, 230, 80)),
+				ColorSequenceKeypoint.new(0.66, C(80, 220, 255)),
+				ColorSequenceKeypoint.new(1, C(200, 100, 255)),
+			})
+			e.LightEmission = 1
+			e.Size = NumberSequence.new(0.5, 0)
+			e.Lifetime = NumberRange.new(0.8, 1.2)
+			e.Speed = NumberRange.new(0.5, 1.5)
+			e.SpreadAngle = Vector2.new(180, 180)
+			e.Rate = 10
+			e.Parent = model.PrimaryPart
+		end
 	end
 	model:SetAttribute("Vuela", WINGED[cfg.shape] or false)
 	return model

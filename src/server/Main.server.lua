@@ -276,7 +276,10 @@ AchievementService.Start()
 EventService.Start()
 WorkerService.Start()
 FriendService.Start(BuildingService.SendProgressTo) -- la paga que se ve cambia con el bonus
-PassService.Start(BuildingService.SendProgressTo)
+PassService.Start(function(player: Player)
+	BuildingService.SendProgressTo(player)
+	ToolService.RefreshTools(player) -- por si le ha llegado el Mazo VIP
+end)
 PetService.Start()
 GymService.Start()
 -- Tras un rebirth: obra nueva desde el primer contrato y mochila nueva

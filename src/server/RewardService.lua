@@ -9,6 +9,7 @@
 	El cliente ve si el regalo está listo con los atributos DailyReady y DailyStreak.
 ]]
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -102,6 +103,7 @@ function RewardService.Sync(player: Player)
 		table.insert(claimed, index)
 	end
 	player:SetAttribute("RegalosCobrados", table.concat(claimed, ","))
+	player:SetAttribute("PackInicio", profile.codes["#Inicio"] == true) -- ya ha comprado el pack de inicio
 end
 
 -- El huevo de regalo: "power" veces mejor que el que te tocaría por tu contrato
@@ -211,7 +213,65 @@ local function redeemCode(player: Player, code)
 	return true, message
 end
 
+--[[
+	Compras con Robux de productos (Config.DevProducts). Roblox llama a ProcessReceipt hasta que
+	devolvemos PurchaseGranted, así que:
+	- cada compra se apunta (profile.codes["#compra:<id>"]) para no darla dos veces;
+	- solo se da por buena cuando se ha guardado; si no, Roblox lo volverá a intentar.
+]]
+local function processReceipt(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local profile = player and DataService.Get(player)
+	if not profile then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- se da cuando vuelva a entrar
+	end
+	local mark = "#compra:" .. tostring(receipt.PurchaseId)
+	if profile.codes[mark] then
+		-- Ya se dio: solo falta que quede guardado
+		return DataService.Save(player) and Enum.ProductPurchaseDecision.PurchaseGranted or Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local product = nil
+	for _, entry in ipairs(Config.DevProducts) do
+		if entry.id ~= 0 and entry.id == receipt.ProductId then
+			product = entry
+		end
+	end
+	if not product then
+		warn("[Demoledores] Producto desconocido", receipt.ProductId)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
+	local text = product.share and give(player, { money = product.share * contract.reward }, 1) or ""
+	if product.eggs then
+		local egg = giftEgg(profile, product.eggPower)
+		PetService.GiveEggs(player, egg.id, product.eggs)
+		text ..= (text ~= "" and " · " or "") .. "+" .. product.eggs .. " " .. egg.name
+	end
+	if product.luck then
+		PetService.GiveLuck(player, product.luck * 60)
+		text ..= (text ~= "" and " · " or "") .. "🍀 " .. product.luck .. " min de suerte"
+	end
+	profile.codes[mark] = true
+	if product.once then
+		profile.codes["#" .. product.key] = true
+	end
+	DataService.MarkChanged(player)
+	if not DataService.Save(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	RewardService.Sync(player)
+	Remotes.Effects:FireClient(player, "buy")
+	Remotes.Notify:FireClient(player, product.icon .. " ¡Gracias! " .. product.name .. ": " .. text)
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
 function RewardService.Start(refresh: (Player) -> ())
+	for _, product in ipairs(Config.DevProducts) do
+		if product.id ~= 0 then
+			MarketplaceService.ProcessReceipt = processReceipt
+			break
+		end
+	end
 	refreshTools = refresh
 	Remotes.ClaimDaily.OnServerInvoke = claimDaily
 	Remotes.RedeemCode.OnServerInvoke = redeemCode

@@ -51,7 +51,8 @@ local function block(parent, size: Vector3, cframe: CFrame, color: Color3, mater
 	p.Size = size
 	p.CFrame = cframe
 	p.Color = color
-	p.Material = material or M.SmoothPlastic
+	-- Estilo Roblox: todo de plástico liso (solo el neón y el cristal se quedan como son)
+	p.Material = (material == M.Neon or material == M.Glass) and material or M.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.CanCollide = solid == true
@@ -98,18 +99,122 @@ local function group(parent, name: string)
 	return m
 end
 
--- Luz de atardecer. Reutiliza los efectos que ya haya en Lighting.
--- (LightingStyle = Realistic no se puede poner por código: está puesto en el sitio.)
+------------------------------------------------------------------
+-- Decorado estilo Roblox: bloques de colores lisos, esquinas rectas, nada de texturas de foto
+------------------------------------------------------------------
+
+local WHITE = Color3.new(1, 1, 1)
+local TOY_WALLS = {
+	Color3.fromRGB(196, 72, 60), -- ladrillo rojo
+	Color3.fromRGB(240, 196, 80), -- amarillo
+	Color3.fromRGB(90, 160, 220), -- azul
+	Color3.fromRGB(110, 190, 120), -- verde
+	Color3.fromRGB(236, 236, 230), -- blanco
+	Color3.fromRGB(240, 150, 90), -- naranja
+	Color3.fromRGB(170, 130, 200), -- lila
+	Color3.fromRGB(160, 165, 175), -- gris
+	Color3.fromRGB(80, 200, 200), -- turquesa
+	Color3.fromRGB(240, 140, 170), -- rosa
+}
+local WINDOW = Color3.fromRGB(150, 205, 255)
+
+--[[ Edificio de bloques: cuerpo de un color, ventanas en filas con marcos blancos, cornisa
+	y algo en la azotea. base = punto del suelo, mirando hacia la obra (la fachada es -Z).
+	sides = también ventanas en los lados; shop = planta baja con tienda y toldo. ]]
+local function toyBuilding(parent, base: CFrame, width: number, depth: number, height: number, sides: boolean, shop: boolean)
+	local m = group(parent, "Edificio")
+	local wall = TOY_WALLS[random:NextInteger(1, #TOY_WALLS)]
+	local trim = wall:Lerp(WHITE, 0.6)
+	block(m, Vector3.new(width, height, depth), base * CFrame.new(0, height / 2, 0), wall, nil, true, true)
+	block(m, Vector3.new(width + 1.2, 1.4, depth + 1.2), base * CFrame.new(0, height + 0.7, 0), trim)
+	-- Ventanas: una franja de cristal por planta y marcos blancos de arriba abajo (pocas piezas)
+	local floorHeight = height > 60 and 8 or 6
+	local first = shop and 9 or 3
+	local floors = math.max(1, math.floor((height - first - 1) / floorHeight))
+	local function facade(face: CFrame, span: number)
+		for f = 0, floors - 1 do
+			block(m, Vector3.new(span - 3, floorHeight * 0.5, 0.3), face * CFrame.new(0, first + f * floorHeight + floorHeight * 0.4, 0), WINDOW)
+		end
+		local columns = math.max(2, math.floor(span / 5))
+		local top = first + floors * floorHeight - floorHeight * 0.1
+		for c = 0, columns do
+			local x = -(span - 3) / 2 + c * (span - 3) / columns
+			block(m, Vector3.new(0.6, top - first + 0.4, 0.45), face * CFrame.new(x, (first + top) / 2, -0.05), trim)
+		end
+		for f = 0, floors do -- repisas
+			block(m, Vector3.new(span - 2.4, 0.5, 0.6), face * CFrame.new(0, first + f * floorHeight - floorHeight * 0.1, -0.1), trim)
+		end
+	end
+	facade(base * CFrame.new(0, 0, -depth / 2 - 0.1), width)
+	if sides then
+		facade(base * CFrame.new(-width / 2 - 0.1, 0, 0) * CFrame.Angles(0, math.rad(-90), 0), depth)
+		facade(base * CFrame.new(width / 2 + 0.1, 0, 0) * CFrame.Angles(0, math.rad(90), 0), depth)
+	end
+	if shop then
+		local front = base * CFrame.new(0, 0, -depth / 2)
+		local awning = AWNINGS[random:NextInteger(1, #AWNINGS)]
+		block(m, Vector3.new(width - 4, 4.5, 0.3), front * CFrame.new(0, 3, -0.15), WINDOW, M.Glass)
+		block(m, Vector3.new(4, 6, 0.4), front * CFrame.new(0, 3, -0.3), Color3.fromRGB(90, 60, 45))
+		block(m, Vector3.new(width - 2, 0.8, 4), front * CFrame.new(0, 7, -2) * CFrame.Angles(math.rad(-15), 0, 0), awning)
+		block(m, Vector3.new(width * 0.6, 1.8, 0.4), front * CFrame.new(0, 8.6, -0.3), WHITE)
+	end
+	-- Azotea: aire acondicionado o depósito de agua (de bloques)
+	local roof = base * CFrame.new(random:NextNumber(-width / 4, width / 4), height, random:NextNumber(-depth / 5, depth / 5))
+	if random:NextNumber() < 0.5 then
+		block(m, Vector3.new(5, 2.5, 4), roof * CFrame.new(0, 1.25, 0), Color3.fromRGB(190, 195, 200))
+	else
+		block(m, Vector3.new(4.5, 5, 4.5), roof * CFrame.new(0, 4, 0), Color3.fromRGB(150, 105, 70))
+		for _, corner in ipairs({ Vector3.new(-1.8, 0.75, -1.8), Vector3.new(1.8, 0.75, -1.8), Vector3.new(-1.8, 0.75, 1.8), Vector3.new(1.8, 0.75, 1.8) }) do
+			block(m, Vector3.new(0.5, 1.5, 0.5), roof * CFrame.new(corner), Color3.fromRGB(90, 90, 95))
+		end
+	end
+	return m
+end
+
+-- Árbol de Roblox: tronco y copa de bolas verdes (a veces rosa o naranja)
+local TREE_LEAVES = { Color3.fromRGB(80, 170, 70), Color3.fromRGB(100, 190, 80), Color3.fromRGB(70, 150, 65) }
+local function toyTree(parent, x: number, z: number, scale: number)
+	local tree = group(parent, "Arbol")
+	local leaves = TREE_LEAVES[random:NextInteger(1, #TREE_LEAVES)]
+	local pick = random:NextNumber()
+	if pick < 0.12 then
+		leaves = Color3.fromRGB(255, 170, 200) -- cerezo
+	elseif pick < 0.22 then
+		leaves = Color3.fromRGB(240, 150, 60) -- otoño
+	end
+	pillar(tree, 8 * scale, 1.6 * scale, Vector3.new(x, 4 * scale, z), Color3.fromRGB(125, 88, 60), nil, true, true)
+	ball(tree, 9 * scale, Vector3.new(x, 9.5 * scale, z), leaves, nil, true)
+	ball(tree, 6.5 * scale, Vector3.new(x + 2 * scale, 12 * scale, z - 1 * scale), leaves:Lerp(WHITE, 0.15), nil, true)
+	ball(tree, 6 * scale, Vector3.new(x - 2.2 * scale, 11 * scale, z + 1.4 * scale), leaves:Lerp(Color3.new(0, 0, 0), 0.08), nil, true)
+	return tree
+end
+
+-- Arbusto: bolas verdes con alguna flor
+local function toyBush(parent, position: Vector3, scale: number)
+	local bush = group(parent, "Arbusto")
+	local green = TREE_LEAVES[random:NextInteger(1, #TREE_LEAVES)]
+	ball(bush, 3.6 * scale, position + Vector3.new(0, 1.1 * scale, 0), green)
+	ball(bush, 2.8 * scale, position + Vector3.new(1.3 * scale, 0.9 * scale, 0.4 * scale), green:Lerp(WHITE, 0.12))
+	if random:NextNumber() < 0.6 then
+		local flower = AWNINGS[random:NextInteger(1, #AWNINGS)]:Lerp(WHITE, 0.25)
+		ball(bush, 0.8 * scale, position + Vector3.new(0.4 * scale, 2.6 * scale, -0.8 * scale), flower)
+		ball(bush, 0.8 * scale, position + Vector3.new(-0.9 * scale, 2.3 * scale, 0.6 * scale), flower)
+	end
+	return bush
+end
+
+-- Luz de día clara, estilo Roblox: cielo azul, colores vivos y sin niebla.
+-- Reutiliza los efectos que ya haya en Lighting.
 local function setupLight()
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.25
-	Lighting.ClockTime = 16.6
+	Lighting.ShadowSoftness = 0.3
+	Lighting.ClockTime = 14
 	Lighting.GeographicLatitude = 35
-	Lighting.Brightness = 3
-	Lighting.ExposureCompensation = 0.1
-	Lighting.Ambient = Color3.fromRGB(70, 65, 75)
-	Lighting.OutdoorAmbient = Color3.fromRGB(130, 120, 130)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 205, 150)
+	Lighting.Brightness = 2.2
+	Lighting.ExposureCompensation = 0
+	Lighting.Ambient = Color3.fromRGB(95, 95, 105)
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 138)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 248, 235)
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 1
 
@@ -121,19 +226,23 @@ local function setupLight()
 		e.Parent = Lighting
 	end
 	effect("Atmosphere", {
-		Density = 0.28,
-		Offset = 0.15,
-		Haze = 1.3,
-		Glare = 0.35,
-		Color = Color3.fromRGB(230, 205, 190),
-		Decay = Color3.fromRGB(150, 110, 110),
+		Density = 0.12,
+		Offset = 0,
+		Haze = 0,
+		Glare = 0,
+		Color = Color3.fromRGB(200, 225, 255),
+		Decay = Color3.fromRGB(170, 205, 255),
 	})
-	effect("Sky", { SunAngularSize = 13 })
-	effect("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.6 })
-	effect("ColorCorrectionEffect", { Saturation = 0.06, Contrast = 0.1, TintColor = Color3.fromRGB(255, 250, 242) })
-	effect("SunRaysEffect", { Intensity = 0.07, Spread = 0.7 })
-	-- Solo desenfoca un poco lo que está muy lejos
-	effect("DepthOfFieldEffect", { FarIntensity = 0.12, NearIntensity = 0, FocusDistance = 80, InFocusRadius = 160 })
+	-- El cielo de siempre de Roblox (el que se había puesto era de fotos)
+	local oldSky = Lighting:FindFirstChildOfClass("Sky")
+	if oldSky then
+		oldSky:Destroy()
+	end
+	effect("Sky", { SunAngularSize = 14 })
+	effect("BloomEffect", { Intensity = 0.3, Size = 20, Threshold = 2 })
+	effect("ColorCorrectionEffect", { Saturation = 0.22, Contrast = 0.06, Brightness = 0.02, TintColor = Color3.fromRGB(255, 255, 255) })
+	effect("SunRaysEffect", { Intensity = 0.03, Spread = 0.5 })
+	effect("DepthOfFieldEffect", { Enabled = false })
 end
 
 -- Rellena terreno de modo que su superficie quede a la altura "top".
@@ -169,10 +278,11 @@ local function buildGround(world)
 	terrain.WaterReflectance = 0.6
 	terrain.WaterWaveSize = 0.35
 	terrain.WaterWaveSpeed = 12
-	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(78, 108, 58))
-	terrain:SetMaterialColor(M.Sand, Color3.fromRGB(225, 200, 150))
-	terrain:SetMaterialColor(M.LeafyGrass, Color3.fromRGB(86, 118, 62)) -- césped corto, sin briznas
-	terrain:SetMaterialColor(M.Ground, Color3.fromRGB(125, 98, 72))
+	-- Colores vivos, como en los juegos de Roblox
+	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(96, 178, 70))
+	terrain:SetMaterialColor(M.Sand, Color3.fromRGB(245, 220, 150))
+	terrain:SetMaterialColor(M.LeafyGrass, Color3.fromRGB(104, 186, 76)) -- césped corto, sin briznas
+	terrain:SetMaterialColor(M.Ground, Color3.fromRGB(160, 118, 80))
 
 	fill(-480, 480, SEA_Z, 640, -12, SEA_LEVEL, M.Water)
 	task.wait()
@@ -193,9 +303,9 @@ local function buildGround(world)
 
 	if not terrain:FindFirstChildOfClass("Clouds") then
 		local clouds = Instance.new("Clouds")
-		clouds.Cover = 0.58
-		clouds.Density = 0.45
-		clouds.Color = Color3.fromRGB(255, 238, 225)
+		clouds.Cover = 0.5
+		clouds.Density = 0.5
+		clouds.Color = Color3.fromRGB(255, 255, 255)
 		clouds.Parent = terrain
 	end
 end
@@ -346,7 +456,7 @@ local function buildPlaza(world)
 			block(box, Vector3.new(13, 1.2, 3.4), CFrame.new(x, 0.6, side * 25), Color3.fromRGB(225, 215, 198), M.Marble, true, true)
 			block(box, Vector3.new(12.4, 0.3, 2.8), CFrame.new(x, 1.15, side * 25), Color3.fromRGB(95, 70, 50), M.Ground)
 			for k = -1, 1 do
-				model(box, "Arbusto", CFrame.new(x + k * 4, 1, side * 25) * CFrame.Angles(0, k * 2, 0), 0.75)
+				toyBush(box, Vector3.new(x + k * 4, 1, side * 25), 0.75)
 			end
 		end
 	end
@@ -449,25 +559,15 @@ local HOUSES = {
 
 local function buildCity(world)
 	local city = group(world, "Ciudad")
-	-- Primera fila: casas con tiendas, sin repetir la de al lado
-	local last = 0
+	-- Primera fila: casas de 4 a 6 plantas con tienda abajo
 	buildRing(43, 39, function(base)
-		last = (last + random:NextInteger(0, #HOUSES - 2)) % #HOUSES + 1
-		model(city, HOUSES[last][1], base, HOUSES[last][2] * random:NextNumber(0.97, 1.05), true)
+		toyBuilding(city, base, random:NextInteger(26, 32), 22, random:NextInteger(4, 6) * 6 + 10, true, true)
 	end)
-	-- Detrás: rascacielos de cristal y de piedra, y edificios altos
-	local count = 0
+	-- Detrás: edificios altos y rascacielos
 	buildRing(98, 54, function(base)
-		count += 1
-		if count % 3 == 0 then
-			model(city, "RascacielosPiedra", base, random:NextNumber(0.85, 1.1))
-		elseif count % 3 == 1 then
-			model(city, "RascacielosCristal", base, random:NextNumber(1.25, 1.6))
-		else
-			model(city, count % 2 == 0 and "Edificio2" or "Edificio1", base, random:NextNumber(1.7, 2))
-		end
+		toyBuilding(city, base, random:NextInteger(32, 42), 30, random:NextInteger(7, 14) * 8, true, false)
 	end)
-	-- Horizonte
+	-- Horizonte: torres muy altas (solo con ventanas por delante, que es lo que se ve)
 	for i = 1, 26 do
 		local angle = i / 26 * math.pi * 2
 		local distance = random:NextNumber(330, 430)
@@ -475,17 +575,10 @@ local function buildCity(world)
 		if position.Z > 90 then
 			continue -- hacia el mar no hay rascacielos
 		end
-		local stone = i % 3 == 0
-		model(
-			city,
-			stone and "RascacielosPiedra" or "RascacielosCristal",
-			CFrame.new(position) * CFrame.Angles(0, i % 4 * math.pi / 2, 0),
-			stone and random:NextNumber(1.1, 1.5) or random:NextNumber(1.9, 3),
-			false,
-			false
-		)
+		local facing = (Vector3.new(0, 0, CENTER_Z) - position) * Vector3.new(1, 0, 1)
+		toyBuilding(city, CFrame.lookAlong(position, facing.Unit), random:NextInteger(40, 60), 40, random:NextInteger(12, 22) * 8, false, false)
 	end
-	-- Colinas detrás de la ciudad: bolas enormes medio enterradas
+	-- Colinas verdes detrás de la ciudad: bolas enormes medio enterradas
 	for i = 1, 14 do
 		local angle = (i + 0.5) / 14 * math.pi * 2
 		local diameter = random:NextInteger(380, 560)
@@ -493,17 +586,13 @@ local function buildCity(world)
 		if position.Z > 200 then
 			position -= Vector3.new(0, diameter * 0.1, 0) -- islas en el mar, más bajitas
 		end
-		ball(city, diameter, position, Color3.fromRGB(90, 130, 85), M.Grass)
+		ball(city, diameter, position, Color3.fromRGB(100, 175, 80))
 	end
 end
 
 -- Árbol: la copa no choca, solo el tronco
 local function buildTree(parent, x: number, z: number)
-	local autumn = random:NextNumber() < 0.28
-	local base = CFrame.new(x, -0.2, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
-	model(parent, autumn and "Arbol2" or "Arbol1", base, random:NextNumber(0.85, 1.2))
-	local trunk = pillar(parent, 8, 2, Vector3.new(x, 4, z), Color3.new(), nil, true)
-	trunk.Transparency = 1
+	toyTree(parent, x, z, random:NextNumber(0.9, 1.2))
 end
 
 -- Sitios del interior donde no se planta nada: { xMin, xMax, zMin, zMax }
@@ -553,16 +642,24 @@ local function buildNature(world)
 	for _ = 1, 110 do
 		local x, z = random:NextNumber(-132, 132), random:NextNumber(-44, 44)
 		if isClear(x, z) then
-			model(nature, "Arbusto", CFrame.new(x, -0.3, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0), random:NextNumber(0.6, 1))
+			toyBush(nature, Vector3.new(x, -0.3, z), random:NextNumber(0.7, 1.1))
 		end
 	end
 	-- (los 4 árboles de aquí al lado ya no: ahí está el gimnasio)
 end
 
+-- Palmera de bloques: tronco y 5 hojas planas
 local function buildPalm(parent, x: number, z: number)
-	model(parent, "Palmera", CFrame.new(x, -0.6, z) * CFrame.Angles(0, random:NextNumber(0, 6), 0), random:NextNumber(1, 1.35))
-	local trunk = pillar(parent, 8, 1.6, Vector3.new(x, 4, z), Color3.new(), nil, true)
-	trunk.Transparency = 1
+	local palm = group(parent, "Palmera")
+	local s = random:NextNumber(1, 1.3)
+	pillar(palm, 12 * s, 1.3 * s, Vector3.new(x, 6 * s - 0.6, z), Color3.fromRGB(170, 125, 80), nil, true, true)
+	local top = Vector3.new(x, 12 * s - 0.6, z)
+	local turn = random:NextNumber(0, 6)
+	for k = 0, 4 do
+		local leaf = CFrame.new(top) * CFrame.Angles(0, turn + k * math.pi * 2 / 5, 0) * CFrame.Angles(math.rad(-22), 0, 0) * CFrame.new(0, 0, -3.2 * s)
+		block(palm, Vector3.new(1.8 * s, 0.4, 6.5 * s), leaf, Color3.fromRGB(80, 175, 70), nil, false, true)
+	end
+	ball(palm, 1.1 * s, top + Vector3.new(0.5, -0.6, 0), Color3.fromRGB(120, 80, 45))
 end
 
 -- Playa: palmeras, sombrillas, muelle y faro

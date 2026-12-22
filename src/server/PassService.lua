@@ -82,6 +82,14 @@ local function refresh(player: Player, bought: number?)
 	end
 	player:SetAttribute("Pases", text)
 	updateTag(player)
+	-- El pase VIP trae su mazo: se le da (y se lo pone) la primera vez
+	local profile = DataService.Get(player)
+	local vip = Config.GetTool("MazoVIP")
+	if profile and vip and Config.HasPass(player, "VIP") and not profile.tools[vip.id] then
+		DataService.GiveTool(player, vip.id)
+		profile.hammer = vip.id
+		Remotes.Notify:FireClient(player, "⭐ ¡Tu Mazo VIP ya está en tu mochila!")
+	end
 	DataService.MarkChanged(player)
 	onChanged(player)
 end

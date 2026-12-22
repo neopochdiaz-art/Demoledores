@@ -71,6 +71,8 @@ local function refresh(owner: Player, root: BasePart)
 				position = root.Position,
 				look = root.CFrame.LookVector,
 				speed = 0,
+				still = 0, -- segundos parada
+				trick = 0, -- momento en que empezó su última pirueta
 			})
 		end
 	end
@@ -117,13 +119,26 @@ RunService.RenderStepped:Connect(function(dt: number)
 			end
 			local lift, tilt
 			if pet.rig.flies then
+				-- Vuela en ochos suaves alrededor de su sitio
 				lift, tilt = 1.7 + math.sin(t * 2.6 + i * 2) * 0.35, -0.14 * pet.speed
 			else
 				local hop = t * 11 + i * 1.7
-				lift = math.abs(math.sin(hop)) * 0.85 * pet.speed + (1 + math.sin(t * 3 + i)) * 0.03
+				lift = math.abs(math.sin(hop)) * 0.85 * pet.speed + (1 + math.sin(t * 3 + i)) * 0.06 * (1 - pet.speed)
 				tilt = math.cos(hop) * 0.16 * pet.speed
 			end
-			PetModels.Animate(pet.rig, CFrame.lookAlong(pet.position + Vector3.new(0, lift, 0), pet.look) * CFrame.Angles(tilt, 0, 0), t + i * 0.7, pet.speed)
+			-- Parada un rato: de vez en cuando da un saltito con una vuelta entera (cada una a su ritmo)
+			pet.still = pet.speed < 0.1 and pet.still + dt or 0
+			if pet.still > 2 and t - pet.trick > 5 + (i % 3) * 1.3 then
+				pet.trick = t
+			end
+			local spin = 0
+			local k = (t - pet.trick) / 0.7
+			if k < 1 and pet.still > 0 then
+				spin = k * math.pi * 2
+				lift += math.sin(k * math.pi) * 1.3
+			end
+			local wobble = pet.rig.flies and CFrame.new(math.sin(t * 1.3 + i) * 0.5 * (1 - pet.speed), 0, 0) or CFrame.identity
+			PetModels.Animate(pet.rig, CFrame.lookAlong(pet.position + Vector3.new(0, lift, 0), pet.look) * wobble * CFrame.Angles(tilt, spin, 0), t + i * 0.7, pet.speed)
 		end
 	end
 end)

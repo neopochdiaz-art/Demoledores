@@ -82,6 +82,8 @@ local function refresh()
 			card.button.set("LO LLEVAS", Ui.Colors.dark)
 		elseif owned[id] then
 			card.button.set("LLEVAR", Ui.Colors.blue)
+		elseif cfg.vip then
+			card.button.set("⭐ PASE VIP", Ui.Colors.orange)
 		elseif cfg.rebirths > rebirths then
 			card.button.set("🔒 " .. cfg.rebirths .. " REBIRTH" .. (cfg.rebirths == 1 and "" or "S"), Ui.Colors.grey)
 		else
@@ -102,6 +104,12 @@ local function buy(cfg)
 	pcall(function()
 		if ownedSet()[cfg.id] then
 			Remotes:WaitForChild("EquipTool"):InvokeServer(cfg.id)
+		elseif cfg.vip then
+			for _, pass in ipairs(Config.GamePasses) do
+				if pass.key == "VIP" then
+					MarketplaceService:PromptGamePassPurchase(player, pass.id)
+				end
+			end
 		else
 			Remotes.BuyTool:InvokeServer(cfg.id)
 		end
@@ -110,8 +118,15 @@ local function buy(cfg)
 	refresh()
 end
 
+local vipOn = false -- el Mazo VIP solo sale si el pase VIP está activo
+for _, pass in ipairs(Config.GamePasses) do
+	vipOn = vipOn or (pass.key == "VIP" and pass.id ~= 0)
+end
 for order, cfg in ipairs(Config.HammersByPower) do
-	local card = Ui.panel(list, cfg.rebirths > 0 and Color3.fromRGB(140, 84, 220) or Color3.fromRGB(96, 150, 235), 14, { LayoutOrder = order })
+	if cfg.vip and not vipOn then
+		continue
+	end
+	local card = Ui.panel(list, cfg.vip and Color3.fromRGB(230, 170, 40) or cfg.rebirths > 0 and Color3.fromRGB(140, 84, 220) or Color3.fromRGB(96, 150, 235), 14, { LayoutOrder = order })
 	local edge = Ui.outline(card, 3)
 	preview(card, cfg)
 	Ui.text(card, cfg.name, { Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 118), Font = Ui.TITLE })
@@ -126,45 +141,74 @@ for order, cfg in ipairs(Config.HammersByPower) do
 end
 
 ------------------------------------------------------------------
--- Pases de juego: solo si alguno tiene id en Config.GamePasses
+-- ROBUX: pases y productos, solo los que tienen id (en Config.GamePasses y Config.DevProducts)
 ------------------------------------------------------------------
 
-local function setPassTab(_on: boolean) end -- cambia entre mazos y pases
+local function setPassTab(_on: boolean) end -- cambia entre mazos y Robux
 
-local activePasses = {}
+local activePasses, activeProducts = {}, {}
 for _, pass in ipairs(Config.GamePasses) do
 	if pass.id ~= 0 then
 		table.insert(activePasses, pass)
 	end
 end
+for _, product in ipairs(Config.DevProducts) do
+	if product.id ~= 0 then
+		table.insert(activeProducts, product)
+	end
+end
 
-if #activePasses > 0 then
+if #activePasses + #activeProducts > 0 then
 	local passList = Ui.grid(window.body, Vector2.new(262, 226), 12, { Size = list.Size, Position = list.Position, Visible = false })
-	for _, pass in ipairs(activePasses) do
-		local card = Ui.panel(passList, Ui.Colors.orange, 16)
+	-- Tarjeta de un pase o de un producto. bought() = si ya lo tiene
+	local function robuxCard(entry, order: number, color: Color3, infoType: Enum.InfoType, bought: () -> boolean, onBuy: () -> ())
+		local card = Ui.panel(passList, color, 16, { LayoutOrder = order })
 		Ui.outline(card, 4, Ui.Colors.yellow)
-		Ui.text(card, pass.icon, { Size = UDim2.new(1, 0, 0, 66), Position = UDim2.fromOffset(0, 8) })
-		Ui.text(card, pass.name, { Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 76), Font = Ui.TITLE })
-		Ui.text(card, pass.text, { Size = UDim2.new(1, -24, 0, 52), Position = UDim2.fromOffset(12, 108), TextWrapped = true })
-		local price = "COMPRAR"
+		Ui.text(card, entry.icon, { Size = UDim2.new(1, 0, 0, 66), Position = UDim2.fromOffset(0, 8) })
+		Ui.text(card, entry.name, { Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 76), Font = Ui.TITLE })
+		Ui.text(card, entry.text, { Size = UDim2.new(1, -24, 0, 52), Position = UDim2.fromOffset(12, 108), TextWrapped = true })
+		local price = "\u{E002} " .. (entry.price or "") -- símbolo de Robux
 		local button = Ui.button(card, price, Ui.Colors.green, { Size = UDim2.new(1, -20, 0, 48), Position = UDim2.new(0, 10, 1, -56) }, function()
-			if not Config.HasPass(player, pass.key) then
-				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			if not bought() then
+				onBuy()
 			end
 		end)
 		local function show()
-			local has = Config.HasPass(player, pass.key)
+			local has = bought()
 			button.set(has and "TUYO" or price, has and Ui.Colors.dark or Ui.Colors.green)
 		end
 		show()
-		player:GetAttributeChangedSignal("Pases"):Connect(show)
 		task.spawn(function()
-			local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, pass.id, Enum.InfoType.GamePass)
+			local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, entry.id, infoType)
 			if ok and info.PriceInRobux then
-				price = "\u{E002} " .. info.PriceInRobux -- símbolo de Robux
+				price = "\u{E002} " .. info.PriceInRobux -- el precio de verdad, por si lo han cambiado
 				show()
 			end
 		end)
+		return card, show
+	end
+	for order, product in ipairs(activeProducts) do
+		local card = robuxCard(product, order, product.once and Ui.Colors.pink or Ui.Colors.green, Enum.InfoType.Product, function()
+			return false
+		end, function()
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		end)
+		if product.once then
+			-- El pack de inicio desaparece cuando ya lo has comprado
+			local function hide()
+				card.Visible = not player:GetAttribute("Pack" .. product.key)
+			end
+			hide()
+			player:GetAttributeChangedSignal("Pack" .. product.key):Connect(hide)
+		end
+	end
+	for order, pass in ipairs(activePasses) do
+		local _, show = robuxCard(pass, 100 + order, Ui.Colors.orange, Enum.InfoType.GamePass, function()
+			return Config.HasPass(player, pass.key)
+		end, function()
+			MarketplaceService:PromptGamePassPurchase(player, pass.id)
+		end)
+		player:GetAttributeChangedSignal("Pases"):Connect(show)
 	end
 	local tab
 	tab = Ui.button(window.header, "", Ui.Colors.yellow, { Size = UDim2.fromOffset(170, 42), Position = UDim2.fromOffset(250, 9) }, function()
@@ -173,8 +217,8 @@ if #activePasses > 0 then
 	function setPassTab(on: boolean)
 		list.Visible = not on
 		passList.Visible = on
-		window.title.Text = on and "PASES" or "MAZOS"
-		tab.set(on and "MAZOS" or "PASES")
+		window.title.Text = on and "ROBUX" or "MAZOS"
+		tab.set(on and "MAZOS" or "\u{E002} ROBUX")
 	end
 end
 
@@ -188,7 +232,7 @@ function window.onOpen()
 	-- Baja hasta el siguiente mazo que puedes comprar
 	local owned = ownedSet()
 	for order, cfg in ipairs(Config.HammersByPower) do
-		if not owned[cfg.id] and cfg.rebirths == 0 then
+		if not owned[cfg.id] and cfg.rebirths == 0 and not cfg.vip then
 			list.CanvasPosition = Vector2.new(0, math.max(0, math.floor((order - 1) / 4) - 1) * 242)
 			break
 		end
@@ -204,3 +248,21 @@ player.AttributeChanged:Connect(function(name)
 		refresh()
 	end
 end)
+-- Oferta del pack de inicio: una vez por partida, al llegar a Config.StarterOfferLevel
+local offered = false
+local function offerStarter()
+	if offered or player:GetAttribute("PackInicio") or (player:GetAttribute("Level") or 1) < Config.StarterOfferLevel then
+		return
+	end
+	for _, product in ipairs(Config.DevProducts) do
+		if product.key == "Inicio" and product.id ~= 0 then
+			offered = true
+			task.delay(4, function()
+				if not Ui.windowOpen() and not player:GetAttribute("PackInicio") then
+					MarketplaceService:PromptProductPurchase(player, product.id)
+				end
+			end)
+		end
+	end
+end
+player:GetAttributeChangedSignal("Level"):Connect(offerStarter)

@@ -158,6 +158,15 @@ for k, row in ipairs(REBIRTH_HAMMERS) do
 	hammer.look.headSize = hammer.look.headSize or headSizeFor(tier, hammer.look.shape)
 	table.insert(Config.Hammers, hammer)
 end
+-- Mazo VIP: solo para quien tiene el pase VIP (no se compra con dinero). Fuerte como el nº 18.
+do
+	local hammer = tierStats(18)
+	hammer.id, hammer.name, hammer.vip = "MazoVIP", "Mazo VIP", true
+	hammer.tier, hammer.rebirths, hammer.price = 18, 0, -1
+	hammer.look = { handle = C(30, 20, 10), handleMaterial = Mat.Wood, head = C(255, 200, 40), headMaterial = Mat.Foil, cap = C(255, 255, 255), capMaterial = Mat.Neon, ring = C(120, 40, 200), orb = C(255, 230, 120), grip = C(120, 40, 200), spike = C(255, 240, 180), glow = C(255, 210, 80), sparkles = C(255, 240, 160), trail = C(255, 200, 60), shape = "double", hit = "estrellas", aura = true }
+	hammer.look.headSize = headSizeFor(18, "double")
+	table.insert(Config.Hammers, hammer)
+end
 
 -- Consumibles: se compran por unidades y se gastan al usarlos.
 --   power      = vida que quitan × la resistencia (toughness) del edificio: 2 rompe cualquier
@@ -708,15 +717,29 @@ function Config.WorkerRoute(center: Vector3, ring: Vector3, from: Vector3, to: V
 end
 
 -- PASES DE JUEGO (se pagan con Robux). Con id = 0 el pase está apagado: no sale en la tienda.
--- Al publicar, crea el pase en create.roblox.com y pon aquí su número.
+-- Al publicar, crea el pase en create.roblox.com con este precio (price, en Robux) y pon aquí su número.
 Config.GamePasses = {
-	{ key = "Dinero", id = 0, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
-	{ key = "Obrero", id = 0, icon = "👷", name = "Un obrero más", text = "Tu equipo puede tener un obrero más, siempre" },
-	{ key = "Huevos", id = 0, icon = "🥚", name = "Abrir x8", text = "Abre 8 huevos de golpe en vez de 3" },
-	{ key = "Mascotas", id = 0, icon = "🐾", name = "+2 mascotas", text = "Lleva 2 mascotas más contigo, siempre" },
-	{ key = "VIP", id = 0, icon = "⭐", name = "VIP", text = "Etiqueta VIP dorada en el chat y encima de tu cabeza" },
+	{ key = "Dinero", id = 0, price = 399, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
+	{ key = "VIP", id = 0, price = 299, icon = "⭐", name = "VIP", text = "Mazo VIP exclusivo, +10 % de dinero y etiqueta VIP dorada" },
+	{ key = "Huevos", id = 0, price = 249, icon = "🥚", name = "Abrir x8", text = "Abre 8 huevos de golpe en vez de 3" },
+	{ key = "Mascotas", id = 0, price = 199, icon = "🐾", name = "+2 mascotas", text = "Lleva 2 mascotas más contigo, siempre" },
+	{ key = "Obrero", id = 0, price = 149, icon = "👷", name = "Un obrero más", text = "Tu equipo puede tener un obrero más, siempre" },
 }
 Config.PassMoney = 2 -- por cuánto multiplica el dinero el pase Dinero
+Config.VipMoney = 1.1 -- y el pase VIP
+
+-- PRODUCTOS (se pagan con Robux cada vez). Igual que los pases: con id = 0 están apagados.
+-- Al publicar, créalos en create.roblox.com (Productos de desarrollador) y pon aquí su número.
+--   share = dinero = esta parte de lo que paga tu contrato (así vale lo mismo al principio que al final)
+--   eggs/eggPower = huevos de regalo · luck = minutos de suerte · once = solo se puede comprar una vez
+Config.DevProducts = {
+	{ key = "Inicio", id = 0, price = 49, icon = "🎁", name = "Pack de inicio", text = "Dinero, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, share = 20, eggs = 3, eggPower = 3, luck = 15 },
+	{ key = "Suerte", id = 0, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 minutos de suerte para los huevos", luck = 15 },
+	{ key = "Dinero1", id = 0, price = 25, icon = "💵", name = "Saco de dinero", text = "Dinero para tu siguiente mazo", share = 15 },
+	{ key = "Dinero2", id = 0, price = 99, icon = "💰", name = "Caja de dinero", text = "Mucho dinero (x5 el saco)", share = 75 },
+	{ key = "Dinero3", id = 0, price = 299, icon = "🏦", name = "Cámara acorazada", text = "¡Montañas de dinero! (x20 el saco)", share = 300 },
+}
+Config.StarterOfferLevel = 6 -- el pack de inicio se ofrece al llegar a este contrato
 
 -- INSIGNIAS de Roblox de cada logro (los ids de Config.Achievements). 0 = apagada.
 Config.Badges = {
@@ -793,7 +816,9 @@ function Config.NextHammer(owned: string?)
 	end
 	local candidate = nil
 	for _, hammer in ipairs(Config.HammersByPower) do -- de menos a más potente
-		if has[hammer.id] then
+		if hammer.vip then
+			continue -- el VIP no cuenta: no se compra con dinero
+		elseif has[hammer.id] then
 			candidate = nil
 		elseif hammer.rebirths == 0 and not candidate then
 			candidate = hammer

@@ -90,9 +90,49 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 		local rarity = Pets.Rarities[Pets.Get(result.id).rarity]
 		best = rarity.order > best.order and rarity or best
 	end
+	-- El huevo se hincha justo antes de romperse
+	for _, s in ipairs(slots) do
+		TweenService:Create(s.scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.3 }):Play()
+	end
+	task.wait(0.12)
 	shade.BackgroundColor3 = best.color:Lerp(Color3.new(1, 1, 1), 0.4)
 	shade.BackgroundTransparency = 0
-	TweenService:Create(shade, TweenInfo.new(0.55), { BackgroundTransparency = 0.35, BackgroundColor3 = Color3.new(0, 0, 0) }):Play()
+	-- Las raras dejan la pantalla teñida de su color (y las muy raras, con un golpe de cámara)
+	local tint = best.order >= 3 and best.color:Lerp(Color3.new(0, 0, 0), 0.55) or Color3.new(0, 0, 0)
+	TweenService:Create(shade, TweenInfo.new(best.order >= 4 and 1.1 or 0.55), { BackgroundTransparency = 0.3, BackgroundColor3 = tint }):Play()
+	local camera = workspace.CurrentCamera
+	if best.order >= 4 and camera then
+		local fov = camera.FieldOfView
+		camera.FieldOfView = fov - 12
+		TweenService:Create(camera, TweenInfo.new(0.8, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { FieldOfView = fov }):Play()
+	end
+	local banner
+	if best.order >= 3 then
+		-- Cartel gigante con la rareza
+		banner = Ui.text(gui, "¡" .. string.upper(best.name) .. "!", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromScale(0.6, 0.13), Font = Ui.TITLE, TextColor3 = best.color, ZIndex = 6 })
+		banner:FindFirstChildOfClass("UIStroke").Thickness = 5
+		local pop = Ui.new("UIScale", banner, { Scale = 0.2 })
+		TweenService:Create(pop, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+	if best.order >= 4 then
+		-- Lluvia de confeti
+		for k = 1, 40 do
+			local bit = Ui.new("Frame", gui, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(math.random(), -0.05),
+				Size = UDim2.fromOffset(math.random(8, 14), math.random(14, 22)),
+				Rotation = math.random(0, 360),
+				BackgroundColor3 = k % 4 == 0 and Color3.new(1, 1, 1) or best.color:Lerp(Color3.fromHSV(math.random(), 0.7, 1), 0.5),
+				BorderSizePixel = 0,
+				ZIndex = 5,
+			})
+			TweenService:Create(bit, TweenInfo.new(math.random(18, 32) / 10, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.fromScale(bit.Position.X.Scale + (math.random() - 0.5) * 0.3, 1.1),
+				Rotation = bit.Rotation + math.random(-540, 540),
+			}):Play()
+			task.delay(3.4, bit.Destroy, bit)
+		end
+	end
 	Ui.sound(Config.Sounds.Sparkle, auto and best.order < 4 and 0.5 or 1, 1)
 	if best.order >= 4 then
 		Ui.sound(Config.Sounds.Win, 0.9, 1)
@@ -107,7 +147,7 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 		end
 		s.scale.Scale = 0.3
 		TweenService:Create(s.scale, TweenInfo.new(auto and 0.25 or 0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
-		Ui.text(s.slot, cfg.name, { Size = UDim2.fromScale(1.15, 0.12), Position = UDim2.fromScale(-0.075, 1), Font = Ui.TITLE, TextColor3 = rarity.color, ZIndex = 3 })
+		Ui.text(s.slot, cfg.name, { Size = UDim2.fromScale(0.98, 0.12), Position = UDim2.fromScale(0.01, 1), Font = Ui.TITLE, TextColor3 = rarity.color, ZIndex = 3 })
 		local info = Ui.text(s.slot, rarity.name .. "  ·  +" .. math.floor(cfg.bonus * 100 + 0.5) .. " %", { Size = UDim2.fromScale(1, 0.085), Position = UDim2.fromScale(0, 1.13), ZIndex = 3 })
 		if result.deleted then
 			info.Text = "Borrada"
@@ -131,6 +171,9 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 	end)
 	task.wait(best.order >= 4 and 3 or auto and 1 or 2)
 	spin:Disconnect()
+	if banner then
+		banner:Destroy()
+	end
 	for _, s in ipairs(slots) do
 		s.slot:Destroy()
 	end
