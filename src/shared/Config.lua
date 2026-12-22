@@ -637,7 +637,7 @@ Config.Workers = {
 	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, share = 0.18, cooldown = 1.5, price = 20000, income = 80, rebirths = 0, color = Color3.fromRGB(110, 185, 255) },
 	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, share = 0.22, cooldown = 1.45, price = 150000, income = 300, rebirths = 1, color = Color3.fromRGB(215, 140, 255) },
 	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, share = 0.27, cooldown = 1.4, price = 1200000, income = 1200, rebirths = 3, color = Color3.fromRGB(255, 205, 60) },
-	{ id = "Titan", name = "Titán", avatar = "Obrero3", hammer = "MazoTitan", damage = 25, share = 0.32, cooldown = 1.35, price = 10000000, income = 5000, rebirths = 6, color = Color3.fromRGB(255, 110, 80) },
+	{ id = "Titan", name = "Titán", avatar = "Obrero3", hammer = "MazoCyber", damage = 25, share = 0.32, cooldown = 1.35, price = 10000000, income = 5000, rebirths = 6, color = Color3.fromRGB(255, 110, 80) },
 }
 Config.WorkerRules = {
 	Max = 3, -- obreros a la vez (con el pase Obrero, uno más)

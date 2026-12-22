@@ -70,6 +70,28 @@ local function buildAvatar(cfg): Model
 		end
 		hammer.Parent = character
 	end
+	-- Los de rango alto se notan: más grandes, con brillo y chispas de su color
+	local rank = table.find(Config.Workers, cfg) or 1
+	if rank >= 4 then
+		character:ScaleTo(0.85 + (rank - 4) * 0.05)
+		local root = character.HumanoidRootPart
+		local light = Instance.new("PointLight")
+		light.Color = cfg.color
+		light.Brightness = 0.8 + (rank - 4) * 0.6
+		light.Range = 7 + (rank - 4) * 2
+		light.Parent = root
+		local aura = Instance.new("ParticleEmitter")
+		aura.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		aura.Color = ColorSequence.new(cfg.color)
+		aura.LightEmission = 1
+		aura.Size = NumberSequence.new(0.6, 0)
+		aura.Lifetime = NumberRange.new(0.8, 1.4)
+		aura.Speed = NumberRange.new(1, 3)
+		aura.SpreadAngle = Vector2.new(180, 180)
+		aura.Acceleration = Vector3.new(0, 3, 0)
+		aura.Rate = ({ 8, 16, 28 })[rank - 3] or 28
+		aura.Parent = root
+	end
 	for _, part in ipairs(character:GetDescendants()) do
 		if part:IsA("BasePart") then
 			part.CanCollide = false
@@ -124,6 +146,7 @@ local function createCrew(owner: Player, key: string, position: Vector3)
 			return track
 		end
 		local worker = {
+			tier = tonumber(text),
 			character = character,
 			root = root,
 			sign = gui,
@@ -169,10 +192,93 @@ local function throwBrick(from: Vector3, to: Vector3)
 	tween:Play()
 end
 
+-- Chispas de colores (al contratar y en los golpes de los de rango alto)
+local sparkPart = Instance.new("Part")
+sparkPart.Name = "ChispasObreros"
+sparkPart.Size = Vector3.one
+sparkPart.Transparency = 1
+sparkPart.Anchored = true
+sparkPart.CanCollide = false
+sparkPart.CanQuery = false
+sparkPart.CanTouch = false
+sparkPart.Parent = folder
+local sparks = Instance.new("ParticleEmitter")
+sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+sparks.LightEmission = 1
+sparks.Rate = 0
+sparks.Size = NumberSequence.new(0.6, 0)
+sparks.Lifetime = NumberRange.new(0.3, 0.7)
+sparks.SpreadAngle = Vector2.new(180, 180)
+sparks.Acceleration = Vector3.new(0, -30, 0)
+sparks.Parent = sparkPart
+local function sparkAt(position: Vector3, color: Color3, count: number, speed: number?)
+	sparkPart.CFrame = CFrame.new(position)
+	sparks.Color = ColorSequence.new(color)
+	sparks.Speed = NumberRange.new((speed or 16) * 0.6, speed or 16)
+	sparks:Emit(count)
+end
+
+-- Llega un obrero nuevo: columna de luz y chispas de su color
+local function arrival(worker)
+	local cfg = Config.Workers[worker.tier]
+	local beam = Instance.new("Part")
+	beam.Shape = Enum.PartType.Cylinder
+	beam.Size = Vector3.new(30, 4, 4)
+	beam.CFrame = CFrame.new(worker.position + Vector3.new(0, 12, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	beam.Color = cfg.color
+	beam.Material = Enum.Material.Neon
+	beam.Transparency = 0.35
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CanTouch = false
+	beam.Parent = folder
+	TweenService:Create(beam, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { Size = Vector3.new(30, 0.2, 0.2), Transparency = 1 }):Play()
+	game:GetService("Debris"):AddItem(beam, 1.3)
+	sparkAt(worker.position + Vector3.new(0, 2, 0), cfg.color, 30 + worker.tier * 8, 26)
+	local sound = Instance.new("Sound")
+	sound.SoundId = Config.Sounds.Sparkle
+	sound.Volume = 0.6
+	sound.PlaybackSpeed = 1.2
+	sound.Parent = beam
+	sound:Play()
+end
+
+-- Día de paga: "+X $" flotando sobre cada obrero tuyo
+local function payday(total: number)
+	local crew = crews[player]
+	if not crew or #crew == 0 or player:GetAttribute("Cine") then
+		return
+	end
+	for _, worker in ipairs(crew) do
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromScale(5, 1.2)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 4.5, 0)
+		gui.MaxDistance = 80
+		gui.AlwaysOnTop = true
+		gui.Parent = worker.root
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextColor3 = Color3.fromRGB(140, 255, 110)
+		label.TextStrokeTransparency = 0.1
+		label.Text = "+" .. Config.FormatMoney(math.floor(total / #crew)) .. " $"
+		label.Parent = gui
+		TweenService:Create(gui, TweenInfo.new(1.6, Enum.EasingStyle.Quad), { StudsOffsetWorldSpace = Vector3.new(0, 8, 0) }):Play()
+		TweenService:Create(label, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		game:GetService("Debris"):AddItem(gui, 1.7)
+	end
+end
+
 -- El servidor manda a un obrero a un bloque (o le dice que golpee).
 -- center y ring: centro y medidas del edificio, para rodearlo
 Remotes.Effects.OnClientEvent:Connect(function(kind: string, userId, slot, stand, target, swinging, center, ring)
-	if kind ~= "worker" then
+	if kind == "workerpay" then
+		payday(userId)
+		return
+	elseif kind ~= "worker" then
 		return
 	end
 	local owner = Players:GetPlayerByUserId(userId)
@@ -191,6 +297,9 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, userId, slot, stand
 		-- Si aún no ha llegado, no golpea al aire
 		if ((worker.position - stand) * Vector3.new(1, 0, 1)).Magnitude < 2 then
 			worker.swing:Play(0.05)
+			if worker.tier >= 4 then
+				task.delay(Config.WorkerRules.SwingDelay, sparkAt, target, Config.Workers[worker.tier].color, 6 + worker.tier * 2)
+			end
 			if target.Y - worker.position.Y > 7 then
 				throwBrick(worker.position + Vector3.new(0, 5, 0), target)
 			end
@@ -270,6 +379,7 @@ local function moveWorker(worker, slot: number, center: Vector3, now: number, dt
 	end
 end
 
+local seenKeys = {} -- lo último visto de cada equipo, para saber si alguien es nuevo
 RunService.Heartbeat:Connect(function(dt: number)
 	local camera = workspace.CurrentCamera
 	if not camera then
@@ -286,6 +396,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 	groundParams.FilterDescendantsInstances = ignore
 	for _, owner in ipairs(Players:GetPlayers()) do
 		local key = owner:GetAttribute("Workers") or ""
+		if key == "" and owner == player then
+			seenKeys[owner] = ""
+		end
 		local center = owner:GetAttribute("PlotCenter") -- están en la obra, esté donde esté su dueño
 		-- En modo ligero solo se ven los tuyos
 		local hidden = owner ~= player and player:GetAttribute("Ligero")
@@ -296,6 +409,8 @@ RunService.Heartbeat:Connect(function(dt: number)
 			continue
 		end
 		if not crews[owner] or crews[owner].key ~= key then
+			local before = seenKeys[owner] and select(2, string.gsub(seenKeys[owner], "%d+", "")) or -1
+			seenKeys[owner] = key
 			createCrew(owner, key, center)
 			for slot, worker in ipairs(crews[owner]) do
 				local stand = lastStands[owner] and lastStands[owner][slot]
@@ -303,6 +418,11 @@ RunService.Heartbeat:Connect(function(dt: number)
 					stand = idleGoal(slot, center) -- no hay sitio guardado, o es de otra parcela
 				end
 				worker.position = stand
+			end
+			-- Recién contratado (no al entrar al juego): que se note
+			local newest = crews[owner][#crews[owner]]
+			if before >= 0 and #crews[owner] > before and newest then
+				task.defer(arrival, newest)
 			end
 		end
 		for slot, worker in ipairs(crews[owner]) do
@@ -312,6 +432,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 end)
 Players.PlayerRemoving:Connect(function(owner)
 	removeCrew(owner)
+	seenKeys[owner] = nil
 	lastStands[owner] = nil
 end)
 

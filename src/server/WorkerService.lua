@@ -235,6 +235,7 @@ function WorkerService.Start()
 				local income = profile and teamIncome(player, profile) or 0
 				if income > 0 then
 					DataService.AddMoney(player, income)
+					Remotes.Effects:FireClient(player, "workerpay", income * DataService.GetMoneyMultiplier(player))
 				end
 			end
 		end
