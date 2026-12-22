@@ -84,7 +84,7 @@ Ui.button(gui, "🧪 PRUEBAS", Color3.fromRGB(150, 90, 230), Ui.isTouch and { Si
 local banner = Ui.text(gui, "🧪 MODO PRUEBAS · no se guarda nada", {
 	Size = UDim2.fromOffset(420, 30),
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = Ui.isTouch and UDim2.new(0.5, 0, 1, -30) or UDim2.new(0.5, 0, 0, 2),
+	Position = Ui.isTouch and UDim2.new(0.5, 0, 1, -30) or UDim2.new(0.5, 0, 1, -122), -- encima de la barra de abajo
 	TextColor3 = Color3.fromRGB(220, 180, 255),
 	Visible = false,
 })

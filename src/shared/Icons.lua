@@ -259,6 +259,28 @@ function DRAW.papelera(m)
 	end
 end
 
+-- Explosivos: tres cartuchos rojos atados, con su mecha encendida
+function DRAW.dinamita(m)
+	local t = turn(-14)
+	for k = -1, 1 do
+		add(m, "cyl", V(2.6, 0.78, 0.78), t * CFrame.new(k * 0.72, -0.15, k == 0 and 0.3 or 0) * UP, C(226, 52, 48))
+		add(m, "cyl", V(0.1, 0.8, 0.8), t * CFrame.new(k * 0.72, 1.16, k == 0 and 0.3 or 0) * UP, C(250, 230, 200))
+	end
+	for _, y in ipairs({ -0.85, 0.55 }) do
+		add(m, "block", V(2.3, 0.22, 1.1), t * CFrame.new(0, y, 0.15), C(60, 46, 40))
+	end
+	add(m, "cyl", V(0.9, 0.12, 0.12), t * CFrame.new(0, 1.6, 0.3) * turn(-20) * UP, C(70, 60, 50))
+	add(m, "ball", V(0.6, 0.6, 0.6), t * CFrame.new(0.18, 2.05, 0.3), C(255, 200, 60), M.Neon)
+end
+-- Bola de demolición con su cadena
+function DRAW.bola(m)
+	add(m, "ball", V(2.3, 2.3, 2.3), CFrame.new(0.1, -0.45, 0), C(74, 78, 96), M.Metal)
+	add(m, "ball", V(0.6, 0.5, 0.5), CFrame.new(-0.45, 0.05, 0.9), C(170, 175, 195))
+	for k = 0, 3 do
+		add(m, "block", V(0.22, 0.42, 0.22), CFrame.new(0.1, 0.95 + k * 0.38, 0) * CFrame.Angles(0, k * math.rad(90), 0), C(150, 150, 165), M.Metal)
+	end
+end
+
 -- Iconos que ya existen como modelos del juego
 local function special(name: string): Model?
 	if name == "huevo" then

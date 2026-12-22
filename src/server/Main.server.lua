@@ -327,6 +327,9 @@ StatService.OnRebirth(function(player: Player)
 		end
 		task.delay(4, function()
 			ReplicatedStorage.Remotes.Notify:FireClient(player, "🎁 Premio de rebirth: " .. count .. " × " .. best.name .. " y 10 min de SUERTE")
+			if profile.rebirths == 1 then
+				ReplicatedStorage.Remotes.Notify:FireClient(player, "🔓 ¡Piso de rebirth abierto! Sube por la escalera de la TIENDA")
+			end
 			if #news > 0 then
 				ReplicatedStorage.Remotes.Notify:FireClient(player, "🔨 ¡Nuevo en la TIENDA: " .. table.concat(news, " y ") .. "!")
 			end

@@ -319,3 +319,49 @@ local function offerStarter()
 	end
 end
 player:GetAttributeChangedSignal("Level"):Connect(offerStarter)
+
+-- Barrera del piso de rebirth: sólida (solo en tu pantalla) hasta tu primer rebirth.
+-- Al conseguirlo se abre con un destello.
+task.spawn(function()
+	local barrier = workspace:WaitForChild("Tienda", 60) and workspace.Tienda:WaitForChild("BarreraRebirth", 60)
+	if not barrier then
+		return
+	end
+	local TweenService = game:GetService("TweenService")
+	local materials = {}
+	local function set(open: boolean, animate: boolean)
+		barrier.CanCollide = not open
+		local parts = { barrier }
+		for _, item in ipairs(barrier.Parent:GetChildren()) do
+			if item.Name == "PosteBarrera" then
+				table.insert(parts, item)
+			end
+		end
+		for _, item in ipairs(barrier:GetDescendants()) do
+			if item:IsA("BasePart") then
+				table.insert(parts, item)
+			elseif item:IsA("SurfaceGui") then
+				item.Enabled = not open
+			end
+		end
+		for _, p in ipairs(parts) do
+			materials[p] = materials[p] or p.Material
+			p.Material = materials[p]
+			if animate and open then
+				p.Material = Enum.Material.Neon
+				TweenService:Create(p, TweenInfo.new(1.2), { Transparency = 1 }):Play()
+			else
+				p.Transparency = open and 1 or (p == barrier and 0.1 or 0)
+			end
+		end
+	end
+	local wasOpen = (player:GetAttribute("Rebirths") or 0) >= 1
+	set(wasOpen, false)
+	player:GetAttributeChangedSignal("Rebirths"):Connect(function()
+		local open = (player:GetAttribute("Rebirths") or 0) >= 1
+		if open ~= wasOpen then
+			set(open, open)
+			wasOpen = open
+		end
+	end)
+end)

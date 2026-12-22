@@ -411,9 +411,20 @@ local function buildShop()
 	local CYLINDER = { Shape = Enum.PartType.Cylinder }
 
 	-- Suelo rosa con franjas, para que se vea dónde empieza la zona de huevos
-	part("Alfombra", Vector3.new(W, 0.1, D), CFrame.new(0, 1.05, 0), Color3.fromRGB(214, 196, 232), { CastShadow = false })
-	for i = 0, math.floor(D / 8) - 1 do
-		part("Franja", Vector3.new(W - 1, 0.06, 4), CFrame.new(0, 1.12, -D / 2 + 5 + i * 8), Color3.fromRGB(244, 234, 250), { CastShadow = false })
+	part("Alfombra", Vector3.new(W, 0.1, D), CFrame.new(0, 1.05, 0), Color3.fromRGB(250, 226, 240), { CastShadow = false })
+	-- Baldosas de colores pastel: se nota que es otra zona
+	local tiles = { Color3.fromRGB(255, 196, 222), Color3.fromRGB(196, 228, 255), Color3.fromRGB(214, 246, 200), Color3.fromRGB(255, 240, 190) }
+	for i = 0, math.floor(W / 6.5) - 1 do
+		for j = 0, math.floor(D / 6.5) - 1 do
+			if (i + j) % 2 == 0 then
+				part("Baldosa", Vector3.new(6.3, 0.06, 6.3), CFrame.new(-W / 2 + 3.25 + i * 6.5, 1.12, -D / 2 + 3.25 + j * 6.5), tiles[(i + j * 2) % #tiles + 1], { CastShadow = false })
+			end
+		end
+	end
+	-- Arco de entrada a la zona, con bombillas
+	for _, side in ipairs({ -1, 1 }) do
+		part("ColumnaArco", Vector3.new(1.2, 12, 1.2), CFrame.new(side * (W / 2 - 1), 7, front - 0.8), CREAM)
+		part("LuzArco", Vector3.new(0.4, 11, 0.4), CFrame.new(side * (W / 2 - 1.7), 7, front - 0.8), Color3.fromRGB(255, 150, 200), { Material = Enum.Material.Neon, CastShadow = false })
 	end
 	-- Cartel colgado, mirando a la puerta
 	local sign = part("Letrero", Vector3.new(20, 4, 0.6), CFrame.new(0, 13.5, front - 1), NAVY)
@@ -428,20 +439,8 @@ local function buildShop()
 	giant:PivotTo(base * CFrame.new(0, roof + 8.4, 0))
 	giant.Parent = model
 
-	-- Huevos de muestra, girando, en dos filas a los lados
-	for i = 0, 9 do
-		local egg = Pets.Eggs[i * 4 + 2]
-		local side = i % 2 == 0 and -1 or 1
-		local at = CFrame.new(side * (W / 2 - 4), 1, front - 6 - math.floor(i / 2) * 5.4)
-		part("Pedestal", Vector3.new(1.8, 3.5, 3.5), at * CFrame.new(0, 0.9, 0) * up, NAVY, CYLINDER)
-		part("Aro", Vector3.new(0.3, 3.9, 3.9), at * CFrame.new(0, 1.9, 0) * up, egg.rebirths > 0 and Color3.fromRGB(175, 110, 255) or egg.color, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon })
-		part("Tapa", Vector3.new(0.3, 3.5, 3.5), at * CFrame.new(0, 2.02, 0) * up, CREAM, CYLINDER) -- del aro solo se ve el borde
-		local display = PetModels.BuildEgg(egg)
-		PetModels.Scale(display, 0.82)
-		display:PivotTo(base * at * CFrame.new(0, 4.1, 0))
-		display.Parent = model
-		CollectionService:AddTag(display, "ShopSpin")
-	end
+	-- Los huevos de muestra los pone cada jugador en su pantalla (EggShop.client.lua):
+	-- así ve los que tocan a su progreso, en pedestales grandes.
 
 	-- Luces
 	for _, z in ipairs({ -8, 8 }) do
@@ -463,15 +462,7 @@ local function buildShop()
 		small:PivotTo(base * CFrame.new(-5.6 + i * 1.5, 5.3, -D / 2 + 8))
 		small.Parent = model
 	end
-	local board = part("Cartel", Vector3.new(20, 4.4, 0.4), CFrame.new(0, 11.4, -D / 2 + 0.8), NAVY)
-	local rarities = {}
-	for _, rarity in pairs(Pets.Rarities) do
-		rarities[rarity.order] = rarity
-	end
-	write(board, Enum.NormalId.Back, { { "¿QUÉ TE TOCARÁ?", 0.06, 0.42, Color3.fromRGB(255, 215, 80) } })
-	for i, rarity in ipairs(rarities) do -- bolas de colores: una por rareza
-		part("Rareza", Vector3.new(0.5, 1.3, 1.3), CFrame.new(-8 + (i - 1) * 4, 10.3, -D / 2 + 1.1) * CFrame.Angles(0, math.rad(90), 0), rarity.color, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false })
-	end
+	-- (El cartel del fondo era "¿QUÉ TE TOCARÁ?"; ahora ahí flota el huevo estrella)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Ver los " .. #Pets.Eggs .. " huevos"

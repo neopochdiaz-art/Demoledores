@@ -220,7 +220,8 @@ local function onEvent(player: Player, kind: string, amount: number)
 				if quest.items then
 					for id, count in pairs(quest.items) do
 						DataService.AddItems(player, id, count)
-						text ..= " · +" .. count .. " " .. id
+						local cfg = Config.GetTool(id)
+						text ..= " · " .. (cfg and (cfg.emoji or "") .. " " .. cfg.name or id) .. " x" .. count
 					end
 					if refreshTools then
 						refreshTools(player)

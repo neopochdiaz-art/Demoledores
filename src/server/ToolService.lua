@@ -63,7 +63,7 @@ local function rewardChest(player: Player, contract): string
 		local count = math.random(1, 3)
 		DataService.AddItems(player, item.id, count)
 		ToolService.RefreshTools(player)
-		return "+" .. count .. " " .. item.name
+		return (item.emoji or "") .. " " .. item.name .. " x" .. count
 	end
 	local money = DataService.AddMoney(player, math.max(C.MinMoney, contract.reward * C.MoneyShare))
 	return "+" .. Config.FormatMoney(money) .. " $"

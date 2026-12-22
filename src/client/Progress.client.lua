@@ -295,7 +295,7 @@ for i, prize in ipairs(Config.Daily) do
 	local card = Ui.panel(giftWindow.body, big and Color3.fromRGB(255, 170, 40) or ROW, 12, { Size = UDim2.new(1 / #Config.Daily, -10, 0, 140), Position = UDim2.new((i - 1) / #Config.Daily, 5, 0, 38) })
 	local edge = Ui.outline(card, 3)
 	Ui.text(card, big and "Día 7 🎉" or "Día " .. i, { Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 4) })
-	Ui.icon(card, prize.eggs and "huevo" or prize.items and "regalo" or "moneda", { Size = UDim2.fromOffset(big and 52 or 46, big and 52 or 46), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22) })
+	Ui.icon(card, prize.eggs and "huevo" or prize.items and (prize.items.Dinamita and "dinamita" or "bola") or "moneda", { Size = UDim2.fromOffset(big and 52 or 46, big and 52 or 46), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22) })
 	local extra = {}
 	if prize.eggs then
 		table.insert(extra, "🥚" .. prize.eggs)
@@ -324,7 +324,7 @@ local playGifts = {}
 for i, gift in ipairs(Config.PlayGifts) do
 	local card, gradient = Ui.panel(giftWindow.body, Color3.fromRGB(255, 130, 190), 12, { Size = UDim2.new(0.25, -12, 0, 118), Position = UDim2.new((i - 1) % 4 * 0.25, 6, 0, 220 + math.floor((i - 1) / 4) * 126) })
 	Ui.outline(card, 3)
-	Ui.icon(card, gift.eggs and "huevo" or gift.items and "mazo" or "moneda", { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) })
+	Ui.icon(card, gift.eggs and "huevo" or gift.items and (gift.items.Dinamita and "dinamita" or "bola") or "moneda", { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) })
 	local text = gift.eggs and "x" .. gift.eggs .. (gift.luck and " + 🍀" or "") or ""
 	for id, count in pairs(gift.items or {}) do
 		text = "x" .. count .. " " .. Config.GetTool(id).name

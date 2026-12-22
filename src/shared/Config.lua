@@ -176,6 +176,7 @@ Config.Consumables = {
 	{
 		id = "Dinamita",
 		name = "Dinamita",
+		emoji = "🧨",
 		power = 2,
 		priceShare = 0.1,
 		radius = 8,
@@ -189,6 +190,7 @@ Config.Consumables = {
 	{
 		id = "Bola",
 		name = "Bola de demolición",
+		emoji = "⚫",
 		power = 2,
 		priceShare = 0.2,
 		radius = 9,

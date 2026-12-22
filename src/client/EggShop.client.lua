@@ -171,3 +171,146 @@ task.spawn(function()
 		end
 	end
 end)
+
+------------------------------------------------------------------
+-- La zona de huevos de la tienda: 8 pedestales con los huevos que tocan a TU
+-- progreso (del más barato al más caro, en zigzag hacia Lola) y, encima de Lola,
+-- el huevo estrella: el siguiente gran objetivo. Lo monta cada jugador en su pantalla.
+------------------------------------------------------------------
+
+local CollectionService = game:GetService("CollectionService")
+local SHOWN = 8
+local zoneBase = CFrame.lookAlong(Pets.ShopPosition, -Pets.ShopFront)
+local zone = Instance.new("Model")
+zone.Name = "HuevosExpuestos"
+zone.Parent = workspace
+
+local function zonePart(parent: Instance, size: Vector3, cf: CFrame, color: Color3, props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Size = size
+	p.CFrame = zoneBase * cf
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in pairs(props or {}) do
+		p[k] = v
+	end
+	p.Parent = parent
+	return p
+end
+
+local UP = CFrame.Angles(0, 0, math.rad(90))
+local function eggStand(egg, at: CFrame, scale: number, star: boolean)
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	local locked = egg.rebirths > rebirths
+	local glow = locked and Color3.fromRGB(120, 110, 140) or egg.rebirths > 0 and Color3.fromRGB(175, 110, 255) or egg.color
+	local holder = Instance.new("Model")
+	holder.Name = egg.id
+	local radius = star and 7 or 5
+	zonePart(holder, Vector3.new(2, radius, radius), at * CFrame.new(0, 1, 0) * UP, Color3.fromRGB(46, 40, 72), { Shape = Enum.PartType.Cylinder })
+	local ring = zonePart(holder, Vector3.new(0.35, radius + 0.4, radius + 0.4), at * CFrame.new(0, 2, 0) * UP, glow, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false })
+	zonePart(holder, Vector3.new(0.4, radius - 0.2, radius - 0.2), at * CFrame.new(0, 2.05, 0) * UP, Color3.fromRGB(255, 244, 225), { Shape = Enum.PartType.Cylinder })
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Range = star and 16 or 9
+	light.Brightness = star and 2 or 1.2
+	light.Parent = ring
+	if star then
+		-- Rayos de luz que suben desde el pedestal
+		for k = 0, 5 do
+			local a = k * math.pi / 3
+			zonePart(holder, Vector3.new(0.3, 9, 0.3), at * CFrame.new(math.cos(a) * 3.4, 6.5, math.sin(a) * 3.4) * CFrame.Angles(math.cos(a) * 0.25, 0, -math.sin(a) * 0.25), Color3.fromRGB(255, 230, 150), { Material = Enum.Material.Neon, Transparency = 0.45, CastShadow = false })
+		end
+	end
+	local display = PetModels.BuildEgg(egg)
+	PetModels.Scale(display, scale)
+	if locked then
+		-- En silueta: se ve la forma, pero no los colores
+		for _, item in ipairs(display:GetDescendants()) do
+			if item:IsA("BasePart") then
+				item.Color = Color3.fromRGB(30, 26, 42)
+				item.Material = Enum.Material.SmoothPlastic
+			elseif item:IsA("Decal") or item:IsA("Texture") or item:IsA("ParticleEmitter") or item:IsA("Light") then
+				item:Destroy()
+			end
+		end
+	end
+	display:PivotTo(zoneBase * at * CFrame.new(0, 2.3 + 2.2 * scale, 0))
+	display.Parent = holder
+	CollectionService:AddTag(display, "ShopSpin")
+	-- Cartel inclinado delante, mirando al pasillo: nombre y precio
+	local plate = zonePart(holder, Vector3.new(4.6, 1.8, 0.2), at * CFrame.new(0, 2.6, radius / 2 + 0.2) * CFrame.Angles(math.rad(-35), 0, 0), Color3.fromRGB(46, 40, 72), { CanCollide = false })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 0
+	gui.MaxDistance = 60
+	gui.Parent = plate
+	local name = Ui.text(gui, egg.name, { Size = UDim2.fromScale(0.94, 0.44), Position = UDim2.fromScale(0.03, 0.04), Font = Ui.TITLE })
+	name.TextColor3 = Color3.new(1, 1, 1)
+	Ui.text(gui, locked and "🔒 " .. egg.rebirths .. " REBIRTHS" or Ui.short(egg.price) .. " $", { Size = UDim2.fromScale(0.94, 0.46), Position = UDim2.fromScale(0.03, 0.5), Font = Ui.TITLE, TextColor3 = locked and Color3.fromRGB(215, 190, 255) or Color3.fromRGB(255, 215, 80) })
+	-- Al acercarte: abre la ventana con este huevo elegido
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = locked and "Ver qué tiene" or "Abrir huevo"
+	prompt.ObjectText = egg.name
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OpenEgg", egg.id)
+	prompt.Parent = plate
+	holder.Parent = zone
+end
+
+local shownFrom = nil
+local function layout()
+	local cash, rebirths = player:GetAttribute("Money") or 0, player:GetAttribute("Rebirths") or 0
+	-- El mejor que ya puedes pagar, con un par de huevos más baratos delante
+	local best = 1
+	for i, egg in ipairs(Pets.Eggs) do
+		if egg.rebirths <= rebirths and egg.price <= cash then
+			best = i
+		end
+	end
+	local from = math.clamp(best - 2, 1, #Pets.Eggs - SHOWN)
+	if from == shownFrom then
+		return
+	end
+	shownFrom = from
+	zone:ClearAllChildren()
+	local front = Pets.ShopSize.Z / 2
+	local W = Pets.ShopSize.X
+	for k = 0, SHOWN - 1 do
+		local egg = Pets.Eggs[from + k]
+		-- Zigzag: izquierda, derecha, izquierda... de la entrada hacia Lola
+		local side = k % 2 == 0 and -1 or 1
+		local row = math.floor(k / 2)
+		eggStand(egg, CFrame.new(side * (W / 2 - 4.5), 0, front - 6 - row * 6.2), 0.95, false)
+	end
+	-- Estrella: el siguiente después de los expuestos (o el último), detrás de Lola
+	local star = Pets.Eggs[math.min(#Pets.Eggs, from + SHOWN)]
+	eggStand(star, CFrame.new(0, 5, -Pets.ShopSize.Z / 2 + 3), 1.6, true)
+end
+
+task.spawn(function()
+	while true do
+		layout()
+		task.wait(3)
+	end
+end)
+player:GetAttributeChangedSignal("Rebirths"):Connect(function()
+	shownFrom = nil
+	layout()
+end)
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	local id = prompt:GetAttribute("OpenEgg")
+	if id then
+		window.open()
+		selected = Pets.GetEgg(id) or selected
+		refresh()
+	end
+end)

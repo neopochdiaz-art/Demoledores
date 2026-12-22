@@ -1313,9 +1313,13 @@ local function build(contract, plot, theme, withChest: boolean)
 		if host then
 			local text, color = look.neonSign[1], look.neonSign[2]
 			local cf = CFrame.lookAlong(host.Position, L(Vector3.new(-1, 0, 0)))
-			local blade = trimBox(host, Vector3.new(0.3, 6, 1.8), cf * CFrame.new(0, 2.4, -0.4), rgb(25, 22, 30), M.SmoothPlastic)
+			-- Fuera de la pared (antes quedaba medio metido dentro y se leía a medias)
+			local out = host.Size.X / 2
+			local blade = trimBox(host, Vector3.new(0.3, 6, 1.8), cf * CFrame.new(0, 2.4, -out - 1), rgb(25, 22, 30), M.SmoothPlastic)
 			if blade then
-				trimBox(host, Vector3.new(0.35, 6.3, 0.15), cf * CFrame.new(0, 2.4, -1.35), color, M.Neon)
+				trimBox(host, Vector3.new(0.35, 6.3, 0.15), cf * CFrame.new(0, 2.4, -out - 1.95), color, M.Neon)
+				trimBox(host, Vector3.new(0.35, 0.3, 1.2), cf * CFrame.new(0, 4.2, -out - 0.3), rgb(60, 60, 66), M.Metal)
+				trimBox(host, Vector3.new(0.35, 0.3, 1.2), cf * CFrame.new(0, 0.6, -out - 0.3), rgb(60, 60, 66), M.Metal)
 				for _, face in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right }) do
 					local gui = Instance.new("SurfaceGui")
 					gui.Face = face

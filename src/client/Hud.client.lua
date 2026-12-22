@@ -195,8 +195,10 @@ end
 ------------------------------------------------------------------
 
 local function eventPill(icon: string, order: number, refresh: (number) -> (boolean, number, string))
-	-- Arriba, debajo del contrato: así no tapan los botones de viaje y se lee qué son
-	local text, pill = Ui.pill(gui, icon, isTouch and { Size = UDim2.fromOffset(164, 26), Position = topCenter(344, 102) + UDim2.fromOffset((order - 1) * 180, 0) } or { Size = UDim2.fromOffset(200, 30), Position = topCenter(416, 116) + UDim2.fromOffset((order - 1) * 216, 0) })
+	-- En el PC, arriba del todo (en la barra de Roblox, que en el centro está vacía): así no
+	-- tapan la vista. En el móvil no hay sitio arriba: salen debajo del contrato, pero solo
+	-- mientras el evento está activo.
+	local text, pill = Ui.pill(gui, icon, isTouch and { Size = UDim2.fromOffset(164, 26), Position = topCenter(344, 102) + UDim2.fromOffset((order - 1) * 180, 0) } or { Size = UDim2.fromOffset(200, 30), Position = topCenter(416, -44) + UDim2.fromOffset((order - 1) * 216, 0) })
 	local scale = Ui.new("UIScale", pill)
 	table.insert(rightSide, pill)
 	task.spawn(function()
@@ -208,6 +210,9 @@ local function eventPill(icon: string, order: number, refresh: (number) -> (bool
 			text.TextColor3 = active and Ui.Colors.yellow or Color3.fromRGB(214, 220, 250)
 			pill.BackgroundColor3 = active and Color3.fromRGB(190, 60, 160) or Color3.fromRGB(30, 28, 66)
 			scale.Scale = active and 1 + (left % 2) * 0.08 or 1 -- late mientras dura
+			if isTouch then
+				pill.Visible = active and not player:GetAttribute("Cine")
+			end
 			task.wait(0.5)
 		end
 	end)

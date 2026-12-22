@@ -40,7 +40,7 @@ local function give(player: Player, prize, moneyScale: number): string
 			local cfg = Config.GetTool(id)
 			if cfg then
 				DataService.AddItems(player, id, count)
-				table.insert(parts, "+" .. count .. " " .. cfg.name)
+				table.insert(parts, (cfg.emoji or "") .. " " .. cfg.name .. " x" .. count)
 			end
 		end
 		if refreshTools then
@@ -170,10 +170,11 @@ local function claimGift(player: Player, index)
 	if gift.eggs then
 		local egg = Pets.GiftEgg(contract.reward)
 		PetService.GiveEggs(player, egg.id, gift.eggs)
-		text = "+" .. gift.eggs .. " " .. egg.name
+		text = (text ~= "" and text .. " · " or "") .. "🥚 " .. egg.name .. " x" .. gift.eggs
 	end
 	if gift.luck then
 		PetService.GiveLuck(player, gift.luck * 60)
+		text ..= " · 🍀 " .. gift.luck .. " min de suerte"
 	end
 	DataService.MarkChanged(player)
 	RewardService.Sync(player)
