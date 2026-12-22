@@ -376,6 +376,34 @@ function DataService.Load(player: Player)
 	return profiles[player]
 end
 
+-- MODO PRUEBAS (solo el creador): mientras dura se guarda la copia de antes, nunca lo
+-- que se toque probando. Al salir se recupera la copia tal cual.
+local testBackup = {}
+
+function DataService.BeginTest(player: Player): boolean
+	local profile = profiles[player]
+	if not profile or testBackup[player] then
+		return false
+	end
+	testBackup[player] = toSaved(profile)
+	return true
+end
+
+function DataService.InTest(player: Player): boolean
+	return testBackup[player] ~= nil
+end
+
+function DataService.EndTest(player: Player): boolean
+	local backup = testBackup[player]
+	if not backup or not profiles[player] then
+		return false
+	end
+	testBackup[player] = nil
+	profiles[player] = fromSaved(backup)
+	notifyChanged(player)
+	return true
+end
+
 -- Devuelve true si se ha guardado (o si no hay DataStore, como en Studio sin publicar)
 function DataService.Save(player: Player): boolean
 	local profile = profiles[player]
@@ -387,7 +415,7 @@ function DataService.Save(player: Player): boolean
 	local ok, err = withRetries(function()
 		store:UpdateAsync(keyFor(player), function()
 			-- Se mira en el momento de guardar: un reintento viejo no pisa datos nuevos
-			return toSaved(profile)
+			return testBackup[player] or toSaved(profile)
 		end)
 	end)
 	if not ok then
@@ -396,7 +424,7 @@ function DataService.Save(player: Player): boolean
 	local saved = ok
 	-- Clasificaciones globales: dinero ganado en total y bloques rotos
 	for field, ranking in pairs(rankings) do
-		if profile[field] > 0 then
+		if profile[field] > 0 and not testBackup[player] then
 			pcall(function()
 				ranking:SetAsync(tostring(player.UserId), math.floor(profile[field]))
 			end)
@@ -643,6 +671,7 @@ function DataService.Release(player: Player)
 	DataService.Save(player)
 	leaving[player.UserId] = nil
 	profiles[player] = nil
+	testBackup[player] = nil
 	loadFailed[player] = nil
 end
 

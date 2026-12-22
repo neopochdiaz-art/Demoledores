@@ -60,6 +60,9 @@ end
 
 -- Pregunta a Roblox qué pases tiene. bought = id que acaba de comprar.
 local function refresh(player: Player, bought: number?)
+	if player:GetAttribute("ModoPruebas") then
+		return -- en modo pruebas los pases se encienden y apagan a mano
+	end
 	local owned = {}
 	for _, pass in ipairs(Config.GamePasses) do
 		if pass.id ~= 0 then

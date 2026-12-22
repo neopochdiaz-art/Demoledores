@@ -300,6 +300,7 @@ PassService.Start(function(player: Player)
 end)
 PetService.Start()
 GymService.Start()
+require(script.Parent.TestService).Start() -- modo pruebas, solo para el creador
 -- Tras un rebirth: obra nueva desde el primer contrato y mochila nueva
 StatService.OnRebirth(function(player: Player)
 	BuildingService.ReleasePlot(player)

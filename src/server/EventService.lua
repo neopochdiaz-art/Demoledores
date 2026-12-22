@@ -29,9 +29,10 @@ function EventService.Start()
 		while true do
 			local now = workspace:GetServerTimeNow()
 			local phase = now % G.Every
-			local golden = phase < G.Duration
+			-- El modo pruebas puede encenderlas a mano (PruebaDorada / PruebaSuerte = hasta cuándo)
+			local golden = phase < G.Duration or now < (workspace:GetAttribute("PruebaDorada") or 0)
 			workspace:SetAttribute("DoradaProxima", math.floor(now - phase + G.Every + 0.5))
-			workspace:SetAttribute("DoradaFin", golden and math.floor(now - phase + G.Duration + 0.5) or 0)
+			workspace:SetAttribute("DoradaFin", golden and math.max(math.floor(now - phase + G.Duration + 0.5), workspace:GetAttribute("PruebaDorada") or 0) or 0)
 			DataService.SetMoneyBoost(golden and G.Multiplier or 1)
 			if golden ~= active then
 				active = golden
@@ -42,8 +43,8 @@ function EventService.Start()
 				end
 			end
 			local luckPhase = (now - L.Offset) % L.Every
-			local luck = luckPhase < L.Duration
-			workspace:SetAttribute("SuerteFin", luck and math.floor(now - luckPhase + L.Duration + 0.5) or 0)
+			local luck = luckPhase < L.Duration or now < (workspace:GetAttribute("PruebaSuerte") or 0)
+			workspace:SetAttribute("SuerteFin", luck and math.max(math.floor(now - luckPhase + L.Duration + 0.5), workspace:GetAttribute("PruebaSuerte") or 0) or 0)
 			if luck ~= lucky then
 				lucky = luck
 				if luck then
