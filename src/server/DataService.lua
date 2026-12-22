@@ -427,7 +427,7 @@ function DataService.Save(player: Player): boolean
 		warn("[Demoledores] No se pudieron guardar los datos de", player.Name, err)
 	end
 	local saved = ok
-	-- Clasificación mundial de rebirths (lo del modo pruebas no cuenta)
+	-- Clasificación mundial de rebirths (no en el modo pruebas)
 	if ranking and profile.rebirths > 0 and not testBackup[player] then
 		pcall(function()
 			ranking:SetAsync(tostring(player.UserId), DataService.RankScore(profile))
@@ -436,13 +436,12 @@ function DataService.Save(player: Player): boolean
 	return saved
 end
 
--- Puntos de la clasificación: mandan los rebirths y, si hay empate, el contrato por el que va
+-- Puntos de la clasificación: los rebirths mandan; a igualdad, el nivel
 function DataService.RankScore(profile): number
 	return profile.rebirths * 1000 + math.clamp(profile.level, 0, 999)
 end
 
--- Los que más rebirths tienen en todo el mundo: { { userId, rebirths }, ... }
--- (nil si no hay DataStore; vacío si aún nadie ha hecho rebirth)
+-- Los que tienen más rebirths de todo el mundo: { { userId, rebirths }, ... } (nil si no hay DataStore)
 function DataService.GetTopPlayers(count: number)
 	if not ranking then
 		return nil

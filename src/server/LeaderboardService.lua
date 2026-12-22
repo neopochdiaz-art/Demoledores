@@ -1,6 +1,6 @@
 --[[
-	LeaderboardService: panel gigante con los jugadores que más rebirths tienen
-	en todo el mundo (todos los servidores, no solo este).
+	LeaderboardService: panel gigante con los mejores demoledores del mundo
+	(clasificación mundial): los que tienen más rebirths, de todos los servidores.
 	Si no hay DataStore (por ejemplo en Studio sin API Services), enseña a
 	los jugadores del servidor.
 ]]
@@ -135,37 +135,39 @@ function LeaderboardService.Start()
 		label(row, tostring(i), UDim2.fromScale(0.01, 0.14), UDim2.fromScale(0.1, 0.72), MEDALS[i] or Color3.fromRGB(150, 160, 190))
 		local name = label(row, "", UDim2.fromScale(0.13, 0.16), UDim2.fromScale(0.53, 0.68), MEDALS[i] or WHITE)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local score = label(row, "", UDim2.fromScale(0.67, 0.18), UDim2.fromScale(0.31, 0.64), Color3.fromRGB(215, 170, 255))
+		local score = label(row, "", UDim2.fromScale(0.67, 0.18), UDim2.fromScale(0.31, 0.64), Color3.fromRGB(130, 240, 140))
 		score.TextXAlignment = Enum.TextXAlignment.Right
 		rows[i] = { name = name, score = score }
 	end
 
+	-- Una sola vista: los que tienen más rebirths de todo el mundo
 	title.Text = "⭐ MÁS REBIRTHS"
+	local PURPLE = Color3.fromRGB(215, 170, 255)
 
 	local function load()
 		local entries = DataService.GetTopPlayers(TOP)
 		local where = "Todo el mundo"
 		if not entries then
-			-- Sin DataStore: los jugadores de este servidor
+			-- Sin DataStore (Studio sin API Services): los jugadores de este servidor
 			where = "Este servidor"
-			local ranked = {}
+			entries = {}
 			for _, player in ipairs(Players:GetPlayers()) do
 				local profile = DataService.Get(player)
 				if profile and profile.rebirths > 0 then
 					names[player.UserId] = player.Name
-					table.insert(ranked, { userId = player.UserId, rebirths = profile.rebirths, score = DataService.RankScore(profile) })
+					table.insert(entries, { userId = player.UserId, rebirths = profile.rebirths, score = DataService.RankScore(profile) })
 				end
 			end
-			table.sort(ranked, function(a, b)
+			table.sort(entries, function(a, b)
 				return a.score > b.score
 			end)
-			entries = ranked
 		end
-		subtitle.Text = #entries > 0 and where or "¡Haz un rebirth y sé el primero!"
+		subtitle.Text = #entries == 0 and "¡Haz un rebirth y sé el primero!" or where
 		for i = 1, TOP do
 			local entry = entries[i]
 			rows[i].name.Text = entry and nameOf(entry.userId) or "---"
 			rows[i].score.Text = entry and "⭐ " .. format(entry.rebirths) or ""
+			rows[i].score.TextColor3 = PURPLE
 		end
 	end
 
