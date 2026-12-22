@@ -323,9 +323,14 @@ for i = 1, 6 do
 	addPerson(false, { loop = innerWalk, s = i * innerWalk.length / 6, reverse = i % 2 == 0, height = 0.4 })
 	addPerson(false, { loop = outerWalk, s = i * outerWalk.length / 6, reverse = i % 2 == 1, height = 0.4 })
 end
--- Paseo de la plaza
--- Lejos de la tienda (sus paredes llegan a z = ±32) y por fuera del gimnasio (x < -129)
-local plazaWalk = makeLoop(129, -40, 40, 4, -11)
+-- Paseos de la plaza (WorldService): delante de las dos filas de obras y por los laterales.
+-- La gente va por la mitad de dentro; los obreros, por la de fuera.
+local WALK_Z, WALK_WEST, WALK_EAST = world:GetAttribute("WalkZ") or 87, world:GetAttribute("WalkWest") or -138, world:GetAttribute("WalkEast") or 112
+local function walkLoop(offset: number)
+	local west, east = WALK_WEST - offset, WALK_EAST + offset
+	return makeLoop((east - west) / 2, -WALK_Z - offset, WALK_Z + offset, 4, (east + west) / 2)
+end
+local plazaWalk = walkLoop(-1.8)
 for i = 1, 6 do
 	addPerson(false, { loop = plazaWalk, s = i * plazaWalk.length / 6, reverse = i % 2 == 0, height = 0.14 })
 end
@@ -336,7 +341,7 @@ for i = 1, 3 do
 	addPerson(true, { loop = siteWalk, s = i * siteWalk.length / 3, reverse = i == 2, height = 0 })
 end
 -- Y seis pasean por delante de las obras, la plaza y las aceras
-local workerWalk = makeLoop(124.25, -45, 45, 4, -9.75) -- pegado a las parcelas (empiezan en z = ±49)
+local workerWalk = walkLoop(1.8) -- pegado a las parcelas
 for i = 1, 4 do
 	addPerson(true, { loop = workerWalk, s = (i - 0.5) * workerWalk.length / 4, reverse = i % 2 == 0, height = 0.14 })
 end
@@ -391,7 +396,7 @@ for flock = 1, 2 do
 		table.insert(birds, {
 			body = moving(Vector3.new(0.7, 0.6, 2.2), color),
 			wings = { moving(Vector3.new(2.4, 0.15, 1), color), moving(Vector3.new(2.4, 0.15, 1), color) },
-			center = flock == 1 and Vector3.new(0, 42, 190) or Vector3.new(0, 75, -20),
+			center = flock == 1 and Vector3.new(0, 42, SEA_Z + 38) or Vector3.new(0, 75, -40),
 			radius = 45 + (i % 3) * 6 + flock * 10,
 			angle = i * 0.16,
 			speed = flock == 1 and 0.28 or -0.22,

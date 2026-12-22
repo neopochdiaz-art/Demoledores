@@ -119,7 +119,7 @@ do
 	local panel = EggPanel.new(page, { Size = UDim2.new(0, 366, 1.11, 0), Position = UDim2.new(1, -330, 0, 0) })
 	-- Esta ficha es más baja que la de la tienda: todo un poco más junto
 	Ui.new("UIScale", panel.frame, { Scale = 0.9 })
-	local empty = Ui.text(page, "Aún no tienes huevos.\n¡Ve a la TIENDA (zona de huevos) y habla con Lola!", { Size = UDim2.new(0.8, 0, 0, 70), Position = UDim2.new(0.1, 0, 0.2, 0) })
+	local empty = Ui.text(page, "Aún no tienes huevos.\n¡Ve a la PLAZA DE HUEVOS, al lado de donde apareces!", { Size = UDim2.new(0.8, 0, 0, 70), Position = UDim2.new(0.1, 0, 0.2, 0) })
 	local travel = Ui.button(page, "IR A LA TIENDA", Ui.Colors.pink, { Size = UDim2.fromOffset(280, 60), Position = UDim2.new(0.5, -140, 0.44, 0) }, function()
 		window.close()
 		Remotes:WaitForChild("Teleport"):FireServer("pets")

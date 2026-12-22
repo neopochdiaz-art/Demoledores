@@ -163,8 +163,8 @@ local function hammerWall(wall: CFrame, hammers, columns: number, title: string,
 	textLabel(gui, title, { Size = UDim2.fromScale(0.94, 0.8), Position = UDim2.fromScale(0.03, 0.1), Font = Enum.Font.LuckiestGuy })
 end
 
--- Los 40 mazos: los normales abajo a la izquierda (pared lateral y fondo, bajo el altillo)
--- y los de rebirth arriba, en la pared del fondo del altillo
+-- Los 40 mazos: los normales abajo, en las paredes de la izquierda y de la derecha
+-- (el centro queda libre: ahí está la escalera), y los de rebirth arriba, en el altillo
 local function showcase(c: Vector3, W: number, D: number)
 	local S = Config.Shop
 	local side, back, rebirth = {}, {}, {}
@@ -177,11 +177,12 @@ local function showcase(c: Vector3, W: number, D: number)
 			table.insert(#side < 20 and side or back, cfg)
 		end
 	end
-	-- Pared de la izquierda, entera: 20 mazos que se ven nada más entrar
+	-- Pared de la izquierda: los 20 primeros, que se ven nada más entrar
 	hammerWall(CFrame.lookAlong(c + Vector3.new(1.5, 0, -D / 2 + 0.6), Vector3.zAxis), side, math.ceil(#side / 2), "🔨 MAZOS", GOLD)
-	-- El resto, al fondo a la izquierda (bajo el altillo, pero NO detrás de la escalera)
-	local columns = math.ceil(#back / 2)
-	hammerWall(CFrame.lookAlong(c + Vector3.new(W / 2 - 0.6, 0, -D / 2 + 2 + columns * 2.1), -Vector3.xAxis), back, columns, "🔨 MÁS MAZOS", GOLD, 15.2)
+	-- Pared de la derecha: el resto
+	if #back > 0 then
+		hammerWall(CFrame.lookAlong(c + Vector3.new(1.5, 0, D / 2 - 0.6), -Vector3.zAxis), back, math.ceil(#back / 2), "🔨 MÁS MAZOS", GOLD)
+	end
 	hammerWall(CFrame.lookAlong(c + Vector3.new(W / 2 - 0.6, S.UpstairsHeight - 1, 0), -Vector3.xAxis), rebirth, math.ceil(#rebirth / 2), "⭐ ¡MAZOS DE REBIRTH! ⭐", PURPLE, 14.4)
 	-- Los mejores de rebirth, grandes y girando en el borde del altillo: se ven desde abajo
 	for i = 0, 3 do
@@ -383,7 +384,7 @@ function ShopService.Start()
 		part({ Name = "Faldon", Size = Vector3.new(0.15, 0.8, stripe), CFrame = CFrame.new(c + Vector3.new(-W / 2 - 4.1, doorTop + 0.4, z)), Color = color })
 	end
 
-	-- En el tejado: un mazo y un huevo gigantes, que se ven desde lejos
+	-- En el tejado: un mazo gigante, que se ve desde lejos
 	local giant = Config.GetTool("MazoSolar") or Config.Hammers[#Config.Hammers]
 	if giant then
 		local display = ToolService.BuildDisplay(giant)
@@ -400,7 +401,6 @@ function ShopService.Start()
 		display:PivotTo(at + (at.Position - center.Position))
 		display.Parent = shopModel
 	end
-	-- (El huevo gigante del tejado lo pone PetService, encima de la zona de huevos)
 
 	-- Carteles en los laterales, que estaban vacíos
 	for _, side in ipairs({ -1, 1 }) do
@@ -413,8 +413,8 @@ function ShopService.Start()
 		gui.PixelsPerStud = 40
 		gui.LightInfluence = 0.2
 		gui.Parent = poster
-		textLabel(gui, side == 1 and "¡HUEVOS Y MASCOTAS!" or "¡BOOM! DINAMITA", { Size = UDim2.fromScale(0.92, 0.46), Position = UDim2.fromScale(0.04, 0.1), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 205, 70) })
-		textLabel(gui, side == 1 and "200 mascotas por descubrir" or "Derriba media casa de un golpe", { Size = UDim2.fromScale(0.86, 0.24), Position = UDim2.fromScale(0.07, 0.62), Font = Enum.Font.FredokaOne, TextStrokeTransparency = 1 })
+		textLabel(gui, side == 1 and "👷 ¡OBREROS!" or "¡BOOM! DINAMITA", { Size = UDim2.fromScale(0.92, 0.46), Position = UDim2.fromScale(0.04, 0.1), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 205, 70) })
+		textLabel(gui, side == 1 and "Trabajan aunque no estés" or "Derriba media casa de un golpe", { Size = UDim2.fromScale(0.86, 0.24), Position = UDim2.fromScale(0.07, 0.62), Font = Enum.Font.FredokaOne, TextStrokeTransparency = 1 })
 	end
 	-- Interior: zócalo de madera
 	local wood = Color3.fromRGB(96, 68, 48)
@@ -451,7 +451,7 @@ function ShopService.Start()
 	back.BorderSizePixel = 0
 	back.Parent = gui
 	textLabel(back, "🔨 TIENDA", { Size = UDim2.fromScale(0.94, 0.62), Position = UDim2.fromScale(0.03, 0.05), Font = Enum.Font.LuckiestGuy })
-	textLabel(back, "Mazos, huevos y piso de rebirth", { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.7), Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(255, 220, 110), TextStrokeTransparency = 1 })
+	textLabel(back, "Mazos, obreros y piso de rebirth", { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.7), Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(255, 220, 110), TextStrokeTransparency = 1 })
 	-- Luces del techo: pocas y grandes, ninguna por mazo
 	for _, z in ipairs({ -12, 12 }) do
 		for _, x in ipairs({ -10, 8 }) do
@@ -585,9 +585,9 @@ function ShopService.Start()
 		display.Parent = previews
 	end
 	previews.Parent = ReplicatedStorage
-	-- Explosivos a la izquierda de la entrada (en el centro está la escalera)
+	-- Explosivos a la derecha de la entrada, delante de los mazos (en el centro está la escalera)
 	for i, item in ipairs(Config.Consumables) do
-		pedestal(item, c + Vector3.new(-15, 1, -9 - (i - 1) * 6.5))
+		pedestal(item, c + Vector3.new(-15, 1, 9 + (i - 1) * 6.5))
 	end
 
 	-- Paco, detrás del mostrador, mirando a la puerta
@@ -599,8 +599,8 @@ function ShopService.Start()
 		"Cuanto mejor el mazo, más dinero",
 	})
 
-	-- Puesto de obreros, junto a Paco: abre su ventana (Workers.client.lua)
-	local deskAt = c + Vector3.new(-W / 2 + 5, 0, -15)
+	-- Puesto de obreros, en la esquina de la derecha (Paco está en la de la izquierda)
+	local deskAt = c + Vector3.new(-W / 2 + 5, 0, D / 2 - 6)
 	local desk = part({ Name = "PuestoObreros", Size = Vector3.new(3, 3.4, 6), CFrame = CFrame.new(deskAt + Vector3.new(0, 2.2, 0)), Color = Color3.fromRGB(235, 170, 40) })
 	part({ Name = "Encimera", Size = Vector3.new(3.4, 0.3, 6.4), CFrame = CFrame.new(deskAt + Vector3.new(0, 4.05, 0)), Color = Color3.fromRGB(40, 44, 56) })
 	deskSign(desk, "👷 OBREROS", "Trabajan para ti")
@@ -612,7 +612,7 @@ function ShopService.Start()
 	hirePrompt.RequiresLineOfSight = false
 	hirePrompt:SetAttribute("OpenWorkers", true)
 	hirePrompt.Parent = desk
-	ShopService.Shopkeeper("Rosa", "Rosa", c + Vector3.new(-W / 2 + 8, 1, -15), Vector3.new(-1, 0, 0), {
+	ShopService.Shopkeeper("Rosa", "Rosa", c + Vector3.new(-W / 2 + 8, 1, D / 2 - 5.5), Vector3.new(-1, 0, -0.3), {
 		"¿Te echamos una mano?",
 		"Contrata hasta 3 obreros",
 		"¡Siguen picando aunque te vayas!",

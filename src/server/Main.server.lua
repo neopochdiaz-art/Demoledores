@@ -32,7 +32,7 @@ local function setupWorld()
 		local base = Instance.new("Part")
 		base.Name = "Baseplate"
 		base.Anchored = true
-		base.Size = Vector3.new(400, 4, 400)
+		base.Size = Vector3.new(560, 4, 560)
 		base.CFrame = CFrame.new(0, -2, 0)
 		base.Material = Enum.Material.Grass
 		base.Color = Color3.fromRGB(90, 140, 80)
@@ -266,9 +266,9 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 + 5, 4, 0)
 		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
 	elseif where == "pets" then
-		-- Dentro de la tienda, delante de los huevos, mirando al mostrador de Lola
-		local position = Pets.ShopPosition + Pets.ShopFront * (Pets.ShopSize.Z / 2 - 3) + Vector3.new(0, 4, 0)
-		target = CFrame.lookAt(position, position - Pets.ShopFront)
+		-- En la plaza de huevos, nada más entrar por la puerta principal, mirando al huevo gigante
+		local position = Pets.ShopPosition + Pets.ShopFront * (Pets.PlazaRadius - 6) + Vector3.new(0, 4, 0) -- dentro, por la entrada principal
+		target = CFrame.lookAt(position, Pets.ShopPosition + Vector3.new(0, 4, 0))
 	elseif where == "gym" then
 		local G = Config.Gym
 		local position = G.Position + Vector3.new(G.Size.X / 2 + 6, 4, 0)
