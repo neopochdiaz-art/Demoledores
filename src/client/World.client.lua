@@ -324,7 +324,8 @@ for i = 1, 6 do
 	addPerson(false, { loop = outerWalk, s = i * outerWalk.length / 6, reverse = i % 2 == 1, height = 0.4 })
 end
 -- Paseo de la plaza
-local plazaWalk = makeLoop(118, -32, 32, 4)
+-- Lejos de la tienda (sus paredes llegan a z = ±32) y por fuera del gimnasio (x < -129)
+local plazaWalk = makeLoop(129, -40, 40, 4, -11)
 for i = 1, 6 do
 	addPerson(false, { loop = plazaWalk, s = i * plazaWalk.length / 6, reverse = i % 2 == 0, height = 0.14 })
 end
@@ -335,7 +336,7 @@ for i = 1, 3 do
 	addPerson(true, { loop = siteWalk, s = i * siteWalk.length / 3, reverse = i == 2, height = 0 })
 end
 -- Y seis pasean por delante de las obras, la plaza y las aceras
-local workerWalk = makeLoop(114.5, -35, 35, 4) -- pegado a las parcelas
+local workerWalk = makeLoop(124.25, -45, 45, 4, -9.75) -- pegado a las parcelas (empiezan en z = ±49)
 for i = 1, 4 do
 	addPerson(true, { loop = workerWalk, s = (i - 0.5) * workerWalk.length / 4, reverse = i % 2 == 0, height = 0.14 })
 end

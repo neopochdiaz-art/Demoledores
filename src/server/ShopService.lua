@@ -188,9 +188,10 @@ local function showcase(c: Vector3, W: number, D: number)
 		local cfg = rebirth[#rebirth - i]
 		if cfg then
 			local at = c + Vector3.new(S.Upstairs + 2.4, S.UpstairsHeight, (i < 2 and -1 or 1) * (10 + (i % 2) * 9))
-			part({ Name = "Peana", Size = Vector3.new(3, 1.2, 3), CFrame = CFrame.new(at + Vector3.new(0, 0.6, 0)), Color = Color3.fromRGB(44, 52, 78) })
-			part({ Name = "LuzPeana", Size = Vector3.new(3.2, 0.2, 3.2), CFrame = CFrame.new(at + Vector3.new(0, 1.25, 0)), Color = PURPLE, Material = Enum.Material.Neon, CastShadow = false })
-			exhibit(cfg, at + Vector3.new(0, 1.35, 0), 4.6, 4)
+			-- Peana alta: el mazo queda por encima de la barandilla y se ve bien desde abajo
+			part({ Name = "Peana", Size = Vector3.new(3, 3, 3), CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0)), Color = Color3.fromRGB(44, 52, 78) })
+			part({ Name = "LuzPeana", Size = Vector3.new(3.2, 0.2, 3.2), CFrame = CFrame.new(at + Vector3.new(0, 3.05, 0)), Color = PURPLE, Material = Enum.Material.Neon, CastShadow = false })
+			exhibit(cfg, at + Vector3.new(0, 3.15, 0), 6, 4)
 		end
 	end
 end
@@ -484,7 +485,7 @@ function ShopService.Start()
 	for _, side in ipairs({ -1, 1 }) do
 		local from, to = stairHalf, D / 2 - 0.5
 		local z = side * (from + to) / 2
-		part({ Name = "Barandilla", Size = Vector3.new(0.3, 2.6, to - from), CFrame = CFrame.new(c + Vector3.new(MX + 0.3, MY + 1.3, z)), Color = Color3.fromRGB(170, 215, 240), Material = Enum.Material.Glass, Transparency = 0.45, CastShadow = false })
+		part({ Name = "Barandilla", Size = Vector3.new(0.3, 2.6, to - from), CFrame = CFrame.new(c + Vector3.new(MX + 0.3, MY + 1.3, z)), Color = Color3.fromRGB(170, 215, 240), Material = Enum.Material.Glass, Transparency = 0.8, CastShadow = false })
 		part({ Name = "Pasamanos", Size = Vector3.new(0.5, 0.3, to - from), CFrame = CFrame.new(c + Vector3.new(MX + 0.3, MY + 2.75, z)), Color = GOLD })
 	end
 	-- Escalera ancha: escalones de 1 de alto (se suben andando, también en el móvil)
