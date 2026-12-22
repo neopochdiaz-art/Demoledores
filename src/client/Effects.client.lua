@@ -228,6 +228,8 @@ local MULTIPLIER_COLORS = {
 }
 
 local function showCombo(count: number, multiplier: number, money: number)
+	-- Con los ojos cerrados también se nota: cuanto más combo, más agudo
+	playSound(game:GetService("SoundService"), Config.Sounds.Sparkle, 0.35, math.min(1.6, 0.9 + multiplier * 0.1))
 	-- Dinero flotando hacia arriba
 	local float = makeLabel({
 		Size = UDim2.fromOffset(160, 40),
@@ -740,6 +742,7 @@ skipButton.Activated:Connect(function()
 end)
 -- Nuevo contrato: la cámara baja desde el cielo hasta el edificio nuevo
 local function newContractCinematic(center: Vector3, name: string, reward: number, height: number, rebirths: number?)
+	playSound(game:GetService("SoundService"), Config.Sounds.LevelUp, 0.45, 1.15)
 	local theme = Config.RebirthTheme(rebirths or 0)
 	local style = theme and Config.RebirthStars(rebirths) .. " ESTILO " .. theme.name .. "  ·  " or ""
 	playCinematic(3.5, function(t)
@@ -1089,6 +1092,7 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			playSound(root, Config.Sounds.Hit, 0.6, 0.6)
 		end
 	elseif kind == "lift" then
+		playSound(game:GetService("SoundService"), Config.Sounds.Hit, 0.25, 0.6)
 		-- "+1 💪" flotando al levantar la pesa (más con una pesa mejor)
 		local float = makeLabel({
 			Size = UDim2.fromOffset(120, 36),

@@ -238,7 +238,7 @@ local function arrival(worker)
 	sparkAt(worker.position + Vector3.new(0, 2, 0), cfg.color, 30 + worker.tier * 8, 26)
 	local sound = Instance.new("Sound")
 	sound.SoundId = Config.Sounds.Sparkle
-	sound.Volume = 0.6
+	sound.Volume = 0.6 * (player:GetAttribute("Volumen") or 1)
 	sound.PlaybackSpeed = 1.2
 	sound.Parent = beam
 	sound:Play()
@@ -276,6 +276,13 @@ local function payday(total: number)
 			label.TextStrokeTransparency = 0.1
 			label.Text = "👷 +" .. Config.FormatMoney(math.floor(total)) .. " $"
 			label.Parent = payGui
+			-- "Clinc" de caja: se oye que cobras aunque no mires
+			local sound = Instance.new("Sound")
+			sound.SoundId = Config.Sounds.Cash
+			sound.Volume = 0.25 * (player:GetAttribute("Volumen") or 1)
+			sound.PlaybackSpeed = 1.25
+			sound.Parent = label
+			sound:Play()
 			TweenService:Create(label, TweenInfo.new(1.4, Enum.EasingStyle.Quad), { Position = start - UDim2.fromOffset(0, 32) }):Play()
 			TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.9), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 			game:GetService("Debris"):AddItem(label, 1.5)
