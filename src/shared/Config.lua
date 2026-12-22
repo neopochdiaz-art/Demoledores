@@ -629,11 +629,15 @@ Config.PlayGifts = {
 -- share = parte del daño de tu MEJOR mazo que se suma: así sirven también en los edificios duros
 -- income = sueldo fijo que te da cada WorkerRules.PayEvery segundos, estés donde estés
 Config.Workers = {
-	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2, share = 0.25, cooldown = 1.6, price = 500, income = 5, color = Color3.fromRGB(225, 225, 235) },
-	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 3, share = 0.35, cooldown = 1.6, price = 2500, income = 20, color = Color3.fromRGB(120, 225, 130) },
-	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, share = 0.5, cooldown = 1.5, price = 12000, income = 80, color = Color3.fromRGB(110, 185, 255) },
-	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, share = 0.7, cooldown = 1.4, price = 55000, income = 300, color = Color3.fromRGB(215, 140, 255) },
-	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, share = 1, cooldown = 1.3, price = 250000, income = 1200, color = Color3.fromRGB(255, 205, 60) },
+	-- Son un REFUERZO: cada uno pega flojo y despacio (share = parte de tu mejor mazo).
+	-- Todo el equipo junto queda por debajo de lo que sacas tú golpeando.
+	-- rebirths = los que necesitas para contratarlo
+	{ id = "Ayudante", name = "Ayudante", avatar = "Obrero1", hammer = "MazoMadera", damage = 2, share = 0.1, cooldown = 1.7, price = 500, income = 5, rebirths = 0, color = Color3.fromRGB(225, 225, 235) },
+	{ id = "Picapedrero", name = "Picapedrero", avatar = "Obrero2", hammer = "MazoAcero", damage = 3, share = 0.14, cooldown = 1.6, price = 3000, income = 20, rebirths = 0, color = Color3.fromRGB(120, 225, 130) },
+	{ id = "Forzudo", name = "Forzudo", avatar = "Obrero3", hammer = "MazoRubi", damage = 4.5, share = 0.18, cooldown = 1.5, price = 20000, income = 80, rebirths = 0, color = Color3.fromRGB(110, 185, 255) },
+	{ id = "Veterano", name = "Veterano", avatar = "Obrero1", hammer = "MazoLava", damage = 8, share = 0.22, cooldown = 1.45, price = 150000, income = 300, rebirths = 1, color = Color3.fromRGB(215, 140, 255) },
+	{ id = "Leyenda", name = "Leyenda", avatar = "Obrero2", hammer = "MazoSolar", damage = 15, share = 0.27, cooldown = 1.4, price = 1200000, income = 1200, rebirths = 3, color = Color3.fromRGB(255, 205, 60) },
+	{ id = "Titan", name = "Titán", avatar = "Obrero3", hammer = "MazoTitan", damage = 25, share = 0.32, cooldown = 1.35, price = 10000000, income = 5000, rebirths = 6, color = Color3.fromRGB(255, 110, 80) },
 }
 Config.WorkerRules = {
 	Max = 3, -- obreros a la vez (con el pase Obrero, uno más)
@@ -641,7 +645,18 @@ Config.WorkerRules = {
 	PayEvery = 10, -- segundos entre sueldos
 	Speed = 18, -- studs por segundo
 	SwingDelay = 0.25, -- desde que levantan el mazo hasta que golpea
+	CopyCost = 1.5, -- cada obrero repetido del mismo rango cuesta x1.5 que el anterior
 }
+-- Precio de un obrero (tier) para alguien que ya tiene estos (lista de rangos)
+function Config.WorkerPrice(tier: number, owned: { number }): number
+	local copies = 0
+	for _, t in ipairs(owned) do
+		if t == tier then
+			copies += 1
+		end
+	end
+	return math.floor(Config.Workers[tier].price * Config.WorkerRules.CopyCost ^ copies)
+end
 -- Dinero que ganan los obreros mientras no estás conectado
 Config.Offline = {
 	Share = 0.5, -- parte de lo que ganarían contigo dentro

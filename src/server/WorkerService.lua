@@ -27,7 +27,8 @@ local WorkerService = {}
 -- crews[player][puesto] = { part, stand, readyAt, ... }: el bloque que está picando cada obrero
 local crews = {}
 
--- Contrata un obrero. Con el equipo lleno, el nuevo ocupa el sitio del más flojo.
+-- Contrata un obrero en un hueco libre (si está lleno, hay que despedir a uno antes).
+-- Se pueden repetir rangos; cada copia cuesta más (Config.WorkerPrice).
 -- Devuelve: éxito, mensaje para el jugador.
 function WorkerService.Hire(player: Player, id): (boolean, string)
 	local profile = DataService.Get(player)
@@ -45,26 +46,34 @@ function WorkerService.Hire(player: Player, id): (boolean, string)
 	if not root or (root.Position - Config.Shop.Position).Magnitude > 45 then
 		return false, "Ve a la tienda para contratar"
 	end
-	local slot = #profile.workers + 1
+	if profile.rebirths < (cfg.rebirths or 0) then
+		return false, "🔒 Necesitas " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s") .. " para contratarlo"
+	end
 	local max = Config.MaxWorkers(player)
-	if slot > max then
-		slot = 1
-		for i = 2, max do
-			if profile.workers[i] < profile.workers[slot] then
-				slot = i
-			end
-		end
-		if profile.workers[slot] >= tier then
-			return false, "Tu equipo está lleno y nadie es más flojo que este"
-		end
+	if #profile.workers >= max then
+		return false, "Tu equipo está lleno: despide a uno para hacer sitio"
 	end
-	if not DataService.SpendMoney(player, cfg.price) then
-		return false, "Te faltan " .. Config.FormatMoney(cfg.price - profile.money) .. " $ para contratarlo"
+	local price = Config.WorkerPrice(tier, profile.workers)
+	if not DataService.SpendMoney(player, price) then
+		return false, "Te faltan " .. Config.FormatMoney(price - profile.money) .. " $ para contratarlo"
 	end
-	profile.workers[slot] = tier
+	table.insert(profile.workers, tier)
 	crews[player] = nil
 	DataService.MarkChanged(player)
 	return true, "👷 ¡" .. cfg.name .. " se une a tu equipo!"
+end
+
+-- Despide al obrero de ese hueco. No se devuelve dinero.
+function WorkerService.Fire(player: Player, slot): (boolean, string)
+	local profile = DataService.Get(player)
+	if not profile or type(slot) ~= "number" or not profile.workers[slot] then
+		return false, "Ese obrero no está en tu equipo"
+	end
+	local cfg = Config.Workers[profile.workers[slot]]
+	table.remove(profile.workers, slot)
+	crews[player] = nil
+	DataService.MarkChanged(player)
+	return true, "👋 Has despedido a " .. cfg.name
 end
 
 -- Daño del mejor mazo que tiene el jugador
@@ -205,6 +214,14 @@ function WorkerService.Start()
 		return ok
 	end
 	remote.Parent = Remotes
+	local fire = Instance.new("RemoteFunction")
+	fire.Name = "FireWorker"
+	fire.OnServerInvoke = function(player, slot)
+		local ok, message = WorkerService.Fire(player, slot)
+		Remotes.Notify:FireClient(player, message)
+		return ok
+	end
+	fire.Parent = Remotes
 
 	Players.PlayerRemoving:Connect(function(player)
 		crews[player] = nil

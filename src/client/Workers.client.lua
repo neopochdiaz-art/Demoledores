@@ -331,8 +331,13 @@ local window = Ui.window({
 local moneyLabel = Ui.pill(window.header, "moneda", { Size = UDim2.fromOffset(190, 34), Position = UDim2.new(1, -250, 0, 13) })
 local incomeLabel = Ui.pill(window.header, "casco", { Size = UDim2.fromOffset(170, 34), Position = UDim2.new(1, -448, 0, 13) })
 incomeLabel.TextColor3 = Color3.fromRGB(150, 255, 130)
-Ui.text(window.body, "Golpean tu obra aunque no estés y, además, cada uno te da dinero fijo. ¡Cuantos más, mejor!", { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.fromOffset(20, 10) })
-local teamLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.new(0, 20, 1, -36), TextColor3 = Ui.Colors.yellow })
+Ui.text(window.body, "Un refuerzo: golpean tu obra aunque no estés y te dan un sueldo. Puedes repetir rango y despedir.", { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.fromOffset(20, 10) })
+-- Abajo: tu equipo (huecos usados) y un botón por obrero para despedirlo
+local teamLabel = Ui.text(window.body, "", { Size = UDim2.fromOffset(170, 40), Position = UDim2.new(0, 14, 1, -48), TextColor3 = Ui.Colors.yellow, TextXAlignment = Enum.TextXAlignment.Left })
+local teamRow = Ui.new("Frame", window.body, { Size = UDim2.new(1, -196, 0, 44), Position = UDim2.new(0, 188, 1, -50), BackgroundTransparency = 1 })
+Ui.new("UIListLayout", teamRow, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Center })
+local fireButtons = {}
+local confirmSlot, confirmUntil = nil, 0
 
 -- Niveles que tienes, y el más flojo (a quien sustituye uno nuevo si está lleno)
 local function myWorkers()
@@ -369,15 +374,48 @@ local function refresh()
 	for _, at in ipairs(Config.WorkerRules.ExtraAtRebirths) do
 		nextAt = nextAt or at > rebirths and at or nil
 	end
-	teamLabel.Text = "TU EQUIPO " .. #list .. "/" .. max .. (#list > 0 and ":  " .. table.concat(names, " · ") or "") .. (nextAt and "   (+1 con " .. nextAt .. " rebirth" .. (nextAt == 1 and "" or "s") .. ")" or "")
+	teamLabel.Text = "TU EQUIPO " .. #list .. "/" .. max .. (nextAt and "\n+1 hueco con " .. nextAt .. " rebirth" .. (nextAt == 1 and "" or "s") or "")
+	-- Un botón por obrero: pulsar = DESPEDIR?, pulsar otra vez (3 s) = despedido
+	for _, b in ipairs(fireButtons) do
+		b.button:Destroy()
+	end
+	table.clear(fireButtons)
+	local width = math.min(150, math.floor(640 / math.max(1, #list)) - 6)
+	for slot, tier in ipairs(list) do
+		local asking = confirmSlot == slot and os.clock() < confirmUntil
+		local b = Ui.button(teamRow, asking and "¿DESPEDIR?" or Config.Workers[tier].name .. " ❌", asking and Ui.Colors.red or Ui.Colors.dark, { Size = UDim2.fromOffset(width, 40), LayoutOrder = slot }, function()
+			if confirmSlot == slot and os.clock() < confirmUntil then
+				confirmSlot = nil
+				pcall(function()
+					Remotes:WaitForChild("FireWorker"):InvokeServer(slot)
+				end)
+			else
+				confirmSlot, confirmUntil = slot, os.clock() + 3
+				refresh()
+				task.delay(3.1, function()
+					if window.gui.Enabled then
+						refresh()
+					end
+				end)
+			end
+		end)
+		table.insert(fireButtons, b)
+	end
 	for tier, card in ipairs(cards) do
-		card.income.Text = perMinute(card.cfg.income)
-		card.note.Text = ""
-		if full and tier <= weakest then
+		local cfg = card.cfg
+		local price = Config.WorkerPrice(tier, list)
+		local copies = 0
+		for _, t in ipairs(list) do
+			copies += t == tier and 1 or 0
+		end
+		card.income.Text = perMinute(cfg.income)
+		card.note.Text = copies > 0 and "Tienes " .. copies .. " · otro: x" .. Config.WorkerRules.CopyCost or ""
+		if rebirths < (cfg.rebirths or 0) then
+			card.button.set("🔒 " .. cfg.rebirths .. " REBIRTH" .. (cfg.rebirths == 1 and "" or "S"), Ui.Colors.grey)
+		elseif full then
 			card.button.set("EQUIPO LLENO", Ui.Colors.grey)
 		else
-			card.button.set(Ui.short(card.cfg.price) .. " $", money < card.cfg.price and Ui.Colors.red or Ui.Colors.green)
-			card.note.Text = full and "Sustituye a: " .. Config.Workers[weakest].name or ""
+			card.button.set(Ui.short(price) .. " $", money < price and Ui.Colors.red or Ui.Colors.green)
 		end
 	end
 end
@@ -396,7 +434,8 @@ local function hire(id: string)
 end
 
 for tier, cfg in ipairs(Config.Workers) do
-	local card = Ui.panel(window.body, cfg.color:Lerp(Color3.fromRGB(70, 90, 190), 0.45), 16, { Size = UDim2.new(0.2, -14, 1, -92), Position = UDim2.new((tier - 1) * 0.2, 7, 0, 44) })
+	local share = 1 / #Config.Workers
+	local card = Ui.panel(window.body, cfg.color:Lerp(Color3.fromRGB(70, 90, 190), 0.45), 16, { Size = UDim2.new(share, -10, 1, -104), Position = UDim2.new((tier - 1) * share, 5, 0, 40) })
 	Ui.outline(card, 3)
 	local viewport = Ui.new("ViewportFrame", card, {
 		Size = UDim2.new(1, -10, 0, 160),
@@ -412,11 +451,11 @@ for tier, cfg in ipairs(Config.Workers) do
 		viewport = viewport,
 		income = Ui.text(card, "", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 194), Font = Ui.TITLE, TextColor3 = Color3.fromRGB(160, 255, 130) }),
 		note = Ui.text(card, "", { Size = UDim2.new(1, -10, 0, 18), Position = UDim2.fromOffset(5, 246), TextColor3 = Color3.fromRGB(255, 225, 150) }),
-		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 1, -60) }, function()
+		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -12, 0, 46), Position = UDim2.new(0, 6, 1, -52) }, function()
 			hire(cfg.id)
 		end),
 	}
-	Ui.text(card, "💥 " .. cfg.damage .. " + " .. cfg.share * 100 .. " % de tu mazo", { Size = UDim2.new(1, -12, 0, 20), Position = UDim2.fromOffset(6, 223) })
+	Ui.text(card, "💥 " .. cfg.damage .. " + " .. math.floor(cfg.share * 100 + 0.5) .. " % de tu mazo", { Size = UDim2.new(1, -12, 0, 20), Position = UDim2.fromOffset(6, 223) })
 end
 
 -- Las fotos se hacen la primera vez que abres la ventana
