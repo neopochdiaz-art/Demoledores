@@ -1666,7 +1666,10 @@ local function spawnNext(plot)
 	local contract = Config.ContractFor(index, rebirths)
 	-- A veces, por sorpresa, sale un edificio raro (nunca el primero de todos)
 	local R = Config.RareBuildings
-	local rare = profile and profile.earned > 0 and math.random() < R.Chance and R.List[math.random(1, #R.List)] or nil
+	-- El modo pruebas pide uno concreto solo para su jugador (atributo PruebaRaro)
+	local forced = owner:GetAttribute("PruebaRaro")
+	owner:SetAttribute("PruebaRaro", nil)
+	local rare = forced and R.List[forced] or profile and profile.earned > 0 and math.random() < R.Chance and R.List[math.random(1, #R.List)] or nil
 	if rare then
 		contract.reward = math.floor(contract.reward * rare.reward)
 		contract.blockMoney = (contract.blockMoney or 1) * rare.reward

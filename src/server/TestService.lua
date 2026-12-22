@@ -126,23 +126,33 @@ end
 function actions.rare(player, profile)
 	local R = Config.RareBuildings
 	rareTurn = rareTurn % #R.List + 1
-	local keepList, keepChance = R.List, R.Chance
-	profile.earned = math.max(1, profile.earned) -- el primer edificio nunca es raro
-	R.List, R.Chance = { keepList[rareTurn] }, 1
-	local ok, err = pcall(replot, player)
-	R.List, R.Chance = keepList, keepChance
+	-- Solo para este jugador: ya no se toca Config (eso cambiaba el servidor entero)
+	player:SetAttribute("PruebaRaro", rareTurn)
+	local ok, err = pcall(replot, player) -- el edificio nuevo se lo lleva (y lo borra)
 	if not ok then
 		warn("[Demoledores] Modo pruebas:", err)
 	end
-	return keepList[rareTurn].icon .. " Edificio raro: " .. keepList[rareTurn].name
+	return R.List[rareTurn].icon .. " Edificio raro: " .. R.List[rareTurn].name
+end
+
+-- La hora dorada y la de la suerte son de TODO el servidor: con más gente jugando
+-- (por ejemplo, tu hermano) no se tocan, para no cambiarle su partida.
+local function alone(): boolean
+	return #Players:GetPlayers() <= 1
 end
 
 function actions.golden()
+	if not alone() then
+		return "⚠️ Con más jugadores en el servidor no se puede: es para todos"
+	end
 	workspace:SetAttribute("PruebaDorada", workspace:GetServerTimeNow() + 300)
 	return "🌟 Hora dorada 5 minutos"
 end
 
 function actions.lucky()
+	if not alone() then
+		return "⚠️ Con más jugadores en el servidor no se puede: es para todos"
+	end
 	workspace:SetAttribute("PruebaSuerte", workspace:GetServerTimeNow() + 300)
 	return "🍀 Hora de la suerte 5 minutos"
 end
@@ -215,6 +225,10 @@ function TestService.Start()
 		end
 		if action == "start" then
 			if DataService.BeginTest(player) then
+				local FriendService = require(script.Parent.FriendService)
+				if FriendService.SplitCrew then
+					FriendService.SplitCrew(player)
+				end
 				player:SetAttribute("PasesAntes", player:GetAttribute("Pases") or "")
 				player:SetAttribute("ModoPruebas", true)
 			end

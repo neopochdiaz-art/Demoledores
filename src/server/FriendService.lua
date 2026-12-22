@@ -98,7 +98,7 @@ local function refreshCrew(owner: Player)
 	owner:SetAttribute("Equipo", count > 0 and count or nil)
 end
 
-function FriendService.LeaveCrew(player: Player)
+function FriendService.LeaveCrew(player: Player, leaving: boolean?)
 	local owner = BuildingService.HelpingWho(player)
 	if not owner then
 		return
@@ -108,7 +108,7 @@ function FriendService.LeaveCrew(player: Player)
 	BuildingService.SendProgressTo(player) -- vuelve a ver la barra de su edificio
 	refreshCrew(owner)
 	if owner.Parent == Players then
-		Remotes.Notify:FireClient(owner, "👋 " .. player.DisplayName .. " ha vuelto a su obra")
+		Remotes.Notify:FireClient(owner, "👋 " .. player.DisplayName .. (leaving and " se ha ido del juego" or " ha vuelto a su obra"))
 	end
 end
 
@@ -122,6 +122,11 @@ local function invite(owner: Player, guest: Player)
 		return
 	end
 	if BuildingService.HelpingWho(guest) == owner then
+		return
+	end
+	-- En el modo pruebas no hay equipos: lo de probar no puede dar dinero de verdad a nadie
+	if owner:GetAttribute("ModoPruebas") or guest:GetAttribute("ModoPruebas") then
+		Remotes.Notify:FireClient(owner, "🧪 En el modo pruebas no se puede jugar en equipo")
 		return
 	end
 	if (owner:GetAttribute("Equipo") or 0) >= Config.Crew.MaxHelpers then
@@ -142,6 +147,9 @@ local function accept(guest: Player, owner)
 	end
 	invites[guest][owner] = nil
 	if (owner:GetAttribute("Equipo") or 0) >= Config.Crew.MaxHelpers or BuildingService.HelpingWho(owner) then
+		return
+	end
+	if owner:GetAttribute("ModoPruebas") or guest:GetAttribute("ModoPruebas") then
 		return
 	end
 	local entrance = BuildingService.GetPlotEntrance(owner)
@@ -195,7 +203,7 @@ function FriendService.Start(changed: (Player) -> ())
 	Players.PlayerAdded:Connect(joined)
 	Players.PlayerRemoving:Connect(function(player)
 		FriendService.Remove(player)
-		FriendService.LeaveCrew(player)
+		FriendService.LeaveCrew(player, true)
 		invites[player] = nil
 		lastInvite[player] = nil
 		for _, helper in ipairs(Players:GetPlayers()) do
@@ -207,6 +215,16 @@ function FriendService.Start(changed: (Player) -> ())
 	end)
 	for _, player in ipairs(Players:GetPlayers()) do
 		joined(player)
+	end
+	-- Quien entra en el modo pruebas deja su equipo y manda a casa a sus ayudantes
+	function FriendService.SplitCrew(player: Player)
+		FriendService.LeaveCrew(player)
+		for _, helper in ipairs(Players:GetPlayers()) do
+			if BuildingService.HelpingWho(helper) == player then
+				FriendService.LeaveCrew(helper)
+				Remotes.Notify:FireClient(helper, "🧪 " .. player.DisplayName .. " está probando cosas: vuelve a tu obra")
+			end
+		end
 	end
 	crewRemote.OnServerEvent:Connect(function(player: Player, action, owner)
 		if action == "accept" then
