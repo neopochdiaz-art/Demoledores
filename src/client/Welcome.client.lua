@@ -111,7 +111,7 @@ gui.Parent = playerGui
 
 -- Mientras tanto, nada más en la pantalla
 local hiddenGuis = {}
-for _, name in ipairs({ "DemoledoresHud", "DemoledoresProgreso", "DemoledoresMenu", "DemoledoresEfectos", "DemoledoresAvisos" }) do
+for _, name in ipairs({ "DemoledoresHud", "DemoledoresProgreso", "DemoledoresMenu", "DemoledoresEfectos", "DemoledoresAvisos", "DemoledoresBarra" }) do
 	task.spawn(function()
 		local other = playerGui:WaitForChild(name, 20)
 		if other and gui.Parent then
@@ -190,6 +190,5 @@ button.Activated:Connect(function()
 	for _, other in ipairs(hiddenGuis) do
 		other.Enabled = true
 	end
-	setBackpack(true)
-	equipHammer()
+	equipHammer() -- la mochila de Roblox sigue escondida: la sustituye la barra propia (Hotbar)
 end)
