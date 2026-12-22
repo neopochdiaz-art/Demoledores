@@ -754,11 +754,11 @@ end
 -- PASES DE JUEGO (se pagan con Robux). Con id = 0 el pase está apagado: no sale en la tienda.
 -- Al publicar, crea el pase en create.roblox.com con este precio (price, en Robux) y pon aquí su número.
 Config.GamePasses = {
-	{ key = "Dinero", id = 0, price = 399, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
-	{ key = "VIP", id = 0, price = 299, icon = "⭐", name = "VIP", text = "Mazo VIP exclusivo, +10 % de dinero y etiqueta VIP dorada" },
-	{ key = "Huevos", id = 0, price = 249, icon = "🥚", name = "Abrir x8", text = "Abre 8 huevos de golpe en vez de 3" },
-	{ key = "Mascotas", id = 0, price = 199, icon = "🐾", name = "+2 mascotas", text = "Lleva 2 mascotas más contigo, siempre" },
-	{ key = "Obrero", id = 0, price = 149, icon = "👷", name = "Un obrero más", text = "Tu equipo puede tener un obrero más, siempre" },
+	{ key = "Dinero", id = 2129337279, price = 399, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
+	{ key = "VIP", id = 2129325232, price = 299, icon = "⭐", name = "VIP", text = "Mazo VIP exclusivo, +10 % de dinero y etiqueta VIP dorada" },
+	{ key = "Huevos", id = 2132466714, price = 249, icon = "🥚", name = "Abrir x8", text = "Abre 8 huevos de golpe en vez de 3" },
+	{ key = "Mascotas", id = 2132316830, price = 199, icon = "🐾", name = "+2 mascotas", text = "Lleva 2 mascotas más contigo, siempre" },
+	{ key = "Obrero", id = 2132592567, price = 149, icon = "👷", name = "Un obrero más", text = "Tu equipo puede tener un obrero más, siempre" },
 }
 Config.PassMoney = 2 -- por cuánto multiplica el dinero el pase Dinero
 Config.VipMoney = 1.1 -- y el pase VIP
@@ -770,11 +770,11 @@ Config.VipMoney = 1.1 -- y el pase VIP
 --   random = da premios al azar (huevos o suerte): en los países donde eso no se puede
 --   comprar (PolicyService), ni se enseña ni se da (RewardService y Shop.client.lua)
 Config.DevProducts = {
-	{ key = "Inicio", id = 0, price = 49, icon = "🎁", name = "Pack de inicio", text = "Dinero, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, share = 20, eggs = 3, eggPower = 3, luck = 15, random = true },
-	{ key = "Suerte", id = 0, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 minutos de suerte para los huevos", luck = 15, random = true },
-	{ key = "Dinero1", id = 0, price = 25, icon = "💵", name = "Saco de dinero", text = "Dinero para tu siguiente mazo", share = 15 },
-	{ key = "Dinero2", id = 0, price = 99, icon = "💰", name = "Caja de dinero", text = "Mucho dinero (x5 el saco)", share = 75 },
-	{ key = "Dinero3", id = 0, price = 299, icon = "🏦", name = "Cámara acorazada", text = "¡Montañas de dinero! (x20 el saco)", share = 300 },
+	{ key = "Inicio", id = 3750115207, price = 49, icon = "🎁", name = "Pack de inicio", text = "Dinero, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, share = 20, eggs = 3, eggPower = 3, luck = 15, random = true },
+	{ key = "Suerte", id = 3750115374, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 minutos de suerte para los huevos", luck = 15, random = true },
+	{ key = "Dinero1", id = 3750115381, price = 25, icon = "💵", name = "Saco de dinero", text = "Dinero para tu siguiente mazo", share = 15 },
+	{ key = "Dinero2", id = 3750115386, price = 99, icon = "💰", name = "Caja de dinero", text = "Mucho dinero (x5 el saco)", share = 75 },
+	{ key = "Dinero3", id = 3750115520, price = 299, icon = "🏦", name = "Cámara acorazada", text = "¡Montañas de dinero! (x20 el saco)", share = 300 },
 }
 Config.StarterOfferLevel = 6 -- el pack de inicio se ofrece al llegar a este contrato
 
