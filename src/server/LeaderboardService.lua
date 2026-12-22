@@ -1,6 +1,6 @@
 --[[
-	LeaderboardService: panel gigante con los mejores demoledores del mundo
-	(clasificación global). Cambia solo entre dos vistas: dinero ganado y bloques rotos.
+	LeaderboardService: panel gigante con los jugadores que más rebirths tienen
+	en todo el mundo (todos los servidores, no solo este).
 	Si no hay DataStore (por ejemplo en Studio sin API Services), enseña a
 	los jugadores del servidor.
 ]]
@@ -135,71 +135,46 @@ function LeaderboardService.Start()
 		label(row, tostring(i), UDim2.fromScale(0.01, 0.14), UDim2.fromScale(0.1, 0.72), MEDALS[i] or Color3.fromRGB(150, 160, 190))
 		local name = label(row, "", UDim2.fromScale(0.13, 0.16), UDim2.fromScale(0.53, 0.68), MEDALS[i] or WHITE)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local score = label(row, "", UDim2.fromScale(0.67, 0.18), UDim2.fromScale(0.31, 0.64), Color3.fromRGB(130, 240, 140))
+		local score = label(row, "", UDim2.fromScale(0.67, 0.18), UDim2.fromScale(0.31, 0.64), Color3.fromRGB(215, 170, 255))
 		score.TextXAlignment = Enum.TextXAlignment.Right
 		rows[i] = { name = name, score = score }
 	end
 
-	-- Las dos vistas: field = campo del perfil que puntúa
-	local VIEWS = {
-		{ field = "earned", title = "🏆 MEJORES DEMOLEDORES", what = "Dinero ganado", unit = " $", color = Color3.fromRGB(130, 240, 140) },
-		{ field = "blocks", title = "🧱 ROMPEBLOQUES", what = "Bloques rotos", unit = "", color = Color3.fromRGB(255, 170, 110) },
-	}
+	title.Text = "⭐ MÁS REBIRTHS"
 
-	local function load(view)
-		local entries = DataService.GetTopPlayers(view.field, TOP)
-		view.where = "todo el mundo"
-		if not entries or #entries == 0 then
+	local function load()
+		local entries = DataService.GetTopPlayers(TOP)
+		local where = "Todo el mundo"
+		if not entries then
 			-- Sin DataStore: los jugadores de este servidor
-			view.where = "este servidor"
-			entries = {}
+			where = "Este servidor"
+			local ranked = {}
 			for _, player in ipairs(Players:GetPlayers()) do
 				local profile = DataService.Get(player)
-				if profile then
+				if profile and profile.rebirths > 0 then
 					names[player.UserId] = player.Name
-					table.insert(entries, { userId = player.UserId, score = profile[view.field] })
+					table.insert(ranked, { userId = player.UserId, rebirths = profile.rebirths, score = DataService.RankScore(profile) })
 				end
 			end
-			table.sort(entries, function(a, b)
+			table.sort(ranked, function(a, b)
 				return a.score > b.score
 			end)
+			entries = ranked
 		end
-		for _, entry in ipairs(entries) do
-			nameOf(entry.userId) -- lo deja en la caché: al cambiar de vista no hay esperas
-		end
-		view.entries = entries
-	end
-
-	local function show(view)
-		title.Text = view.title
-		subtitle.Text = view.what .. " · " .. view.where
+		subtitle.Text = #entries > 0 and where or "¡Haz un rebirth y sé el primero!"
 		for i = 1, TOP do
-			local entry = view.entries[i]
+			local entry = entries[i]
 			rows[i].name.Text = entry and nameOf(entry.userId) or "---"
-			rows[i].score.Text = entry and format(entry.score) .. view.unit or ""
-			rows[i].score.TextColor3 = view.color
+			rows[i].score.Text = entry and "⭐ " .. format(entry.rebirths) or ""
 		end
 	end
 
 	task.spawn(function()
-		local current = 1
-		local started, lastFlip = os.clock(), os.clock()
+		local started = os.clock()
 		while true do
-			for _, view in ipairs(VIEWS) do
-				pcall(load, view)
-			end
+			pcall(load)
 			-- Al empezar se actualiza más a menudo, para que no salga vacío
-			local nextLoad = os.clock() + (os.clock() - started < 15 and 4 or Config.LeaderboardRefresh)
-			repeat
-				if os.clock() - lastFlip >= Config.LeaderboardFlip then
-					lastFlip = os.clock()
-					current = current % #VIEWS + 1
-				end
-				if VIEWS[current].entries then
-					show(VIEWS[current])
-				end
-				task.wait(1)
-			until os.clock() >= nextLoad
+			task.wait(os.clock() - started < 15 and 4 or Config.LeaderboardRefresh)
 		end
 	end)
 end

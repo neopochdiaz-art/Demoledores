@@ -41,7 +41,7 @@ end
 
 local store = nil
 local leaving = {} -- [userId] = guardando al salir (si vuelve enseguida, espera a que acabe)
-local rankings = {} -- clasificaciones globales (OrderedDataStore): rankings.earned y rankings.blocks
+local ranking = nil -- clasificación mundial de rebirths (OrderedDataStore)
 do
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(Config.DataStoreName)
@@ -51,13 +51,11 @@ do
 	else
 		warn("[Demoledores] DataStore no disponible, no se guardará el progreso:", result)
 	end
-	for field, name in pairs({ earned = Config.LeaderboardName, blocks = Config.BlocksLeaderboardName }) do
-		local okRanking, resultRanking = pcall(function()
-			return DataStoreService:GetOrderedDataStore(name)
-		end)
-		if okRanking then
-			rankings[field] = resultRanking
-		end
+	local okRanking, resultRanking = pcall(function()
+		return DataStoreService:GetOrderedDataStore(Config.LeaderboardName)
+	end)
+	if okRanking then
+		ranking = resultRanking
 	end
 end
 
@@ -429,20 +427,23 @@ function DataService.Save(player: Player): boolean
 		warn("[Demoledores] No se pudieron guardar los datos de", player.Name, err)
 	end
 	local saved = ok
-	-- Clasificaciones globales: dinero ganado en total y bloques rotos
-	for field, ranking in pairs(rankings) do
-		if profile[field] > 0 and not testBackup[player] then
-			pcall(function()
-				ranking:SetAsync(tostring(player.UserId), math.floor(profile[field]))
-			end)
-		end
+	-- Clasificación mundial de rebirths (lo del modo pruebas no cuenta)
+	if ranking and profile.rebirths > 0 and not testBackup[player] then
+		pcall(function()
+			ranking:SetAsync(tostring(player.UserId), DataService.RankScore(profile))
+		end)
 	end
 	return saved
 end
 
--- Los mejores de una clasificación global ("earned" o "blocks"): { { userId, score }, ... }
-function DataService.GetTopPlayers(field: string, count: number)
-	local ranking = rankings[field]
+-- Puntos de la clasificación: mandan los rebirths y, si hay empate, el contrato por el que va
+function DataService.RankScore(profile): number
+	return profile.rebirths * 1000 + math.clamp(profile.level, 0, 999)
+end
+
+-- Los que más rebirths tienen en todo el mundo: { { userId, rebirths }, ... }
+-- (nil si no hay DataStore; vacío si aún nadie ha hecho rebirth)
+function DataService.GetTopPlayers(count: number)
 	if not ranking then
 		return nil
 	end
@@ -454,7 +455,7 @@ function DataService.GetTopPlayers(field: string, count: number)
 	end
 	local top = {}
 	for _, entry in ipairs(pages:GetCurrentPage()) do
-		table.insert(top, { userId = tonumber(entry.key), score = entry.value })
+		table.insert(top, { userId = tonumber(entry.key), rebirths = math.floor(entry.value / 1000) })
 	end
 	return top
 end

@@ -314,10 +314,8 @@ function Config.GetRank(level: number): string
 	return Config.Ranks[math.clamp(index, 1, #Config.Ranks - 1)]
 end
 
--- Clasificación global (por dinero ganado en total)
-Config.LeaderboardName = "Demoledores_Ranking_v1"
-Config.BlocksLeaderboardName = "Demoledores_Bloques_v1" -- la otra vista: bloques rotos
-Config.LeaderboardFlip = 10 -- segundos que se ve cada vista
+-- Clasificación mundial (todos los servidores): quién tiene más rebirths
+Config.LeaderboardName = "Demoledores_Rebirths_v1"
 Config.LeaderboardRefresh = 30 -- segundos entre actualizaciones del panel
 
 -- ¿Es su primera vez? Sale la bienvenida (Welcome.client.lua) en vez de la

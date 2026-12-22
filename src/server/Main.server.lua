@@ -320,6 +320,7 @@ StatService.OnRebirth(function(player: Player)
 		local count = math.min(10, 2 + profile.rebirths)
 		PetService.GiveEggs(player, best.id, count)
 		PetService.GiveLuck(player, 10 * 60)
+		task.spawn(DataService.Save, player) -- así sale enseguida en la clasificación mundial
 		local news = {}
 		for _, hammer in ipairs(Config.Hammers) do
 			if hammer.rebirths == profile.rebirths then
