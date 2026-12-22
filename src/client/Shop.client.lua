@@ -4,13 +4,14 @@
 	(los botones que tienen el atributo OpenCatalog).
 	Cada tarjeta enseña el mazo en 3D, su daño, su alcance y el precio.
 	Al comprar, el servidor lo comprueba todo (ToolService.Buy).
-	Los pases de juego (Config.GamePasses) salen en su propia pestaña, si tienen id.
+	Además: la ventana ROBUX con todo lo que se compra con Robux (pases y packs).
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -141,35 +142,72 @@ for order, cfg in ipairs(Config.HammersByPower) do
 end
 
 ------------------------------------------------------------------
--- ROBUX: pases y productos, solo los que tienen id (en Config.GamePasses y Config.DevProducts)
+-- ROBUX: TODO lo que se compra con Robux, junto en una ventana (botón ROBUX y pestaña
+-- de la tienda). "Para siempre" = pases (Config.GamePasses); "Packs" = productos
+-- (Config.DevProducts). En el juego publicado solo salen los que tienen id; en Studio
+-- salen todos como vista previa, sin comprar de verdad.
 ------------------------------------------------------------------
 
-local function setPassTab(_on: boolean) end -- cambia entre mazos y Robux
-
+local PREVIEW = RunService:IsStudio()
 local activePasses, activeProducts = {}, {}
 for _, pass in ipairs(Config.GamePasses) do
-	if pass.id ~= 0 then
+	if pass.id ~= 0 or PREVIEW then
 		table.insert(activePasses, pass)
 	end
 end
 for _, product in ipairs(Config.DevProducts) do
-	if product.id ~= 0 then
+	if product.id ~= 0 or PREVIEW then
 		table.insert(activeProducts, product)
 	end
 end
 
+local robuxWindow = nil
 if #activePasses + #activeProducts > 0 then
-	local passList = Ui.grid(window.body, Vector2.new(262, 226), 12, { Size = list.Size, Position = list.Position, Visible = false })
+	robuxWindow = Ui.window({
+		id = "robux",
+		gui = "DemoledoresRobuxVentana",
+		size = Vector2.new(880, 560),
+		title = "\u{E002} ROBUX",
+		color = Ui.Colors.green,
+	})
+	local scroll = Ui.new("ScrollingFrame", robuxWindow.body, {
+		Size = UDim2.new(1, -12, 1, -12),
+		Position = UDim2.fromOffset(6, 6),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 8,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	})
+	Ui.new("UIListLayout", scroll, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	if PREVIEW then
+		local note = Ui.panel(scroll, Ui.Colors.yellow, 12, { Size = UDim2.new(1, -16, 0, 40), LayoutOrder = 0 })
+		Ui.text(note, "👀 Vista previa: aún no se puede comprar (los ids están a 0 en Config)", { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), TextColor3 = Ui.OUTLINE })
+		note:FindFirstChildWhichIsA("TextLabel"):FindFirstChildOfClass("UIStroke").Enabled = false
+	end
+	-- Un título y debajo sus tarjetas, 3 por fila
+	local function section(order: number, title: string)
+		Ui.text(scroll, title, { Size = UDim2.new(1, -16, 0, 34), LayoutOrder = order, Font = Ui.TITLE, TextXAlignment = Enum.TextXAlignment.Left })
+		local grid = Ui.new("Frame", scroll, { Size = UDim2.new(1, -16, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order + 1 })
+		Ui.new("UIGridLayout", grid, { CellSize = UDim2.fromOffset(266, 214), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
+		return grid
+	end
 	-- Tarjeta de un pase o de un producto. bought() = si ya lo tiene
-	local function robuxCard(entry, order: number, color: Color3, infoType: Enum.InfoType, bought: () -> boolean, onBuy: () -> ())
-		local card = Ui.panel(passList, color, 16, { LayoutOrder = order })
+	local function robuxCard(parent, entry, order: number, color: Color3, infoType: Enum.InfoType, bought: () -> boolean, onBuy: () -> ())
+		local card = Ui.panel(parent, color, 16, { LayoutOrder = order })
 		Ui.outline(card, 4, Ui.Colors.yellow)
-		Ui.text(card, entry.icon, { Size = UDim2.new(1, 0, 0, 66), Position = UDim2.fromOffset(0, 8) })
-		Ui.text(card, entry.name, { Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 76), Font = Ui.TITLE })
-		Ui.text(card, entry.text, { Size = UDim2.new(1, -24, 0, 52), Position = UDim2.fromOffset(12, 108), TextWrapped = true })
+		Ui.text(card, entry.icon, { Size = UDim2.new(1, 0, 0, 58), Position = UDim2.fromOffset(0, 6) })
+		Ui.text(card, entry.name, { Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 66), Font = Ui.TITLE })
+		Ui.text(card, entry.text, { Size = UDim2.new(1, -24, 0, 50), Position = UDim2.fromOffset(12, 96), TextWrapped = true })
 		local price = "\u{E002} " .. (entry.price or "") -- símbolo de Robux
-		local button = Ui.button(card, price, Ui.Colors.green, { Size = UDim2.new(1, -20, 0, 48), Position = UDim2.new(0, 10, 1, -56) }, function()
-			if not bought() then
+		local button
+		button = Ui.button(card, price, Ui.Colors.green, { Size = UDim2.new(1, -20, 0, 48), Position = UDim2.new(0, 10, 1, -56) }, function()
+			if entry.id == 0 then
+				button.set("VISTA PREVIA", Ui.Colors.grey) -- en Studio, sin id: no se compra
+				task.delay(1.2, function()
+					button.set(price, Ui.Colors.green)
+				end)
+			elseif not bought() then
 				onBuy()
 			end
 		end)
@@ -178,50 +216,64 @@ if #activePasses + #activeProducts > 0 then
 			button.set(has and "TUYO" or price, has and Ui.Colors.dark or Ui.Colors.green)
 		end
 		show()
-		task.spawn(function()
-			local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, entry.id, infoType)
-			if ok and info.PriceInRobux then
-				price = "\u{E002} " .. info.PriceInRobux -- el precio de verdad, por si lo han cambiado
-				show()
-			end
-		end)
+		if entry.id ~= 0 then
+			task.spawn(function()
+				local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, entry.id, infoType)
+				if ok and info.PriceInRobux then
+					price = "\u{E002} " .. info.PriceInRobux -- el precio de verdad, por si lo han cambiado
+					show()
+				end
+			end)
+		end
 		return card, show
 	end
-	for order, product in ipairs(activeProducts) do
-		local card = robuxCard(product, order, product.once and Ui.Colors.pink or Ui.Colors.green, Enum.InfoType.Product, function()
-			return false
-		end, function()
-			if not (product.random and player:GetAttribute("SinAzar")) then
-				MarketplaceService:PromptProductPurchase(player, product.id)
-			end
-		end)
-		-- El pack de inicio desaparece cuando ya lo has comprado. Y lo que da premios al
-		-- azar no sale donde no se puede comprar (atributo SinAzar, lo pone RewardService)
-		local function hide()
-			card.Visible = not (product.once and player:GetAttribute("Pack" .. product.key)) and not (product.random and player:GetAttribute("SinAzar"))
+	if #activePasses > 0 then
+		local grid = section(10, "⭐ PARA SIEMPRE  ·  se paga una vez y es tuyo siempre")
+		for order, pass in ipairs(activePasses) do
+			local _, show = robuxCard(grid, pass, order, Ui.Colors.orange, Enum.InfoType.GamePass, function()
+				return Config.HasPass(player, pass.key)
+			end, function()
+				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			end)
+			player:GetAttributeChangedSignal("Pases"):Connect(show)
 		end
-		hide()
-		player:GetAttributeChangedSignal("Pack" .. product.key):Connect(hide)
-		player:GetAttributeChangedSignal("SinAzar"):Connect(hide)
 	end
-	for order, pass in ipairs(activePasses) do
-		local _, show = robuxCard(pass, 100 + order, Ui.Colors.orange, Enum.InfoType.GamePass, function()
-			return Config.HasPass(player, pass.key)
-		end, function()
-			MarketplaceService:PromptGamePassPurchase(player, pass.id)
-		end)
-		player:GetAttributeChangedSignal("Pases"):Connect(show)
+	if #activeProducts > 0 then
+		local grid = section(20, "📦 PACKS  ·  se gastan al usarlos y se pueden volver a comprar")
+		for order, product in ipairs(activeProducts) do
+			local card = robuxCard(grid, product, order, product.once and Ui.Colors.pink or Ui.Colors.blue, Enum.InfoType.Product, function()
+				return false
+			end, function()
+				if not (product.random and player:GetAttribute("SinAzar")) then
+					MarketplaceService:PromptProductPurchase(player, product.id)
+				end
+			end)
+			-- El pack de inicio desaparece cuando ya lo has comprado. Y lo que da premios al
+			-- azar no sale donde no se puede comprar (atributo SinAzar, lo pone RewardService)
+			local function hide()
+				card.Visible = not (product.once and player:GetAttribute("Pack" .. product.key)) and not (product.random and player:GetAttribute("SinAzar"))
+			end
+			hide()
+			player:GetAttributeChangedSignal("Pack" .. product.key):Connect(hide)
+			player:GetAttributeChangedSignal("SinAzar"):Connect(hide)
+		end
 	end
-	local tab
-	tab = Ui.button(window.header, "", Ui.Colors.yellow, { Size = UDim2.fromOffset(170, 42), Position = UDim2.fromOffset(250, 9) }, function()
-		setPassTab(list.Visible)
-	end)
-	function setPassTab(on: boolean)
-		list.Visible = not on
-		passList.Visible = on
-		window.title.Text = on and "ROBUX" or "MAZOS"
-		tab.set(on and "MAZOS" or "\u{E002} ROBUX")
+
+	-- En la tienda de mazos, la pestaña ROBUX abre esta misma ventana
+	Ui.button(window.header, "\u{E002} ROBUX", Ui.Colors.yellow, { Size = UDim2.fromOffset(170, 42), Position = UDim2.fromOffset(250, 9) }, robuxWindow.open)
+
+	-- Botón ROBUX siempre a mano. Ordenador: encima del dinero. Móvil: a la izquierda del
+	-- dinero (arriba). En las cinemáticas no se ve
+	local robuxGui = Ui.new("ScreenGui", nil, { Name = "DemoledoresRobux", ResetOnSpawn = false, DisplayOrder = 1, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+	Ui.fit(robuxGui)
+	local robuxButton = Ui.button(robuxGui, "\u{E002} ROBUX", Ui.Colors.green, Ui.isTouch and { Size = UDim2.fromOffset(96, 40), Position = UDim2.new(0.4, -84, 0, -50) } or { Size = UDim2.fromOffset(170, 46), Position = UDim2.new(0, 22, 0.5, -186) }, robuxWindow.toggle)
+	robuxButton.button.Name = "BotonRobux"
+	local function refreshButton()
+		robuxGui.Enabled = not player:GetAttribute("Cine")
 	end
+	player:GetAttributeChangedSignal("Cine"):Connect(refreshButton)
+	refreshButton()
+	robuxGui.Parent = player:WaitForChild("PlayerGui")
 end
 
 ------------------------------------------------------------------
@@ -230,7 +282,6 @@ end
 
 function window.onOpen()
 	refresh()
-	setPassTab(false)
 	-- Baja hasta el siguiente mazo que puedes comprar
 	local owned = ownedSet()
 	for order, cfg in ipairs(Config.HammersByPower) do
