@@ -244,31 +244,42 @@ local function arrival(worker)
 	sound:Play()
 end
 
--- Día de paga: "+X $" flotando sobre cada obrero tuyo
+-- Día de paga: "+X $" que sube desde cada obrero tuyo (en pantalla: en el mundo no se veía)
+local payGui = Instance.new("ScreenGui")
+payGui.Name = "DemoledoresPaga"
+payGui.ResetOnSpawn = false
+payGui.IgnoreGuiInset = true
+payGui.DisplayOrder = -1 -- por debajo de la barra y los avisos
+payGui.Parent = player:WaitForChild("PlayerGui")
 local function payday(total: number)
 	local crew = crews[player]
-	if not crew or #crew == 0 or player:GetAttribute("Cine") then
+	local camera = workspace.CurrentCamera
+	if not crew or #crew == 0 or player:GetAttribute("Cine") or not camera then
 		return
 	end
+	-- Un solo cartel con el total, encima del equipo (tres juntos se pisaban)
+	local sum = Vector3.zero
 	for _, worker in ipairs(crew) do
-		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromScale(5, 1.2)
-		gui.StudsOffsetWorldSpace = Vector3.new(0, 4.5, 0)
-		gui.MaxDistance = 80
-		gui.AlwaysOnTop = true
-		gui.Parent = worker.root
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
-		label.TextColor3 = Color3.fromRGB(140, 255, 110)
-		label.TextStrokeTransparency = 0.1
-		label.Text = "+" .. Config.FormatMoney(math.floor(total / #crew)) .. " $"
-		label.Parent = gui
-		TweenService:Create(gui, TweenInfo.new(1.6, Enum.EasingStyle.Quad), { StudsOffsetWorldSpace = Vector3.new(0, 8, 0) }):Play()
-		TweenService:Create(label, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		game:GetService("Debris"):AddItem(gui, 1.7)
+		sum += (worker.character:FindFirstChild("Head") or worker.root).Position
+	end
+	do
+		local point, visible = camera:WorldToViewportPoint(sum / #crew + Vector3.new(0, 1.2, 0))
+		if visible and point.Z < 90 then
+			local start = UDim2.fromOffset(point.X - 70, point.Y - 16)
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.fromOffset(140, 32)
+			label.Position = start
+			label.BackgroundTransparency = 1
+			label.Font = Enum.Font.FredokaOne
+			label.TextScaled = true
+			label.TextColor3 = Color3.fromRGB(140, 255, 110)
+			label.TextStrokeTransparency = 0.1
+			label.Text = "👷 +" .. Config.FormatMoney(math.floor(total)) .. " $"
+			label.Parent = payGui
+			TweenService:Create(label, TweenInfo.new(1.4, Enum.EasingStyle.Quad), { Position = start - UDim2.fromOffset(0, 32) }):Play()
+			TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.9), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			game:GetService("Debris"):AddItem(label, 1.5)
+		end
 	end
 end
 
