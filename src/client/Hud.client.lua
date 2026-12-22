@@ -235,6 +235,52 @@ toastGui.Parent = gui.Parent
 local toasts = Ui.new("Frame", toastGui, { Size = UDim2.fromOffset(600, 170), Position = isTouch and topCenter(600, 134) or UDim2.new(0.5, -300, 0, 156), BackgroundTransparency = 1 })
 Ui.new("UIListLayout", toasts, { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder })
 local toastOrder = 0
+-- Móvil: los avisos van en el hueco entre los iconos de la izquierda y los de la derecha
+-- (en un móvil pequeño no caben 400 de ancho). Welcome usa el mismo hueco (AvisosBanda)
+local toastMax = isTouch and 400 or 640
+if isTouch then
+	local toastScale = toastGui:FindFirstChildOfClass("UIScale")
+	local function fitBand()
+		local camera = workspace.CurrentCamera
+		local menu = gui.Parent:FindFirstChild("DemoledoresMenu")
+		if not camera or not menu then
+			return
+		end
+		local s = toastScale and toastScale.Scale or 1
+		local left, right = 0, camera.ViewportSize.X
+		for _, b in ipairs(menu:GetDescendants()) do
+			if b:IsA("GuiButton") and b.AbsoluteSize.X > 0 then
+				left = math.max(left, b.AbsolutePosition.X + b.AbsoluteSize.X)
+			end
+		end
+		for _, item in ipairs(rightSide) do
+			if item:IsA("GuiButton") and item.AbsoluteSize.X > 0 then
+				right = math.min(right, item.AbsolutePosition.X)
+			end
+		end
+		local width = math.min(560, (right - left - 16) / s)
+		if width < 120 then
+			return
+		end
+		local center = (left + right) / 2 / s
+		toastMax = width
+		toasts.Size = UDim2.fromOffset(width, 170)
+		toasts.Position = UDim2.fromOffset(center - width / 2, 134)
+		player:SetAttribute("AvisosBanda", Vector2.new(center, width))
+	end
+	task.spawn(function()
+		for _ = 1, 8 do
+			fitBand()
+			task.wait(1.5)
+		end
+	end)
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			task.wait(0.3)
+			fitBand()
+		end)
+	end
+end
 local active = {} -- el aviso en pantalla (como mucho uno)
 local queue = {} -- los que esperan su turno
 
@@ -249,10 +295,12 @@ end
 local function displayToast(text: string, seconds: number)
 	local bad = string.find(text, "^Te faltan") or string.find(text, "🔒") or string.find(text, "^Solo") or string.find(text, "^Ve a")
 	toastOrder += 1
-	local frame = Ui.panel(toasts, bad and Ui.Colors.red or Ui.Colors.purple, 14, { Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = toastOrder })
+	local frame = Ui.panel(toasts, bad and Ui.Colors.red or Ui.Colors.purple, 14, { Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = toastOrder })
 	Ui.outline(frame, 4)
-	Ui.new("UIPadding", frame, { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) })
-	Ui.text(frame, text, { Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 22 })
+	Ui.new("UIPadding", frame, { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) })
+	-- Textos largos: en dos líneas en vez de pisar los botones de la derecha (móvil pequeño)
+	local label = Ui.text(frame, text, { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.XY, TextScaled = false, TextSize = 22, TextWrapped = true })
+	Ui.new("UISizeConstraint", label, { MaxSize = Vector2.new(toastMax - 36, 120) })
 	local item = { frame = frame, text = text, scale = Ui.new("UIScale", frame, { Scale = 0.3 }), hideAt = os.clock() + seconds }
 	table.insert(active, item)
 	TweenService:Create(item.scale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()

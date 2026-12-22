@@ -67,6 +67,18 @@ Ui.text(banner, "¡BIENVENIDO, DEMOLEDOR!", { Size = UDim2.new(1, -96, 0, 34), P
 Ui.text(banner, Ui.isTouch and "Toca tu edificio para romperlo y ganar dinero" or "Haz clic en tu edificio para romperlo y ganar dinero", { Size = UDim2.new(1, -96, 0, 32), Position = UDim2.fromOffset(84, 44), TextWrapped = true })
 local pop = Ui.new("UIScale", banner, { Scale = 0 })
 TweenService:Create(pop, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+-- Móvil: en el hueco libre que mide Hud (AvisosBanda), más pequeño si no cabe
+local function fitBanner()
+	local band = player:GetAttribute("AvisosBanda")
+	if Ui.isTouch and typeof(band) == "Vector2" then
+		banner.Position = UDim2.fromOffset(band.X, 134)
+		task.delay(0.45, function()
+			pop.Scale = math.min(1, band.Y / 440)
+		end)
+	end
+end
+fitBanner()
+player:GetAttributeChangedSignal("AvisosBanda"):Connect(fitBanner)
 gui.Parent = playerGui
 player:SetAttribute("AvisoFijo", true) -- mientras se ve, los avisos (Hud) esperan su turno
 
