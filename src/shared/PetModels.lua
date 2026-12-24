@@ -126,9 +126,9 @@ local function eye(p, at: CFrame, w: number, h: number, iris: Color3)
 	add(p.model, "Ojo", "ball", V(w * 0.42, w * 0.42, 0.1), at * CFrame.new(-w * 0.13, h * 0.2, -0.12), WHITE)
 	add(p.model, "Ojo", "ball", V(w * 0.2, w * 0.2, 0.08), at * CFrame.new(w * 0.2, -h * 0.16, -0.13), WHITE)
 end
-local function eyes(p, x: number?, y: number?, w: number?, h: number?)
+local function eyes(p, x: number?, y: number?, w: number?, h: number?, out: number?)
 	for _, side in ipairs({ -1, 1 }) do
-		eye(p, onHead(side * (x or 0.5), y or 0.02), w or 0.5, h or 0.66, p.iris)
+		eye(p, onHead(side * (x or 0.5), y or 0.02, out), w or 0.5, h or 0.66, p.iris)
 	end
 end
 local function cheeks(p, x: number?, y: number?)
@@ -506,7 +506,7 @@ function DRAW.pinguino(p)
 		add(p.model, side < 0 and "AlaI" or "AlaD", "ball", V(0.3, 1.15, 0.6), CFrame.new(side * 0.92, -0.55, 0.1) * CFrame.Angles(0, 0, math.rad(24 * side)), p.body, p.skin)
 	end
 	add(p.model, "Cara", "ball", V(1, 0.6, 0.24), onHead(0, -0.46, -0.04), WHITE)
-	eyes(p, 0.46, 0.06, 0.42, 0.54)
+	eyes(p, 0.46, 0.06, 0.42, 0.54, 0.12) -- por delante de la cara blanca (si no, la tapa y parecen cerrados)
 	beak(p, 0.8, ORANGE)
 	cheeks(p, 0.76, -0.34)
 	for i, side in ipairs({ -1, 1 }) do
