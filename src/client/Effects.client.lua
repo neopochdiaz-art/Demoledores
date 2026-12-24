@@ -24,6 +24,9 @@ local Ui = require(ReplicatedStorage.Shared:WaitForChild("Ui"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
+-- Móvil: el centro de la pantalla se queda libre para jugar. Los carteles van en una tira
+-- pequeña arriba (la misma de los avisos de Hud), de uno en uno
+local isTouch = Ui.isTouch
 
 local YELLOW = Color3.fromRGB(255, 200, 40)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -209,6 +212,16 @@ local function fit(): number
 	return camera and math.clamp(camera.ViewportSize.Y / 620, 0.6, 1) or 1
 end
 
+-- Dónde va la tira de arriba en el móvil (px): centro, ancho y altura. La mide Hud
+local function band(): (number, number, number)
+	local place = player:GetAttribute("AvisosPx")
+	if typeof(place) == "Vector3" then
+		return place.X, place.Y, place.Z
+	end
+	local size = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 360)
+	return size.X / 2, math.min(320, size.X * 0.4), size.Y * 0.27
+end
+
 local comboLabel = makeLabel({
 	Size = UDim2.fromOffset(260, 60),
 	Position = UDim2.new(0.5, 0, 0.72, 0),
@@ -230,28 +243,38 @@ local MULTIPLIER_COLORS = {
 local function showCombo(count: number, multiplier: number, money: number)
 	-- Con los ojos cerrados también se nota: cuanto más combo, más agudo
 	playSound(game:GetService("SoundService"), Config.Sounds.Sparkle, 0.35, math.min(1.6, 0.9 + multiplier * 0.1))
-	-- Dinero flotando hacia arriba
-	local float = makeLabel({
-		Size = UDim2.fromOffset(160, 40),
-		Position = UDim2.new(0.5 + (math.random() - 0.5) * 0.12, 0, 0.62, 0),
-		Text = "+" .. Config.FormatMoney(money) .. " $",
-		TextColor3 = Color3.fromRGB(120, 255, 120),
-	})
-	TweenService:Create(float, TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = float.Position - UDim2.fromScale(0, 0.12),
-		TextTransparency = 1,
-		TextStrokeTransparency = 1,
-	}):Play()
-	Debris:AddItem(float, 1.1)
+	-- Dinero flotando hacia arriba (en el móvil no: ya sale junto al contador)
+	if not isTouch then
+		local float = makeLabel({
+			Size = UDim2.fromOffset(160, 40),
+			Position = UDim2.new(0.5 + (math.random() - 0.5) * 0.12, 0, 0.62, 0),
+			Text = "+" .. Config.FormatMoney(money) .. " $",
+			TextColor3 = Color3.fromRGB(120, 255, 120),
+		})
+		TweenService:Create(float, TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = float.Position - UDim2.fromScale(0, 0.12),
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		}):Play()
+		Debris:AddItem(float, 1.1)
+	end
 
-	if count < 3 then
+	if count < (isTouch and 5 or 3) then
 		return
+	end
+	if isTouch then
+		if player:GetAttribute("Aviso") or player:GetAttribute("Cartel") then
+			comboLabel.Visible = false
+			return
+		end
+		local x, _, y = band()
+		comboLabel.Position = UDim2.fromOffset(x, y + 14)
 	end
 	comboLabel.Text = "COMBO " .. count .. (multiplier > 1 and ("  x" .. multiplier) or "")
 	comboLabel.TextColor3 = MULTIPLIER_COLORS[math.clamp(multiplier, 1, #MULTIPLIER_COLORS)]
 	comboLabel.Visible = true
 	-- En el móvil, más pequeño: no tapa al personaje ni al edificio
-	local size = fit()
+	local size = fit() * (isTouch and 0.7 or 1)
 	comboScale.Scale = 1.4 * size
 	TweenService:Create(comboScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Scale = size,
@@ -278,7 +301,7 @@ local function flyCoins(multiplier: number)
 		return
 	end
 	local finish = UDim2.fromOffset(target.AbsolutePosition.X + 18, target.AbsolutePosition.Y + target.AbsoluteSize.Y / 2)
-	for i = 1, player:GetAttribute("Ligero") and 2 or math.clamp(multiplier + 2, 3, 8) do
+	for i = 1, player:GetAttribute("Ligero") and 2 or isTouch and 3 or math.clamp(multiplier + 2, 3, 8) do
 		local coin = Instance.new("Frame")
 		coin.AnchorPoint = Vector2.new(0.5, 0.5)
 		coin.Size = UDim2.fromOffset(24, 24)
@@ -445,7 +468,32 @@ end
 -- Los carteles grandes salen de uno en uno, para que no se pisen
 local bannerFreeAt = 0
 
-local function celebrate(center: Vector3, name: string, reward: number)
+-- Móvil: un cartel pequeño en la tira de arriba. Si en 6 s no le toca, ya no sale
+local function strip(text: string, color: Color3)
+	task.spawn(function()
+		local limit = os.clock() + 6
+		while os.clock() < bannerFreeAt or player:GetAttribute("Aviso") do
+			if os.clock() > limit then
+				return
+			end
+			task.wait(0.15)
+		end
+		bannerFreeAt = os.clock() + 2
+		player:SetAttribute("Cartel", true) -- los avisos de Hud esperan
+		comboLabel.Visible = false
+		local x, width, y = band()
+		local label = makeLabel({ Size = UDim2.fromOffset(width, 40 * fit()), Position = UDim2.fromOffset(x, y + 14), Text = text, TextColor3 = color })
+		TweenService:Create(label, TweenInfo.new(0.3, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 1.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		Debris:AddItem(label, 2)
+		task.wait(2)
+		if os.clock() >= bannerFreeAt - 0.05 then
+			player:SetAttribute("Cartel", nil)
+		end
+	end)
+end
+
+-- far = no estás en la obra (los obreros la han acabado solos)
+local function celebrate(center: Vector3, name: string, reward: number, far: boolean)
 	bannerFreeAt = os.clock() + 3
 	-- Gran nube de polvo y confeti
 	local p, attachment = anchorAt(center + Vector3.new(0, 6, 0), 6)
@@ -499,9 +547,15 @@ local function celebrate(center: Vector3, name: string, reward: number)
 	playSound(p, Config.Sounds.Win, 0.9, 1)
 	addShake(2, center)
 
-	-- Cartel gigante. En el móvil, más abajo: arriba lo taparían los avisos
-	local size = fit()
-	local height = size < 1 and 0.54 or 0.4
+	-- Cartel gigante. En el móvil, más pequeño y abajo, como el título de las cinemáticas; y si
+	-- estás lejos (sin cinemática), en la tira de arriba
+	if isTouch and far then
+		bannerFreeAt = os.clock()
+		strip("¡DEMOLIDO! +" .. Config.FormatMoney(reward) .. " $", YELLOW)
+		return
+	end
+	local size = fit() * (isTouch and 0.75 or 1)
+	local height = isTouch and 0.76 or size < 1 and 0.54 or 0.4
 	local banner = makeLabel({
 		Size = UDim2.fromOffset(600, 110),
 		Position = UDim2.fromScale(0.5, height),
@@ -758,11 +812,15 @@ end
 
 -- Número de daño que salta del punto del golpe (solo los tuyos)
 local function damageNumber(position: Vector3, damage: number, broke: boolean, crit: boolean?)
+	if isTouch and not broke and not crit then
+		return -- en el móvil, solo los golpes que rompen algo
+	end
+	local size = isTouch and 0.6 or 1
 	local point, visible = workspace.CurrentCamera:WorldToScreenPoint(position)
 	if not visible then
 		return
 	end
-	local start = UDim2.fromOffset(point.X + math.random(-40, 40), point.Y - 20)
+	local start = UDim2.fromOffset(point.X + math.random(-40, 40) * size, point.Y - 20)
 	local l = makeLabel({
 		Size = crit and UDim2.fromOffset(190, 84) or broke and UDim2.fromOffset(120, 54) or UDim2.fromOffset(90, 38),
 		Position = start,
@@ -772,18 +830,18 @@ local function damageNumber(position: Vector3, damage: number, broke: boolean, c
 		Text = (string.format(damage < 10 and "%.1f" or "%.0f", damage):gsub("%.0$", "")) .. (broke and "!" or ""),
 	})
 	local scale = Instance.new("UIScale")
-	scale.Scale = 1.6
+	scale.Scale = 1.6 * size
 	scale.Parent = l
-	TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = size }):Play()
 	TweenService:Create(l, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = start - UDim2.fromOffset(0, 70),
+		Position = start - UDim2.fromOffset(0, 70 * size),
 	}):Play()
 	TweenService:Create(l, TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.45), {
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 	}):Play()
 	Debris:AddItem(l, 0.9)
-	if crit then
+	if crit and not isTouch then
 		local title = makeLabel({
 			Size = UDim2.fromOffset(170, 34),
 			Position = start - UDim2.fromOffset(0, 55),
@@ -1050,6 +1108,12 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		if who ~= Players.LocalPlayer.DisplayName and camera and (camera.CFrame.Position - position).Magnitude > 90 then
 			return
 		end
+		if isTouch then
+			if who == Players.LocalPlayer.DisplayName then
+				strip("⭐ ¡BLOQUE DORADO! +" .. Config.FormatMoney(bonus) .. " $", YELLOW)
+			end
+			return
+		end
 		local label = makeLabel({
 			Size = UDim2.fromOffset(520, 50),
 			Position = UDim2.fromScale(0.5, 0.44), -- más arriba que el dinero, para no pisarlo
@@ -1081,6 +1145,10 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		}, 90)
 		playSound(p, Config.Sounds.Sparkle, 1, 1)
 		playSound(p, Config.Sounds.Cash, 0.9, 1)
+		if isTouch then
+			strip("🎁 ¡COFRE! " .. prize, YELLOW)
+			return
+		end
 		local banner = makeLabel({
 			Size = UDim2.fromOffset(520, 60),
 			Position = UDim2.fromScale(0.5, fit() < 1 and 0.8 or 0.64), -- debajo de "¡DEMOLIDO!"
@@ -1100,7 +1168,8 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		flyCoins((select(2, ...)))
 	elseif kind == "complete" then
 		local center: Vector3 = ...
-		celebrate(...)
+		local _, name: string, reward: number = ...
+		celebrate(center, name, reward, not nearPlot(center))
 		if nearPlot(center) and not shopOpen() then
 			collapseCinematic(center)
 		end
@@ -1163,9 +1232,17 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	elseif kind == "statup" or kind == "rebirth" or kind == "golden" or kind == "achievement" or kind == "lucky" or kind == "eggcomplete" or kind == "petjackpot" then
 		-- De uno en uno, y ni encima de una cinemática ni de un aviso (Hud): espera su turno.
 		-- (Comprobar y apuntar el turno va sin esperas entre medias: dos no salen a la vez)
-		local waitUntil = os.clock() + 30
+		-- Móvil: la Resistencia sube sola corriendo, no hace falta decirlo. Y si hay cola, lo viejo no sale
+		if isTouch and kind == "statup" and (...) == "Resistencia" then
+			return
+		end
+		local small = isTouch and kind ~= "rebirth"
+		local waitUntil = os.clock() + (small and 10 or 30)
 		while (os.clock() < bannerFreeAt or player:GetAttribute("Cine") or player:GetAttribute("Aviso")) and os.clock() < waitUntil do
 			task.wait(0.15)
+		end
+		if small and os.clock() >= waitUntil then
+			return
 		end
 		bannerFreeAt = os.clock() + (kind == "rebirth" and 4 or 2.2)
 		player:SetAttribute("Cartel", true) -- y los avisos esperan a que se vaya este
@@ -1177,12 +1254,14 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			text, color = "📖 ¡" .. (...) .. " COMPLETO!  +" .. Pets.IndexBonus * 100 .. " % 💰", Color3.fromRGB(150, 255, 130)
 		elseif kind == "petjackpot" then
 			-- Lo ve todo el servidor: a alguien le ha salido una mítica o una secreta
-			local _, who, id = ...
+			local userId, who, id = ...
 			local cfg = Pets.Get(id)
 			local rarity = Pets.Rarities[cfg.rarity]
 			text, color = "🎉 " .. who .. ": ¡" .. cfg.name .. "! (" .. rarity.name .. ")", rarity.color
-			flash(rarity.color, 0.3)
-			confetti(rarity.order >= 6 and 140 or 60)
+			if userId == player.UserId or not isTouch then
+				flash(rarity.color, 0.3)
+				confetti(rarity.order >= 6 and 140 or 60)
+			end
 		elseif kind == "golden" then
 			text = "🌟 ¡HORA DORADA! DINERO x" .. (...) .. " 🌟"
 		elseif kind == "achievement" then
@@ -1202,6 +1281,12 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			Text = text,
 			TextColor3 = color,
 		})
+		if small then
+			local x, width, y = band()
+			comboLabel.Visible = false
+			banner.Size = UDim2.fromOffset(width / fit(), 40) -- la escala (fit) lo deja en su sitio
+			banner.Position = UDim2.fromOffset(x, y + 14)
+		end
 		local scale = Instance.new("UIScale")
 		scale.Scale = 0.3
 		scale.Parent = banner

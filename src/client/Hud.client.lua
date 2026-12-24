@@ -342,6 +342,7 @@ if isTouch then
 		toasts.Size = UDim2.fromOffset(width, 170)
 		toasts.Position = UDim2.fromOffset(center - width / 2, 134)
 		player:SetAttribute("AvisosBanda", Vector2.new(center, width))
+		player:SetAttribute("AvisosPx", Vector3.new(center * s, width * s, 134 * s)) -- en píxeles, para Effects
 	end
 	task.spawn(function()
 		for _ = 1, 8 do
@@ -388,13 +389,30 @@ local function displayToast(text: string, seconds: number)
 	TweenService:Create(item.scale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	return item
 end
+-- Móvil: lo que solo informa no sale (la pantalla es poca). Se quedan las respuestas a lo que
+-- pulsas, los premios y los fallos
+local NOT_ON_TOUCH = { "¡EDIFICIO RARO!", "¡Hay un COFRE", "¡Juegas con ", "^👋 " }
+local farShown = -1000 -- cuándo salió el último "Acércate más"
 local function showToast(text: string)
+	if isTouch then
+		for _, pattern in ipairs(NOT_ON_TOUCH) do
+			if string.find(text, pattern) then
+				return
+			end
+		end
+		if string.find(text, "Acércate más", 1, true) then
+			if os.clock() - farShown < 20 then
+				return
+			end
+			farShown = os.clock()
+		end
+	end
 	-- El mismo aviso otra vez: si se ve, solo bota; si ya espera, no se repite
 	for _, item in ipairs(active) do
 		if item.text == text then
 			item.scale.Scale = 1.15
 			TweenService:Create(item.scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-			item.hideAt = os.clock() + 3
+			item.hideAt = os.clock() + (isTouch and 1.8 or 3)
 			return
 		end
 	end
@@ -402,7 +420,7 @@ local function showToast(text: string)
 		return
 	end
 	table.insert(queue, text)
-	if #queue > 3 then
+	if #queue > (isTouch and 1 or 3) then
 		table.remove(queue, 1) -- demasiados: los más viejos ya no importan
 	end
 end
@@ -413,7 +431,7 @@ task.spawn(function()
 			local text = table.remove(queue, 1)
 			player:SetAttribute("Aviso", true) -- los carteles grandes (Effects) esperan
 			-- Con cola, cada uno dura algo menos
-			local item = displayToast(text, #queue >= 1 and 1.8 or 2.5)
+			local item = displayToast(text, (#queue >= 1 or isTouch) and 1.8 or 2.5)
 			while os.clock() < item.hideAt and not player:GetAttribute("Cine") do
 				task.wait(0.15)
 			end
