@@ -1931,6 +1931,9 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 	local touchedOwn = false
 	local chestOwner = nil -- edificio cuyo cofre se ha golpeado
 	local damage = tool.damage
+	-- El primer golpe de un jugador nuevo siempre rompe algo: que la primera vez sea redonda
+	local profile = DataService.Get(player)
+	local boost = profile and not tool.explosive and profile.earned == 0 and profile.rebirths == 0 and 20 or 1
 	for _, part in ipairs(hits) do
 		local building = partBuilding[part]
 		if not building or building.completed then
@@ -1960,7 +1963,7 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 			current.contributors[player] = true
 			current.lastHitter = player
 			local name, partPosition = part.Name, part.Position
-			if damagePart(part, damage, push) then
+			if damagePart(part, damage * boost, push) then
 				broken += 1
 				current.broken[player] = (current.broken[player] or 0) + 1
 				if name == "window" then

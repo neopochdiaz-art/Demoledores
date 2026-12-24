@@ -893,6 +893,50 @@ end
 -- Eventos del servidor
 ------------------------------------------------------------------
 
+-- El PRIMER bloque que rompe un jugador nuevo: a lo grande, para que se le quede.
+-- Una sola vez: golpe de cámara, confeti dorado, "¡CRAAAC!" y campanita.
+local firstDone = false
+local function firstBreak(position: Vector3, part: BasePart, attachment: Attachment)
+	if firstDone then
+		return
+	end
+	firstDone = true
+	if (player:GetAttribute("Level") or 1) > 1 or (player:GetAttribute("Rebirths") or 0) > 0 or (player:GetAttribute("Earned") or 0) > 60 then
+		return -- ya ha jugado antes
+	end
+	local camera = workspace.CurrentCamera
+	local fov = camera.FieldOfView
+	camera.FieldOfView = fov - 9
+	TweenService:Create(camera, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { FieldOfView = fov }):Play()
+	addShake(1.4, position)
+	for _, color in ipairs({ YELLOW, Color3.fromRGB(255, 110, 150), Color3.fromRGB(90, 200, 255) }) do
+		burst(attachment, {
+			Texture = SPARK,
+			Color = ColorSequence.new(color),
+			LightEmission = 0.8,
+			Size = NumberSequence.new(1.1, 0),
+			Lifetime = NumberRange.new(0.6, 1.1),
+			Speed = NumberRange.new(16, 34),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, -30, 0),
+		}, 16)
+	end
+	playSound(part, Config.Sounds.Break, 1, 0.75)
+	playSound(part, Config.Sounds.Sparkle, 0.7, 1.2)
+	local label = makeLabel({
+		Size = UDim2.fromOffset(460, 110),
+		Position = UDim2.fromScale(0.5, 0.36),
+		Rotation = -6,
+		Text = "¡CRAAAC!",
+	})
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.2
+	scale.Parent = label
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit() }):Play()
+	TweenService:Create(label, TweenInfo.new(0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.9), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Debris:AddItem(label, 1.4)
+end
+
 Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	if kind == "hit" then
 		local position: Vector3, broken: number, glass: boolean, hitter: number?, damage: number?, crit: boolean?, hammerId: string? = ...
@@ -919,6 +963,9 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			playSound(p, Config.Sounds.Break, 0.6 + 0.1 * broken)
 		end
 		addShake(0.25 + broken * 0.12, position)
+		if broken > 0 and hitter == player.UserId then
+			firstBreak(position, p, attachment)
+		end
 		if crit then
 			burst(attachment, {
 				Texture = SPARK,

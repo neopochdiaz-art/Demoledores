@@ -224,6 +224,7 @@ end
 -- Cuadrícula de iconos de la izquierda: todos los scripts ponen ahí el suyo (slot = 1, 2, 3...).
 -- En el ordenador, 3 por fila; en el móvil, 5 por fila y más pequeños (debajo va el joystick)
 local menu = nil
+local menuTiles = {} -- botones de la cuadrícula, por orden: { slot, tile }
 function Ui.menuTile(slot: number, icon: string, caption: string, color: Color3, onClick: () -> ())
 	if not menu then
 		menu = Ui.new("ScreenGui", nil, { Name = "DemoledoresMenu", ResetOnSpawn = false, DisplayOrder = 1, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
@@ -231,11 +232,61 @@ function Ui.menuTile(slot: number, icon: string, caption: string, color: Color3,
 		menu.Parent = player:WaitForChild("PlayerGui")
 	end
 	local columns, size, gap = Ui.isTouch and 5 or 3, Ui.isTouch and 58 or 74, Ui.isTouch and 10 or 12
-	local column, row = (slot - 1) % columns, math.floor((slot - 1) / columns)
-	return Ui.tile(menu, icon, caption, color, {
-		Size = UDim2.fromOffset(size, size),
-		Position = UDim2.new(0, 16 + column * (size + gap), 0.5, (Ui.isTouch and -62 or -18) + row * (size + gap)),
-	}, onClick)
+	local tile = Ui.tile(menu, icon, caption, color, { Size = UDim2.fromOffset(size, size) }, onClick)
+	table.insert(menuTiles, { slot = slot, tile = tile })
+	table.sort(menuTiles, function(a, b)
+		return a.slot < b.slot
+	end)
+	-- Los que aún no han salido no dejan hueco: los demás se juntan
+	local function place()
+		local index = 0
+		for _, item in ipairs(menuTiles) do
+			if item.tile.button.Visible then
+				local column, row = index % columns, math.floor(index / columns)
+				item.tile.button.Position = UDim2.new(0, 16 + column * (size + gap), 0.5, (Ui.isTouch and -62 or -18) + row * (size + gap))
+				index += 1
+			end
+		end
+	end
+	Ui.reveal(icon, tile, function(open)
+		tile.button.Visible = open
+		place()
+	end)
+	return tile
+end
+
+-- Botón que sale cuando toca (Config.ButtonLevel). show(open) lo enseña o lo esconde; si sale
+-- jugando (no al entrar), da un salto y lleva un rato la etiqueta "¡NUEVO!"
+function Ui.reveal(key: string, tile, show: (boolean) -> ())
+	local open = Config.ButtonOpen(player, key)
+	local loaded = player:GetAttribute("Level") ~= nil
+	show(open)
+	local function check()
+		local now = Config.ButtonOpen(player, key)
+		if now ~= open then
+			open = now
+			show(open)
+			if open and loaded and tile and tile.scale then
+				tile.scale.Scale = 0
+				TweenService:Create(tile.scale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				local tag = Ui.panel(tile.button, Ui.Colors.red, 8, { Size = UDim2.new(1, 0, 0, 20), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), ZIndex = 8 })
+				Ui.text(tag, "¡NUEVO!", { Size = UDim2.new(1, -6, 1, -2), Position = UDim2.fromOffset(3, 1), ZIndex = 9 })
+				local gone = false
+				local function remove()
+					if not gone then
+						gone = true
+						tag:Destroy()
+					end
+				end
+				tile.button.Activated:Once(remove)
+				task.delay(40, remove)
+			end
+		end
+		loaded = player:GetAttribute("Level") ~= nil
+	end
+	for _, name in ipairs({ "Level", "Rebirths", "ModoPruebas" }) do
+		player:GetAttributeChangedSignal(name):Connect(check)
+	end
 end
 
 -- Lista con barra de desplazamiento y casillas del mismo tamaño

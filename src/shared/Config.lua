@@ -324,6 +324,30 @@ function Config.IsNewcomer(player: Player): boolean
 	return (player:GetAttribute("Earned") or 0) == 0 and (player:GetAttribute("Rebirths") or 0) == 0
 end
 
+-- Los botones aparecen poco a poco, para no agobiar a quien empieza: contrato en el que sale
+-- cada uno (por su icono). Los que no están aquí salen siempre. Con un rebirth, todos.
+Config.ButtonLevel = {
+	-- Menú de la izquierda (INVENTARIO y AJUSTES, siempre)
+	regalo = 2,
+	mision = 2,
+	trofeo = 3,
+	amigos = 3,
+	pesa = 3, -- STATS y el viaje al GIMNASIO
+	ticket = 4,
+	rebirth = 6,
+	auto = 8, -- uno antes de conseguirlo (Config.AutoSwing)
+	-- Viajes (MI OBRA y TIENDA, siempre)
+	huevo = 3,
+	-- Otros
+	eventos = 3, -- cuenta atrás de la hora dorada y la de la suerte
+	robux = 3,
+}
+function Config.ButtonOpen(player: Player, key: string): boolean
+	return (player:GetAttribute("Level") or 1) >= (Config.ButtonLevel[key] or 1)
+		or (player:GetAttribute("Rebirths") or 0) >= 1
+		or player:GetAttribute("ModoPruebas") == true
+end
+
 -- Precio de un explosivo: sube con tu contrato y tus rebirths, igual que lo que ganas
 function Config.ItemPrice(item, level: number, rebirths: number): number
 	local contract = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]

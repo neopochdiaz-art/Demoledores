@@ -269,8 +269,9 @@ if #activePasses + #activeProducts > 0 then
 	local robuxButton = Ui.button(robuxGui, "\u{E002} ROBUX", Ui.Colors.green, Ui.isTouch and { Size = UDim2.fromOffset(96, 40), Position = UDim2.new(0.4, -84, 0, -50) } or { Size = UDim2.fromOffset(170, 46), Position = UDim2.new(0, 22, 0.5, -186) }, robuxWindow.toggle)
 	robuxButton.button.Name = "BotonRobux"
 	local function refreshButton()
-		robuxGui.Enabled = not player:GetAttribute("Cine")
+		robuxGui.Enabled = not player:GetAttribute("Cine") and Config.ButtonOpen(player, "robux")
 	end
+	Ui.reveal("robux", nil, refreshButton)
 	player:GetAttributeChangedSignal("Cine"):Connect(refreshButton)
 	refreshButton()
 	robuxGui.Parent = player:WaitForChild("PlayerGui")

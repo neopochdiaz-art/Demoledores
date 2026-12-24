@@ -227,6 +227,12 @@ refreshLevel()
 ------------------------------------------------------------------
 
 local rightSide = {} -- lo que se esconde en las cinemáticas
+local rightKey = {} -- [botón] = su clave en Config.ButtonLevel: hasta que no toque, no sale
+local function refreshRight()
+	for _, item in ipairs(rightSide) do
+		item.Visible = not player:GetAttribute("Cine") and Config.ButtonOpen(player, rightKey[item])
+	end
+end
 local TRAVEL = {
 	{ "casa", "MI OBRA", Ui.Colors.orange, "plot" },
 	{ "tienda", "TIENDA", Ui.Colors.green, "shop" },
@@ -245,6 +251,8 @@ for i, travel in ipairs(TRAVEL) do
 		Remotes.Teleport:FireServer(travel[4])
 	end)
 	table.insert(rightSide, tile.button)
+	rightKey[tile.button] = travel[1]
+	Ui.reveal(travel[1], tile, refreshRight)
 end
 
 ------------------------------------------------------------------
@@ -258,6 +266,8 @@ local function eventPill(icon: string, order: number, refresh: (number) -> (bool
 	local text, pill = Ui.pill(gui, icon, isTouch and { Size = UDim2.fromOffset(164, 26), Position = topCenter(344, 102) + UDim2.fromOffset((order - 1) * 180, 0) } or { Size = UDim2.fromOffset(200, 30), Position = topCenter(416, -44) + UDim2.fromOffset((order - 1) * 216, 0) })
 	local scale = Ui.new("UIScale", pill)
 	table.insert(rightSide, pill)
+	rightKey[pill] = "eventos"
+	Ui.reveal("eventos", nil, refreshRight)
 	task.spawn(function()
 		while true do
 			local active, left, name = refresh(workspace:GetServerTimeNow())
@@ -268,7 +278,7 @@ local function eventPill(icon: string, order: number, refresh: (number) -> (bool
 			pill.BackgroundColor3 = active and Color3.fromRGB(190, 60, 160) or Color3.fromRGB(30, 28, 66)
 			scale.Scale = active and 1 + (left % 2) * 0.08 or 1 -- late mientras dura
 			if isTouch then
-				pill.Visible = active and not player:GetAttribute("Cine")
+				pill.Visible = active and not player:GetAttribute("Cine") and Config.ButtonOpen(player, "eventos")
 			end
 			task.wait(0.5)
 		end
@@ -466,6 +476,9 @@ else
 	autoButton = Ui.button(gui, "", Ui.Colors.grey, { Size = UDim2.fromOffset(246, 44), Position = UDim2.new(0, 16, 0.5, 246) }, function()
 		toggleAuto()
 	end)
+	Ui.reveal("auto", nil, function(open)
+		autoButton.button.Visible = open and not player:GetAttribute("Cine")
+	end)
 	Ui.icon(autoButton.face, "auto", { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(8, 2), ZIndex = 3 }, true)
 	autoButton.label.Size = UDim2.new(1, -60, 0.64, 0)
 	autoButton.label.Position = UDim2.new(0, 50, 0.2, 0)
@@ -506,11 +519,9 @@ refreshAuto()
 -- Durante las cinemáticas solo quedan el dinero y el contrato (la cuadrícula la esconde Effects)
 player:GetAttributeChangedSignal("Cine"):Connect(function()
 	local show = not player:GetAttribute("Cine")
-	for _, item in ipairs(rightSide) do
-		item.Visible = show
-	end
+	refreshRight()
 	if not isTouch then
-		autoButton.button.Visible = show
+		autoButton.button.Visible = show and Config.ButtonOpen(player, "auto")
 	end
 	goalFrame.Visible = show
 	-- En la de la tienda, nada: taparía los mazos y a Paco

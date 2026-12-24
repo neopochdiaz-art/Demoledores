@@ -114,6 +114,9 @@ function RewardService.Sync(player: Player)
 	if profile.dailyDay < day and not announced[player] then
 		announced[player] = true
 		task.delay(8, function()
+			while player.Parent and not Config.ButtonOpen(player, "regalo") do
+				task.wait(5) -- quien empieza aún no tiene el botón REGALOS: se le dice cuando sale
+			end
 			if player.Parent and player:GetAttribute("DailyReady") then
 				Remotes.Notify:FireClient(player, "🎁 ¡Tu regalo diario te espera! Día " .. streak + 1 .. " de tu racha → REGALOS")
 			end
