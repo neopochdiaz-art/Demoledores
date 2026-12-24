@@ -322,11 +322,14 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 + 5, 4, 0)
 		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
 	elseif where == "pets" then
-		-- En la montaña, en el camino, delante de tu próximo huevo y mirándolo
+		-- En la montaña, en el camino, delante de tu próximo huevo y 3 pasos a un lado:
+		-- la cámara va detrás y, justo enfrente, tu personaje lo taparía
 		local profile = DataService.Get(player)
 		local _, goal = Pets.EggGoal(profile and profile.money or 0, profile and profile.rebirths or 0)
 		local lift = Vector3.new(0, 3.5, 0)
-		local position = Pets.MountainPath(Pets.EggTurn(goal), 2) + lift
+		local turn = Pets.EggTurn(goal)
+		local radius = ((Pets.MountainPath(turn, 2) - Pets.ShopPosition) * Vector3.new(1, 0, 1)).Magnitude
+		local position = Pets.MountainPath(turn - 3 / (2 * math.pi * radius), 2) + lift
 		target = CFrame.lookAt(position, Vector3.new(Pets.ShopPosition.X, position.Y, Pets.ShopPosition.Z))
 	elseif where == "gym" then
 		local G = Config.Gym
