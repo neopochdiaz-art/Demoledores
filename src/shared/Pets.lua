@@ -2,7 +2,7 @@
 	Pets: las MASCOTAS que salen de los huevos (como en los simuladores populares).
 	Todos los números están aquí: huevos, precios, probabilidades y bonus de dinero.
 
-	- Los huevos se compran en la plaza de huevos y se guardan; se abren en el inventario.
+	- Los huevos se compran en la montaña de huevos y se guardan; se abren en el inventario.
 	- Cada huevo da una mascota al azar según "chance" (suman 100).
 	- Cada mascota da +bonus de dinero (0.1 = +10 %). Se suman las que llevas equipadas.
 	- 5 mascotas iguales se fusionan en una DORADA (x2), y 5 doradas en una ARCOÍRIS (x3).
@@ -28,35 +28,51 @@ Pets.OpenWithPass = 8 -- y con el pase Huevos
 Pets.FuseCount = 5 -- mascotas iguales que hacen falta para fusionar
 Pets.IndexBonus = 0.02 -- +2 % de dinero para siempre por cada huevo completado
 Pets.Luck = { Potion = 2, PotionSeconds = 5 * 60, PotionShare = 1.5 } -- poción de suerte: x2 durante 5 min
--- PLAZA DE HUEVOS: redonda, al aire libre, en el centro del mapa: a la misma distancia de
--- las dos filas de obras. Cuatro entradas (los ejes) y cuatro zonas de 10 huevos (los cuartos).
--- La monta PetService (suelo, adornos, Lola) y EggShop.client.lua (pedestales con huevos).
-Pets.ShopPosition = Vector3.new(0, 0, 0) -- centro de la plaza
-Pets.PlazaRadius = 28
-Pets.ShopFront = -Vector3.zAxis -- entrada principal; enfrente hay otra igual, hacia la otra plaza de aparición
-Pets.Sectors = {
-	{ name = "BOSQUE", icon = "🌲", from = 1, to = 10, angle = 180, floor = Color3.fromRGB(120, 196, 96), edge = Color3.fromRGB(70, 140, 60) },
-	{ name = "HIELO", icon = "❄️", from = 11, to = 20, angle = 90, floor = Color3.fromRGB(190, 230, 250), edge = Color3.fromRGB(110, 190, 240) },
-	{ name = "VOLCÁN", icon = "🌋", from = 21, to = 30, angle = 0, floor = Color3.fromRGB(120, 60, 50), edge = Color3.fromRGB(255, 120, 40) },
-	{ name = "REBIRTH", icon = "⭐", from = 31, to = 40, angle = 270, floor = Color3.fromRGB(80, 50, 130), edge = Color3.fromRGB(175, 110, 255) },
+-- MONTAÑA DE HUEVOS, en el centro del mapa: un camino sube en espiral y a su lado están
+-- los 40 huevos, del más barato al más caro; los de rebirth, arriba del todo.
+-- La monta PetService (tierra, camino, nido, Lola) y EggShop.client.lua (los huevos).
+Pets.ShopPosition = Vector3.new(0, 0, 0) -- centro de la montaña
+Pets.PlazaRadius = 36 -- suelo de piedra alrededor, para poder rodearla andando
+Pets.Mountain = {
+	Turns = 2.5, -- vueltas del camino
+	Radius = 27.5, -- del centro a la mitad del camino, abajo del todo
+	Pitch = 7.5, -- lo que se acerca al centro en cada vuelta = ancho del camino
+	Base = 0.5, -- altura a la que empieza...
+	Height = 15, -- ...y lo que sube en total
+	-- Empieza (ángulo 0 = +X) del lado de la tienda: igual de lejos de las dos filas de obras
 }
-Pets.SectorSlots = 4 -- pedestales por zona
--- Dónde va el pedestal "slot" (1..4) de una zona: cerca del borde, mirando al centro.
--- Entre las zonas quedan las 4 entradas (13 studs libres); el cartel va en medio (45 grados)
--- y los adornos detrás de los huecos (30 y 60 grados).
-local SLOT_ANGLES = { 22, 38, 52, 68 }
-function Pets.PlazaSpot(sector, slot: number, radius: number?): CFrame
-	local angle = math.rad(sector.angle + SLOT_ANGLES[slot])
-	local at = Pets.ShopPosition + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (radius or 24)
-	return CFrame.lookAt(at, Vector3.new(Pets.ShopPosition.X, 0, Pets.ShopPosition.Z))
+
+-- Punto del camino: turn = vueltas dadas (0..Turns); side = studs hacia fuera (+) o hacia dentro (-)
+function Pets.MountainPath(turn: number, side: number?): Vector3
+	local m = Pets.Mountain
+	local angle, radius = turn * math.pi * 2, m.Radius - m.Pitch * turn + (side or 0)
+	return Pets.ShopPosition + Vector3.new(math.cos(angle) * radius, m.Base + m.Height * turn / m.Turns, math.sin(angle) * radius)
 end
-function Pets.SectorOf(index: number)
-	for _, sector in ipairs(Pets.Sectors) do
-		if index >= sector.from and index <= sector.to then
-			return sector
+
+-- Vueltas dadas al llegar al huevo "index" (1..40): todos a la misma distancia, andando.
+-- (largo del camino hasta "turn" = 2 pi (Radius turn - Pitch turn² / 2); aquí se despeja turn)
+function Pets.EggTurn(index: number): number
+	local m = Pets.Mountain
+	local total = m.Radius * m.Turns - m.Pitch * m.Turns ^ 2 / 2
+	local walked = total * (index - 0.4) / 40.2
+	return (m.Radius - math.sqrt(m.Radius ^ 2 - 2 * m.Pitch * walked)) / m.Pitch
+end
+
+-- Pedestal de un huevo: pegado a la pared de la montaña, mirando hacia fuera
+function Pets.EggSpot(index: number): CFrame
+	local at = Pets.MountainPath(Pets.EggTurn(index), -2.4)
+	return CFrame.lookAlong(at, (at - Pets.ShopPosition) * Vector3.new(1, 0, 1))
+end
+
+-- El huevo más caro que puedes pagar (0 = ninguno) y el siguiente, que es tu objetivo
+function Pets.EggGoal(money: number, rebirths: number): (number, number)
+	local best = 0
+	for i, egg in ipairs(Pets.Eggs) do
+		if egg.rebirths <= rebirths and egg.price <= money then
+			best = i
 		end
 	end
-	return Pets.Sectors[1]
+	return best, math.min(#Pets.Eggs, best + 1)
 end
 
 -- Rarezas: color del nombre y del brillo

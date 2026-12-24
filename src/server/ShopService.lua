@@ -333,7 +333,7 @@ function ShopService.Start()
 	local doorTop = 11 -- y su altura
 	local F = (D - door) / 2 -- fachada a cada lado
 
-	-- Suelo, paredes y techo. La entrada mira a la plaza de huevos (-X).
+	-- Suelo, paredes y techo. La entrada mira a la montaña de huevos (-X).
 	part({ Name = "Suelo", Size = Vector3.new(W, 1, D), CFrame = CFrame.new(c + Vector3.new(0, 0.5, 0)), Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(122, 92, 68) })
 	-- Fachada alegre de colores (antes era de ladrillo con dos ventanitas)
 	local wallColor = Color3.fromRGB(120, 196, 226)
@@ -469,7 +469,7 @@ function ShopService.Start()
 		end
 	end
 
-	-- Camino desde la plaza de huevos hasta la puerta
+	-- Camino desde la montaña de huevos hasta la puerta
 	local doorX = c.X - W / 2
 	part({ Name = "Camino", Size = Vector3.new(doorX - Pets.PlazaRadius, 0.2, 6), CFrame = CFrame.new((doorX + Pets.PlazaRadius) / 2, 0.1, c.Z), Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(180, 170, 150), CanCollide = false })
 

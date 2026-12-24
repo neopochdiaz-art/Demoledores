@@ -82,7 +82,7 @@ local function setupWorld()
 		base.TopSurface = Enum.SurfaceType.Smooth
 		base.Parent = workspace
 	end
-	-- Dos puntos de aparición iguales, uno delante de cada fila de obras, mirando a la plaza de huevos
+	-- Dos puntos de aparición iguales, uno delante de cada fila de obras, mirando a la montaña de huevos
 	local first = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 	if not first then
 		first = Instance.new("SpawnLocation")
@@ -316,12 +316,12 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 + 5, 4, 0)
 		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
 	elseif where == "pets" then
-		-- En la plaza de huevos, nada más entrar, mirando al huevo gigante
-		-- (la entrada del lado de su obra)
-		local plot = player:GetAttribute("PlotCenter")
-		local front = typeof(plot) == "Vector3" and plot.Z > 0 and -Pets.ShopFront or Pets.ShopFront
-		local position = Pets.ShopPosition + front * (Pets.PlazaRadius - 6) + Vector3.new(0, 4, 0)
-		target = CFrame.lookAt(position, Pets.ShopPosition + Vector3.new(0, 4, 0))
+		-- En la montaña, en el camino, delante de tu próximo huevo y mirándolo
+		local profile = DataService.Get(player)
+		local _, goal = Pets.EggGoal(profile and profile.money or 0, profile and profile.rebirths or 0)
+		local lift = Vector3.new(0, 3.5, 0)
+		local position = Pets.MountainPath(Pets.EggTurn(goal), 2) + lift
+		target = CFrame.lookAt(position, Vector3.new(Pets.ShopPosition.X, position.Y, Pets.ShopPosition.Z))
 	elseif where == "gym" then
 		local G = Config.Gym
 		local position = G.Position + Vector3.new(G.Size.X / 2 + 6, 4, 0)

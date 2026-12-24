@@ -1,7 +1,6 @@
 --[[
-	EggShop (cliente): el catálogo de la Tienda de huevos. Se abre al hablar con Lola, con los carteles de las zonas
-o con los pedestales de la plaza de huevos
-	(atributo OpenEggs). A la izquierda, los 40 huevos; a la derecha, la ficha del
+	EggShop (cliente): el catálogo de la Tienda de huevos. Se abre al hablar con Lola, con cualquier huevo
+	de la montaña (atributos OpenEggs y OpenEgg). A la izquierda, los 40 huevos; a la derecha, la ficha del
 	elegido, con lo que puede salir, y los botones de comprar x1, x3 y x10.
 	Abajo, la poción de suerte y el botón para abrir los que ya tienes.
 	Los huevos comprados van al inventario (Inventory.client.lua).
@@ -33,14 +32,13 @@ local window = Ui.window({
 	title = "TIENDA DE HUEVOS",
 	icon = "huevo",
 	color = Ui.Colors.pink,
-	near = { Pets.ShopPosition, Pets.PlazaRadius + 24 },
+	near = { Pets.ShopPosition, Pets.PlazaRadius + 18 },
 })
 local money = Ui.pill(window.header, "moneda", { Size = UDim2.fromOffset(190, 34), Position = UDim2.new(1, -250, 0, 13) })
 local list = Ui.grid(window.body, Vector2.new(116, 138), 9, { Size = UDim2.new(1, -350, 1, -74), Position = UDim2.fromOffset(6, 6) })
 local panel = EggPanel.new(window.body, { Size = UDim2.new(0, 330, 1, -16), Position = UDim2.new(1, -338, 0, 8) })
 
 local selected = nil
-local filter = nil -- una zona de la plaza (Pets.Sectors) o nil: todos
 local cards = {}
 local buttons = {}
 
@@ -79,7 +77,6 @@ local function refresh()
 		card.price.Text = locked and "🔒 " .. egg.rebirths .. " REBIRTHS" or Ui.short(egg.price) .. " $"
 		card.price.TextColor3 = locked and Color3.fromRGB(215, 190, 255) or cash >= egg.price and Color3.fromRGB(160, 255, 130) or Color3.fromRGB(255, 130, 130)
 		card.count.Text = owned[egg.id] and "x" .. owned[egg.id] or ""
-		card.card.Visible = not filter or egg.index >= filter.from and egg.index <= filter.to
 		card.edge.Color = egg == selected and Ui.Colors.yellow or Ui.OUTLINE
 		card.edge.Thickness = egg == selected and 5 or 3
 	end
@@ -140,41 +137,20 @@ local function build()
 end
 
 function window.onOpen()
-	window.title.Text = filter and filter.icon .. " ZONA " .. filter.name or "TIENDA DE HUEVOS"
 	-- Empieza en el huevo más caro que puedes comprar
 	local cash, rebirths = player:GetAttribute("Money") or 0, player:GetAttribute("Rebirths") or 0
-	selected = Pets.Eggs[filter and filter.from or 1]
-	for _, egg in ipairs(Pets.Eggs) do
-		if egg.price <= cash and egg.rebirths <= rebirths and (not filter or egg.index >= filter.from and egg.index <= filter.to) then
-			selected = egg
-		end
-	end
+	selected = Pets.Eggs[math.max(1, (Pets.EggGoal(cash, rebirths)))]
 	refresh()
 	task.spawn(function()
 		build()
 		task.wait()
-		list.CanvasPosition = Vector2.new(0, filter and 0 or math.max(0, math.floor((selected.index - 1) / 4) - 1) * 147)
+		list.CanvasPosition = Vector2.new(0, math.max(0, math.floor((selected.index - 1) / 4) - 1) * 147)
 	end)
 end
 
--- Al cerrar, la próxima vez se abre con todos
-window.gui:GetPropertyChangedSignal("Enabled"):Connect(function()
-	if not window.gui.Enabled then
-		filter = nil
-	end
-end)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt:GetAttribute("OpenEggs") then
-		filter = nil
 		window.open()
-	elseif prompt:GetAttribute("OpenSector") then
-		-- El cartel de una zona: solo sus 10 huevos
-		filter = Pets.SectorOf(prompt:GetAttribute("OpenSector"))
-		if window.gui.Enabled then
-			window.onOpen()
-		else
-			window.open()
-		end
 	end
 end)
 player.AttributeChanged:Connect(function(name)
@@ -193,9 +169,9 @@ task.spawn(function()
 end)
 
 ------------------------------------------------------------------
--- La PLAZA DE HUEVOS (la monta PetService): en cada una de sus 4 zonas, 4 pedestales
--- con los huevos de esa zona que tocan a TU progreso. El siguiente que te falta brilla
--- con rayos de luz: es tu próximo objetivo. Lo monta cada jugador en su pantalla.
+-- La MONTAÑA DE HUEVOS (la monta PetService): los 40 huevos, en orden, al lado del camino.
+-- Un rayo de luz marca el siguiente que te falta: es tu próximo objetivo, y se ve desde
+-- tu obra. Los huevos los pone cada jugador en su pantalla.
 ------------------------------------------------------------------
 
 local CollectionService = game:GetService("CollectionService")
@@ -222,27 +198,30 @@ local function zonePart(parent: Instance, size: Vector3, cf: CFrame, color: Colo
 end
 
 local UP = CFrame.Angles(0, 0, math.rad(90))
--- "at" mira al centro de la plaza (su -Z): el cartel va por ese lado
-local function eggStand(egg, at: CFrame, scale: number, star: boolean, canBuy: boolean)
+-- "at" mira hacia fuera (su -Z): el cartel va por ese lado. Devuelve el texto del precio y el rayo
+local function eggStand(egg, at: CFrame, scale: number, star: boolean): (Model, TextLabel, Part?)
 	local rebirths = player:GetAttribute("Rebirths") or 0
 	local locked = egg.rebirths > rebirths
 	local glow = locked and Color3.fromRGB(120, 110, 140) or egg.rebirths > 0 and Color3.fromRGB(175, 110, 255) or egg.color
 	local holder = Instance.new("Model")
 	holder.Name = egg.id
-	local radius = 5
+	local radius = 3.4
 	zonePart(holder, Vector3.new(2, radius, radius), at * CFrame.new(0, 1, 0) * UP, Color3.fromRGB(46, 40, 72), { Shape = Enum.PartType.Cylinder })
 	local ring = zonePart(holder, Vector3.new(0.35, radius + 0.4, radius + 0.4), at * CFrame.new(0, 2, 0) * UP, star and Color3.fromRGB(255, 215, 80) or glow, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false })
 	zonePart(holder, Vector3.new(0.4, radius - 0.2, radius - 0.2), at * CFrame.new(0, 2.05, 0) * UP, Color3.fromRGB(255, 244, 225), { Shape = Enum.PartType.Cylinder })
-	local light = Instance.new("PointLight")
-	light.Color = glow
-	light.Range = star and 14 or 9
-	light.Brightness = star and 2 or 1.2
-	light.Parent = ring
+	local beam = nil
 	if star then
+		-- (solo tu objetivo da luz: 40 luces serían demasiadas en un móvil)
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 215, 80)
+		light.Range = 14
+		light.Brightness = 2
+		light.Parent = ring
+		beam = zonePart(holder, Vector3.new(60, 2.6, 2.6), at * CFrame.new(0, 32, 0) * UP, Color3.fromRGB(255, 215, 80), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Transparency = 0.7, CastShadow = false, CanCollide = false })
 		-- Rayos de luz que suben desde el pedestal: tu siguiente objetivo
 		for k = 0, 5 do
 			local a = k * math.pi / 3
-			zonePart(holder, Vector3.new(0.3, 8, 0.3), at * CFrame.new(math.cos(a) * 2.6, 6, math.sin(a) * 2.6) * CFrame.Angles(math.cos(a) * 0.25, 0, -math.sin(a) * 0.25), Color3.fromRGB(255, 230, 150), { Material = Enum.Material.Neon, Transparency = 0.45, CastShadow = false })
+			zonePart(holder, Vector3.new(0.3, 8, 0.3), at * CFrame.new(math.cos(a) * 1.8, 6, math.sin(a) * 1.8) * CFrame.Angles(math.cos(a) * 0.25, 0, -math.sin(a) * 0.25), Color3.fromRGB(255, 230, 150), { Material = Enum.Material.Neon, Transparency = 0.45, CastShadow = false, CanCollide = false })
 		end
 	end
 	local display = PetModels.BuildEgg(egg)
@@ -262,84 +241,77 @@ local function eggStand(egg, at: CFrame, scale: number, star: boolean, canBuy: b
 	display.Parent = holder
 	CollectionService:AddTag(display, "ShopSpin")
 	-- Cartel inclinado delante, mirando al centro: nombre y precio (verde si te llega)
-	local plate = zonePart(holder, Vector3.new(4.8, 2, 0.2), at * CFrame.new(0, 2.6, -(radius / 2 + 0.2)) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(-35), 0, 0), Color3.fromRGB(46, 40, 72), { CanCollide = false })
+	local plate = zonePart(holder, Vector3.new(4, 1.7, 0.2), at * CFrame.new(0, 2.6, -(radius / 2 + 0.2)) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(-35), 0, 0), Color3.fromRGB(46, 40, 72), { CanCollide = false })
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 50
 	gui.LightInfluence = 0
-	gui.MaxDistance = 70
+	gui.MaxDistance = 55
 	gui.Parent = plate
 	local name = Ui.text(gui, egg.name, { Size = UDim2.fromScale(0.94, 0.42), Position = UDim2.fromScale(0.03, 0.04), Font = Ui.TITLE })
 	name.TextColor3 = Color3.new(1, 1, 1)
-	local priceColor = locked and Color3.fromRGB(215, 190, 255) or canBuy and Color3.fromRGB(160, 255, 130) or Color3.fromRGB(255, 215, 80)
-	Ui.text(gui, locked and "🔒 " .. egg.rebirths .. " REBIRTHS" or (star and "⭐ " or "") .. Ui.short(egg.price) .. " $", { Size = UDim2.fromScale(0.94, 0.48), Position = UDim2.fromScale(0.03, 0.48), Font = Ui.TITLE, TextColor3 = priceColor })
+	local price = Ui.text(gui, locked and "🔒 " .. egg.rebirths .. " REBIRTHS" or (star and "⭐ " or "") .. Ui.short(egg.price) .. " $", { Size = UDim2.fromScale(0.94, 0.48), Position = UDim2.fromScale(0.03, 0.48), Font = Ui.TITLE })
 	-- Al acercarte: abre la ventana con este huevo elegido
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = locked and "Ver qué tiene" or "Abrir huevo"
 	prompt.ObjectText = egg.name
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 8
+	prompt.MaxActivationDistance = 6.5
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("OpenEgg", egg.id)
 	prompt.Parent = plate
 	holder.Parent = zone
+	return holder, price, beam
 end
 
-local shownKey = nil
+local stands = {} -- stands[i] = { look = cómo está puesto, holder, price, beam }
+local busy = false
 local function layout()
+	if busy then
+		return -- aún se están poniendo
+	end
+	busy = true
 	local cash, rebirths = player:GetAttribute("Money") or 0, player:GetAttribute("Rebirths") or 0
-	-- El mejor que ya puedes pagar; el siguiente es tu objetivo
-	local best = 0
+	local best, goal = Pets.EggGoal(cash, rebirths)
+	local made = 0
 	for i, egg in ipairs(Pets.Eggs) do
-		if egg.rebirths <= rebirths and egg.price <= cash then
-			best = i
-		end
-	end
-	local goal = math.min(#Pets.Eggs, best + 1)
-	-- En cada zona, 4 huevos seguidos: los de tu nivel si caen en ella
-	local plan, key = {}, { goal }
-	for _, sector in ipairs(Pets.Sectors) do
-		local first = math.clamp(best - 1, sector.from, sector.to - Pets.SectorSlots + 1)
-		table.insert(plan, { sector, first })
-		table.insert(key, first)
-	end
-	for i = 1, #Pets.Eggs do
-		table.insert(key, i <= best and 1 or 0)
-	end
-	local text = table.concat(key, ",") .. "|" .. rebirths
-	if text == shownKey then
-		return
-	end
-	shownKey = text
-	zone:ClearAllChildren()
-	for _, item in ipairs(plan) do
-		local sector, first = item[1], item[2]
-		for slot = 1, Pets.SectorSlots do
-			local index = first + slot - 1
-			local egg = Pets.Eggs[index]
-			if egg then
-				local star = index == goal and index ~= best
-				eggStand(egg, Pets.PlazaSpot(sector, slot), star and 1.1 or 0.95, star, index <= best)
+		local star = i == goal and i ~= best
+		local locked = egg.rebirths > rebirths
+		-- Solo se rehace el que cambia de aspecto
+		local look = (star and "meta" or "") .. (locked and "cerrado" or "")
+		local stand = stands[i]
+		if not stand or stand.look ~= look then
+			if stand then
+				stand.holder:Destroy()
+			end
+			local holder, price, beam = eggStand(egg, Pets.EggSpot(i), star and 0.9 or 0.75, star)
+			stand = { look = look, holder = holder, price = price, beam = beam }
+			stands[i] = stand
+			made += 1
+			if made % 4 == 0 then
+				task.wait() -- unos pocos por fotograma, para que no dé tirón
 			end
 		end
+		stand.price.TextColor3 = locked and Color3.fromRGB(215, 190, 255) or egg.price <= cash and Color3.fromRGB(160, 255, 130) or Color3.fromRGB(255, 215, 80)
+		if stand.beam then
+			-- Una sola columna de luz a la vez: si toca ir a la tienda, manda esa (Vida.client.lua)
+			local visible = Config.ButtonOpen(player, "huevo") and (player:GetAttribute("Meta") or "") == ""
+			stand.beam.Transparency = visible and 0.7 or 1
+		end
 	end
+	busy = false
 end
 task.spawn(function()
 	while true do
 		layout()
-		task.wait(3)
+		task.wait(2)
 	end
 end)
-player:GetAttributeChangedSignal("Rebirths"):Connect(function()
-	shownKey = nil
-	layout()
-end)
+player:GetAttributeChangedSignal("Rebirths"):Connect(layout)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local id = prompt:GetAttribute("OpenEgg")
 	if id then
-		local egg = Pets.GetEgg(id)
-		filter = egg and Pets.SectorOf(egg.index) or nil
 		window.open()
 		selected = Pets.GetEgg(id) or selected
 		refresh()

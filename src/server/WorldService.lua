@@ -355,7 +355,7 @@ local function buildSpawnPlaza(plaza, center: Vector3)
 	end
 	for i, from in ipairs(poles) do
 		local to = poles[i % #poles + 1]
-		-- Los tramos del lado del centro taparían la plaza de huevos y el panel de los mejores
+		-- Los tramos del lado del centro taparían la montaña de huevos y el panel de los mejores
 		if ((from + to) / 2 - center).Unit:Dot(-center.Unit) > 0.5 then
 			continue
 		end
@@ -376,7 +376,7 @@ end
 local function buildPlaza(world)
 	local plaza = group(world, "Plaza")
 	-- Paseo delante de cada fila de parcelas (WALK_Z) y dos laterales que los unen
-	local edge = Pets.PlazaRadius -- borde de la plaza de huevos, que está en el centro
+	local edge = Pets.PlazaRadius -- borde de la montaña de huevos, que está en el centro
 	local spawnZ, fountain = Config.Center.SpawnZ, Config.Center.Fountain
 	local function strip(side: number, x1: number, x2: number, z1: number, z2: number, top: number)
 		path(plaza, x1, x2, math.min(side * z1, side * z2), math.max(side * z1, side * z2), top)
@@ -385,7 +385,7 @@ local function buildPlaza(world)
 		strip(side, WALK_WEST - 4, WALK_EAST + 4, WALK_Z - 4, WALK_Z + 4, 0.14)
 		-- Del paseo a la carretera, por el hueco entre las parcelas
 		strip(side, -5, 5, WALK_Z + 4, ROAD_HALF_Z - 16, 0.1)
-		-- De la plaza de huevos a la de aparición, y de ahí al paseo de las obras
+		-- De la montaña de huevos a la de aparición, y de ahí al paseo de las obras
 		strip(side, -5, 5, edge - 1, spawnZ - 20, 0.1)
 		strip(side, -5, 5, spawnZ + 20, WALK_Z - 4, 0.1)
 		-- De la plaza de aparición a los paseos laterales, pasando por las fuentes
@@ -394,10 +394,10 @@ local function buildPlaza(world)
 	end
 	path(plaza, WALK_WEST - 4, WALK_WEST + 4, -WALK_Z + 4, WALK_Z - 4, 0.12)
 	path(plaza, WALK_EAST - 4, WALK_EAST + 4, -WALK_Z + 4, WALK_Z - 4, 0.12)
-	-- De la plaza de huevos a la puerta del gimnasio y a la de la tienda
+	-- De la montaña de huevos a la puerta del gimnasio y a la de la tienda
 	path(plaza, Config.Gym.Position.X + Config.Gym.Size.X / 2, -edge + 1, -5, 5, 0.1)
 	path(plaza, edge - 1, Config.Shop.Position.X - Config.Shop.Size.X / 2, -5, 5, 0.1)
-	-- Sin hierba debajo de la plaza de huevos
+	-- Sin hierba debajo de la montaña de huevos
 	fill(-edge - 1, edge + 1, -edge - 1, edge + 1, -12, -0.1, M.LeafyGrass)
 
 	-- Farolas: por dentro de los paseos de las obras
@@ -615,7 +615,7 @@ local CLEAR = {
 	{ WALK_WEST - 8, WALK_EAST + 8, -WALK_Z - 9, -WALK_Z + 9 },
 	{ WALK_WEST - 8, WALK_WEST + 8, -WALK_Z, WALK_Z },
 	{ WALK_EAST - 8, WALK_EAST + 8, -WALK_Z, WALK_Z },
-	{ -48, 48, -36, 36 }, -- plaza de huevos, con la vista libre hasta la tienda y el gimnasio
+	{ -48, 48, -36, 36 }, -- montaña de huevos, con la vista libre hasta la tienda y el gimnasio
 	{ -28, 28, -WALK_Z, WALK_Z }, -- caminos y plazas de aparición
 	{ WALK_WEST, WALK_EAST, Config.Center.Fountain.Z - 8, Config.Center.Fountain.Z + 8 }, -- caminos de las fuentes
 	{ WALK_WEST, WALK_EAST, -Config.Center.Fountain.Z - 8, -Config.Center.Fountain.Z + 8 },

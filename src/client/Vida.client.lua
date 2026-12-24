@@ -2,7 +2,7 @@
 	Vida (cliente): los detalles que hacen que el mapa parezca vivo y reaccione a ti.
 	- Los árboles cercanos se mecen con el viento; si pasas rozando uno, se sacude y suelta hojas.
 	- Palomas en los caminos que salen volando cuando te acercas y vuelven cuando te vas.
-	- Partículas suaves en cada zona de la plaza de huevos (luciérnagas, nieve, ascuas, magia).
+	- Partículas suaves en la montaña de huevos (luciérnagas abajo, magia arriba).
 	- Sonido de ambiente: pájaros, mar y fuente (Config.Ambience).
 	- La META: una columna de luz dorada en el sitio al que te conviene ir AHORA (atributo
 	  "Meta", lo pone Hud.client.lua). El dorado en movimiento se reserva para eso, y solo hay
@@ -243,42 +243,38 @@ local function updateFlocks(now: number, position: Vector3?)
 end
 
 ------------------------------------------------------------------
--- Plaza de huevos: el aire de cada zona
+-- Montaña de huevos: magia alrededor del nido y luciérnagas al pie
 ------------------------------------------------------------------
 
-local AIR = {
-	BOSQUE = { color = Color3.fromRGB(200, 255, 120), y = 4, rise = 0.4, size = 0.35 }, -- luciérnagas
-	HIELO = { color = Color3.fromRGB(255, 255, 255), y = 13, rise = -2.2, size = 0.4 }, -- nieve
-	["VOLCÁN"] = { color = Color3.fromRGB(255, 130, 40), y = 1, rise = 2.6, size = 0.4 }, -- ascuas
-	REBIRTH = { color = Color3.fromRGB(200, 140, 255), y = 1, rise = 1.4, size = 0.45 }, -- magia
-}
 local emitters = {}
-for _, sector in ipairs(Pets.Sectors) do
-	local air = AIR[sector.name]
-	if air then
-		local angle = math.rad(sector.angle + 45)
-		local spot = newPart(Vector3.new(16, 1, 16), air.color, { Transparency = 1 })
-		spot.Position = egg + Vector3.new(math.cos(angle) * 17, air.y, math.sin(angle) * 17)
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = SPARK
-		e.Color = ColorSequence.new(air.color)
-		e.LightEmission = 0.8
-		e.Rate = Ui.isTouch and 3 or 7
-		e.Lifetime = NumberRange.new(3, 5)
-		e.Speed = NumberRange.new(0.2, 0.8)
-		e.SpreadAngle = Vector2.new(180, 180)
-		e.Acceleration = Vector3.new(0, air.rise * 0.4, 0)
-		e.Size = NumberSequence.new(air.size)
-		e.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.2, 0.2),
-			NumberSequenceKeypoint.new(0.8, 0.3),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		e.Enabled = false
-		e.Parent = spot
-		table.insert(emitters, e)
-	end
+local summit = Pets.Mountain.Base + Pets.Mountain.Height
+for _, air in ipairs({
+	{ at = egg + Vector3.new(0, summit + 2, 0), box = Vector3.new(16, 3, 16), color = Color3.fromRGB(200, 140, 255), rise = 1.4 },
+	{ at = egg + Vector3.new(0, summit + 6, 0), box = Vector3.new(9, 8, 9), color = Color3.fromRGB(255, 220, 110), rise = 0.6 },
+	{ at = Pets.MountainPath(0.25) + Vector3.new(0, 4, 0), box = Vector3.new(26, 5, 10), color = Color3.fromRGB(200, 255, 120), rise = 0.4 },
+	{ at = Pets.MountainPath(0.75) + Vector3.new(0, 4, 0), box = Vector3.new(26, 5, 10), color = Color3.fromRGB(200, 255, 120), rise = 0.4 },
+}) do
+	local spot = newPart(air.box, air.color, { Transparency = 1 })
+	spot.Position = air.at
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SPARK
+	e.Color = ColorSequence.new(air.color)
+	e.LightEmission = 0.8
+	e.Rate = Ui.isTouch and 3 or 7
+	e.Lifetime = NumberRange.new(3, 5)
+	e.Speed = NumberRange.new(0.2, 0.8)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Acceleration = Vector3.new(0, air.rise * 0.4, 0)
+	e.Size = NumberSequence.new(0.4)
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, 0.2),
+		NumberSequenceKeypoint.new(0.8, 0.3),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Enabled = false
+	e.Parent = spot
+	table.insert(emitters, e)
 end
 
 ------------------------------------------------------------------

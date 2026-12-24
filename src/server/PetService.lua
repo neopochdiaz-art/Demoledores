@@ -91,7 +91,7 @@ end
 
 local function nearShop(player: Player): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and (root.Position - Pets.ShopPosition).Magnitude < Pets.PlazaRadius + 22 -- toda la plaza y el mostrador de Lola
+	return root ~= nil and (root.Position - Pets.ShopPosition).Magnitude < Pets.PlazaRadius + 16 -- toda la montaña y el mostrador de Lola
 end
 
 -- Compra huevos en la tienda: van al inventario. Devuelve: éxito, mensaje
@@ -361,12 +361,11 @@ end
 local PINK, CREAM, NAVY = Color3.fromRGB(238, 96, 150), Color3.fromRGB(255, 244, 225), Color3.fromRGB(46, 40, 72)
 
 local function buildShop()
-	-- PLAZA DE HUEVOS, redonda y al aire libre (Pets.ShopPosition, Pets.PlazaRadius).
-	-- Aquí va lo fijo: suelo de cada zona, bordillo, entradas, adornos, carteles, el huevo
-	-- gigante del centro y Lola. Los pedestales con los huevos los pone cada jugador en su
-	-- pantalla (EggShop.client.lua), según lo que puede comprar.
+	-- MONTAÑA DE HUEVOS (medidas en Pets.Mountain). Aquí va lo fijo: suelo, tierra, camino en
+	-- espiral, bordillo, nido con el huevo gigante, arco de entrada y Lola. Los pedestales con
+	-- los huevos los pone cada jugador en su pantalla (EggShop.client.lua).
 	local model = Instance.new("Model")
-	model.Name = "PlazaHuevos"
+	model.Name = "MontanaHuevos"
 	local c = Pets.ShopPosition
 	local R = Pets.PlazaRadius
 	local up = CFrame.Angles(0, 0, math.rad(90)) -- cilindro de pie
@@ -411,96 +410,83 @@ local function buildShop()
 		local a = math.rad(angle)
 		return c + Vector3.new(math.cos(a) * radius, y, math.sin(a) * radius)
 	end
-	local function facingCenter(at: Vector3): CFrame
-		return CFrame.lookAt(at, Vector3.new(c.X, at.Y, c.Z))
+	-- Suelo de piedra clara: queda un paseo alrededor de la montaña
+	local mountain = Pets.Mountain
+	part("Suelo", Vector3.new(0.4, R * 2, R * 2), CFrame.new(c + Vector3.new(0, 0.2, 0)) * up, CREAM, { Shape = Enum.PartType.Cylinder })
+
+	-- La montaña: tramos cortos que van del suelo al camino. Hierba, y morado en lo de rebirth
+	local STEPS = 60 -- tramos por vuelta
+	local GRASS, GRASS_DARK = Color3.fromRGB(112, 190, 88), Color3.fromRGB(98, 174, 78)
+	local SAND, SAND_DARK = Color3.fromRGB(246, 223, 174), Color3.fromRGB(238, 211, 156)
+	local LILAC, LILAC_DARK = Color3.fromRGB(178, 146, 238), Color3.fromRGB(166, 132, 230)
+	local rebirthFrom = #Pets.Eggs + 1
+	for i, egg in ipairs(Pets.Eggs) do
+		if egg.rebirths > 0 then
+			rebirthFrom = i
+			break
+		end
+	end
+	local rebirthTurn = Pets.EggTurn(rebirthFrom - 0.5)
+	local count = math.floor(mountain.Turns * STEPS)
+	for i = 1, count do
+		local turn = (i - 0.5) / STEPS
+		local special = turn > rebirthTurn
+		local at = Pets.MountainPath(turn)
+		local flat = Vector3.new(at.X, c.Y, at.Z)
+		local look = CFrame.lookAt(flat, c) -- su -Z mira al centro
+		local radius = (flat - c).Magnitude
+		local long = 2 * (radius + mountain.Pitch / 2) * math.tan(math.pi / STEPS) + 0.05
+		local band = math.floor(i / 5) % 2 == 0
+		local top = at.Y - c.Y
+		part("Tierra", Vector3.new(long, top - 0.3, mountain.Pitch), look * CFrame.new(0, (top - 0.3) / 2, 0), special and Color3.fromRGB(116, 80, 176) or band and GRASS or GRASS_DARK)
+		part("Sendero", Vector3.new(long, 0.4, mountain.Pitch), look * CFrame.new(0, top - 0.2, 0), special and (band and LILAC or LILAC_DARK) or band and SAND or SAND_DARK)
+		-- Bordillo por fuera (se puede saltar: caer solo te baja una vuelta)
+		if i % 2 == 0 then
+			local edge = Pets.MountainPath((i - 1) / STEPS, mountain.Pitch / 2 - 0.25)
+			part("Bordillo", Vector3.new(4 * (radius + mountain.Pitch / 2) * math.tan(math.pi / STEPS), 0.9, 0.5), CFrame.lookAt(edge, Vector3.new(c.X, edge.Y, c.Z)), special and Color3.fromRGB(255, 205, 70) or CREAM)
+		end
+	end
+	-- Matas en la pared, entre huevo y huevo
+	for i = 1, #Pets.Eggs - 1, 2 do
+		local at = Pets.MountainPath(Pets.EggTurn(i + 0.5), -3.4)
+		local size = 2.4 + (i % 3) * 0.4
+		part("Mata", Vector3.new(size, size, size), CFrame.new(at + Vector3.new(0, 0.5, 0)), i + 1 >= rebirthFrom and Color3.fromRGB(200, 120, 255) or Color3.fromRGB(80, 164, 70), { Shape = Enum.PartType.Ball, CanCollide = false })
 	end
 
-	-- Suelo de piedra clara y bordillo, con 4 entradas (en los ejes)
-	part("Suelo", Vector3.new(0.4, R * 2 + 1, R * 2 + 1), CFrame.new(c + Vector3.new(0, 0.2, 0)) * up, CREAM, { Shape = Enum.PartType.Cylinder })
-	local entrance = math.deg(math.asin(6.5 / R))
-	for _, sector in ipairs(Pets.Sectors) do
-		local a = sector.angle
-		-- Suelo de la zona: 6 losas de su color, del centro al borde
-		for k = 0, 5 do
-			local mid = a + 7.5 + k * 15
-			local at = polar(mid, (R + 6.5) / 2, 0.43)
-			part("SueloZona", Vector3.new(R - 6.5, 0.06, 2 * R * math.sin(math.rad(7.8))), CFrame.lookAt(at, Vector3.new(c.X, at.Y, c.Z)) * CFrame.Angles(0, math.rad(90), 0), sector.floor, { CastShadow = false })
-		end
-		-- Bordillo de la zona
-		local span = 90 - entrance * 2
-		for k = 0, 5 do
-			local mid = a + entrance + (k + 0.5) * span / 6
-			part("Bordillo", Vector3.new(2 * (R + 0.3) * math.sin(math.rad(span / 12)) + 0.3, 1, 0.8), facingCenter(polar(mid, R + 0.3, 0.5)), sector.edge)
-		end
-		-- Cartel de la zona en el borde (entre los pedestales 2 y 3): abre su lista
-		local signAt = polar(a + 45, R - 0.5, 0)
-		local post = part("PosteZona", Vector3.new(0.8, 9, 0.8), facingCenter(signAt + Vector3.new(0, 4.5, 0)), Color3.fromRGB(46, 40, 72))
-		local board = part("CartelZona", Vector3.new(8, 3.2, 0.4), facingCenter(signAt + Vector3.new(0, 8.4, 0)) * CFrame.new(0, 0, -0.5), Color3.fromRGB(46, 40, 72))
-		part("MarcoZona", Vector3.new(8.6, 3.8, 0.3), facingCenter(signAt + Vector3.new(0, 8.4, 0)) * CFrame.new(0, 0, -0.3), sector.edge, { Material = Enum.Material.Neon, CastShadow = false })
-		local locked = sector.from > 30
-		write(board, Enum.NormalId.Front, {
-			{ sector.icon .. " " .. sector.name, 0.06, 0.56, Color3.fromRGB(255, 215, 80) },
-			{ locked and "🔒 Huevos de rebirth" or "Huevos " .. sector.from .. " a " .. sector.to, 0.64, 0.3 },
-		})
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Ver los huevos"
-		prompt.ObjectText = sector.name
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 10
-		prompt.RequiresLineOfSight = false
-		prompt:SetAttribute("OpenSector", sector.from)
-		prompt.Parent = post
-		-- Adornos de la zona, en los huecos entre pedestales (tapan el borde: sin rincones)
-		for _, offset in ipairs({ 30, 60 }) do
-			local at = polar(a + offset, R - 1, 0.4)
-			if sector.name == "BOSQUE" then
-				part("Tronco", Vector3.new(4, 0.9, 0.9), CFrame.new(at + Vector3.new(0, 2, 0)) * up, Color3.fromRGB(130, 90, 60))
-				part("Copa", Vector3.new(4.2, 4.2, 4.2), CFrame.new(at + Vector3.new(0, 5, 0)), Color3.fromRGB(80, 170, 70), { Shape = Enum.PartType.Ball })
-				part("Seta", Vector3.new(0.6, 1.6, 1.6), CFrame.new(at + Vector3.new(1.2, 0.8, 0.6)) * up, Color3.fromRGB(230, 60, 60), { Shape = Enum.PartType.Cylinder })
-			elseif sector.name == "HIELO" then
-				for k = 0, 2 do
-					part("Cristal", Vector3.new(1.2, 4.5 - k, 1.2), CFrame.new(at + Vector3.new(k - 1, 2.2 - k * 0.5, 0)) * CFrame.Angles(0, k, math.rad(k * 14 - 14)), Color3.fromRGB(170, 225, 255), { Material = Enum.Material.Glass, Transparency = 0.25 })
-				end
-				part("Nieve", Vector3.new(3.4, 0.6, 3.4), CFrame.new(at + Vector3.new(0, 0.3, 0)), Color3.fromRGB(245, 250, 255))
-			elseif sector.name == "VOLCÁN" then
-				part("Roca", Vector3.new(3.6, 3, 3.6), CFrame.new(at + Vector3.new(0, 1.3, 0)), Color3.fromRGB(70, 56, 52), { Shape = Enum.PartType.Ball, Material = Enum.Material.Slate })
-				part("Lava", Vector3.new(1.4, 1.4, 1.4), CFrame.new(at + Vector3.new(0, 2.8, 0)), Color3.fromRGB(255, 120, 30), { Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, CastShadow = false })
-			else
-				part("Columna", Vector3.new(1, 6, 1), CFrame.new(at + Vector3.new(0, 3, 0)), Color3.fromRGB(175, 110, 255), { Material = Enum.Material.Neon, CastShadow = false })
-				part("Estrella", Vector3.new(1.8, 1.8, 1.8), CFrame.new(at + Vector3.new(0, 6.6, 0)), Color3.fromRGB(255, 215, 80), { Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, CastShadow = false })
-			end
+	-- Arriba, el nido con el huevo gigante: se ve desde todas las obras
+	local topY = mountain.Base + mountain.Height
+	local core = mountain.Radius - mountain.Pitch * (mountain.Turns + 0.5) + 0.6 -- lo que deja libre la última vuelta
+	part("Cima", Vector3.new(topY, core * 2, core * 2), CFrame.new(c + Vector3.new(0, topY / 2, 0)) * up, Color3.fromRGB(116, 80, 176), { Shape = Enum.PartType.Cylinder })
+	local STRAW = { Color3.fromRGB(214, 164, 84), Color3.fromRGB(184, 132, 64), Color3.fromRGB(226, 184, 108) }
+	part("Nido", Vector3.new(1.4, core * 1.7, core * 1.7), CFrame.new(c + Vector3.new(0, topY + 0.7, 0)) * up, STRAW[2], { Shape = Enum.PartType.Cylinder })
+	for ring = 0, 2 do
+		for k = 0, 11 do
+			local at = polar(k * 30 + ring * 15, core * 0.8 + ring * 0.25, topY + 0.6 + ring * 0.8)
+			local tilt = CFrame.Angles(0, math.rad(k % 2 == 0 and 12 or -12), math.rad(k % 3 * 8 - 8))
+			part("Rama", Vector3.new(3.6, 0.8, 0.8), CFrame.lookAt(at, Vector3.new(c.X, at.Y, c.Z)) * tilt, STRAW[(k + ring) % 3 + 1])
 		end
 	end
-	-- Caminos de las entradas, del borde al centro
-	for _, angle in ipairs({ 0, 90, 180, 270 }) do
-		local at = polar(angle, (R + 6) / 2 + 1, 0.47)
-		part("Camino", Vector3.new(R - 4, 0.06, 12), CFrame.lookAt(at, Vector3.new(c.X, at.Y, c.Z)) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(236, 226, 206), { CastShadow = false })
-	end
-
-	-- En el centro, sobre una peana redonda: el huevo gigante (se ve desde toda la plaza)
-	part("Peana", Vector3.new(1, 12, 12), CFrame.new(c + Vector3.new(0, 0.9, 0)) * up, Color3.fromRGB(46, 40, 72), { Shape = Enum.PartType.Cylinder })
-	part("AroPeana", Vector3.new(0.3, 12.4, 12.4), CFrame.new(c + Vector3.new(0, 1.35, 0)) * up, Color3.fromRGB(255, 205, 70), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false })
-	part("Nido", Vector3.new(1.6, 9, 9), CFrame.new(c + Vector3.new(0, 2.2, 0)) * up, Color3.fromRGB(190, 140, 80), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.WoodPlanks })
 	local giant = PetModels.BuildEgg(Pets.Eggs[17])
-	PetModels.Scale(giant, 3.2)
-	giant:PivotTo(CFrame.new(c + Vector3.new(0, 8.4, 0)))
+	PetModels.Scale(giant, 2.6)
+	giant:PivotTo(CFrame.new(c + Vector3.new(0, topY + 6.2, 0)))
 	giant.Parent = model
 
-	-- Arco de la entrada principal (la que mira al punto de aparición)
-	local gate = c + Pets.ShopFront * (R + 1.5)
+	-- Arco a la entrada del camino, del lado de la tienda
+	local start = Pets.MountainPath(0) * Vector3.new(1, 0, 1)
+	local gate = CFrame.new(start) -- se entra andando hacia +Z
 	for _, side in ipairs({ -1, 1 }) do
-		part("ColumnaArco", Vector3.new(1.4, 13, 1.4), CFrame.new(gate + Vector3.new(side * 7, 6.5, 0)), CREAM)
-		part("LuzArco", Vector3.new(0.5, 12, 0.5), CFrame.new(gate + Vector3.new(side * 7, 6.5, -0.8)), Color3.fromRGB(255, 150, 200), { Material = Enum.Material.Neon, CastShadow = false })
+		part("ColumnaArco", Vector3.new(1, 11, 1), gate * CFrame.new(side * (mountain.Pitch / 2 + 0.2), 5.5, 0), CREAM)
 	end
-	local sign = part("Letrero", Vector3.new(16, 3.6, 0.6), CFrame.new(gate + Vector3.new(0, 14.2, 0)), NAVY)
-	part("MarcoLetrero", Vector3.new(16.7, 4.3, 0.4), CFrame.new(gate + Vector3.new(0, 14.2, 0.15)), Color3.fromRGB(255, 205, 70))
-	write(sign, Enum.NormalId.Front, { { "🥚 PLAZA DE HUEVOS", 0.06, 0.6, Color3.fromRGB(255, 215, 80) }, { "40 huevos · 200 mascotas", 0.68, 0.26 } })
-	write(sign, Enum.NormalId.Back, { { "🥚 PLAZA DE HUEVOS", 0.06, 0.6, Color3.fromRGB(255, 215, 80) }, { "40 huevos · 200 mascotas", 0.68, 0.26 } })
+	part("MarcoLetrero", Vector3.new(14.6, 3.7, 0.4), gate * CFrame.new(0, 12.4, 0), Color3.fromRGB(255, 205, 70))
+	local sign = part("Letrero", Vector3.new(14, 3.1, 0.6), gate * CFrame.new(0, 12.4, 0), NAVY)
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		write(sign, face, { { "🥚 MONTAÑA DE HUEVOS", 0.06, 0.6, Color3.fromRGB(255, 215, 80) }, { "40 huevos · 200 mascotas", 0.68, 0.26 } })
+	end
 
-	-- Lola, junto a la entrada principal, fuera del paso
-	local lolaAt = gate + Vector3.new(-13, 0, -1)
-	local counter = part("Mostrador", Vector3.new(6, 3, 2.4), CFrame.new(lolaAt + Vector3.new(0, 1.5, -2)), PINK)
-	part("Encimera", Vector3.new(6.6, 0.35, 3), CFrame.new(lolaAt + Vector3.new(0, 3.15, -2)), CREAM)
+	-- Lola, al lado de la entrada, mirando a quien llega de la tienda
+	local lola = CFrame.lookAlong(polar(-24, R - 5, 0.4), Vector3.xAxis)
+	local counter = part("Mostrador", Vector3.new(5, 3, 1.8), lola * CFrame.new(0, 1.5, -2), PINK)
+	part("Encimera", Vector3.new(5.6, 0.35, 2.4), lola * CFrame.new(0, 3.15, -2), CREAM)
 	write(counter, Enum.NormalId.Front, { { "📖 TODOS LOS HUEVOS", 0.14, 0.5 }, { "Mira qué puede salir", 0.66, 0.22 } })
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Ver los " .. #Pets.Eggs .. " huevos"
@@ -511,13 +497,13 @@ local function buildShop()
 	prompt:SetAttribute("OpenEggs", true)
 	prompt.Parent = counter
 	model.Parent = workspace
-	ShopService.Shopkeeper("Lola", "Vera", lolaAt + Vector3.new(0, 1.2, 0), Pets.ShopFront, {
+	ShopService.Shopkeeper("Lola", "Vera", lola.Position + Vector3.new(0, 0.8, 0), Vector3.xAxis, {
 		"¡Hola! ¿Buscas un compañero?",
-		"Hay 4 zonas: bosque, hielo, volcán y rebirth",
-		"Te enseño qué puede salir de cada huevo",
+		"Cuanto más subes, mejores son los huevos",
+		"El rayo de luz marca tu próximo huevo",
 		"Los míticos salen muy poquitas veces...",
 		"Se abren en tu inventario 🎒",
-		"¡Cuanto más caro, mejores mascotas!",
+		"¡Arriba del todo están los de rebirth!",
 	})
 end
 function PetService.Start()
