@@ -895,6 +895,13 @@ Config.Music = {
 }
 
 -- Sonidos (ids de la Creator Store de Roblox)
+-- Sonido de ambiente en bucle (Vida.client.lua). "" = apagado
+Config.Ambience = {
+	Birds = "", -- pájaros de parque
+	Sea = "", -- olas
+	Fountain = "", -- agua de la fuente
+	Wings = "", -- palomas que salen volando (corto, sin bucle)
+}
 Config.Sounds = {
 	Hit = "rbxassetid://9119049891",
 	Break = "rbxassetid://9118588165",

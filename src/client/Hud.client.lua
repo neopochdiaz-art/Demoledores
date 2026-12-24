@@ -126,9 +126,25 @@ local goalIcon = Ui.new("Frame", goalFrame, { Size = UDim2.fromOffset(30, 30), P
 local goalLabel = Ui.text(goalFrame, "", { Size = UDim2.new(1, -44, 0, 20), Position = UDim2.fromOffset(36, 1), TextColor3 = Ui.Colors.yellow, TextXAlignment = Enum.TextXAlignment.Left })
 local goalTrack = Ui.new("Frame", goalFrame, { Size = UDim2.new(1, -48, 0, 4), Position = UDim2.new(0, 36, 1, -6), BackgroundColor3 = Color3.fromRGB(70, 66, 110), BorderSizePixel = 0 })
 local goalFill = Ui.new("Frame", goalTrack, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.Colors.green, BorderSizePixel = 0 })
-local shownIcon = nil
-local function setGoal(icon: string, text: string, progress: number?)
+local goalGlow = Ui.new("UIStroke", goalFrame, { Color = Ui.Colors.yellow, Thickness = 3, Transparency = 1 })
+local goalPulse = TweenService:Create(goalGlow, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.1 })
+local shownIcon, ready = nil, false
+-- place: el sitio al que te conviene ir YA. Solo entonces el aviso brilla en dorado y sale
+-- la columna de luz en el mapa (Vida.client.lua). El resto del tiempo es discreto.
+local function setGoal(icon: string, text: string, progress: number?, place: string?)
 	goalLabel.Text = text
+	player:SetAttribute("Meta", place)
+	local isReady = progress ~= nil and progress >= 1
+	goalLabel.TextColor3 = isReady and Ui.Colors.yellow or Color3.new(1, 1, 1)
+	if isReady ~= ready then
+		ready = isReady
+		if ready then
+			goalPulse:Play()
+		else
+			goalPulse:Cancel()
+			goalGlow.Transparency = 1
+		end
+	end
 	goalTrack.Visible = progress ~= nil
 	goalFill.Size = UDim2.fromScale(math.clamp(progress or 0, 0, 1), 1)
 	if icon ~= shownIcon then
@@ -164,7 +180,7 @@ local function refreshLevel()
 	end
 	local hammerPrice = hammer and Config.ToolPrice(hammer, rebirths)
 	if hammer and money >= hammerPrice then
-		return setGoal("mazo", "¡Ya puedes comprar el " .. hammer.name .. "! Ve a la TIENDA", 1)
+		return setGoal("mazo", "¡Ya puedes comprar el " .. hammer.name .. "! Ve a la TIENDA", 1, "tienda")
 	end
 	-- Lo más cercano entre: el siguiente mazo, el siguiente huevo, el gimnasio y el rebirth
 	local best = nil
