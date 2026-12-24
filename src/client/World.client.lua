@@ -451,7 +451,7 @@ do
 		text.Font = Enum.Font.LuckiestGuy
 		text.TextScaled = true
 		text.TextColor3 = Color3.fromRGB(255, 200, 40)
-		text.Text = "DEMOLEDORES"
+		text.Text = "¡RÓMPELO TODO!"
 		text.Parent = gui
 	end
 end

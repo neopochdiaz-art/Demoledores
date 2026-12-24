@@ -81,7 +81,7 @@ local function buildBoard(place: CFrame)
 	logo.Font = Enum.Font.LuckiestGuy
 	logo.TextScaled = true
 	logo.TextColor3 = Color3.fromRGB(255, 205, 60)
-	logo.Text = "DEMOLEDORES"
+	logo.Text = "¡RÓMPELO TODO!"
 	logo.Parent = rearGui
 
 	local gui = Instance.new("SurfaceGui")

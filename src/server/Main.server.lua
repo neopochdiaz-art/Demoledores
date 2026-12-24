@@ -56,7 +56,7 @@ local function buildSpawnPad(spawn: SpawnLocation)
 	logoGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	logoGui.PixelsPerStud = 40
 	logoGui.Parent = logo
-	for _, line in ipairs({ { "🔨", 0.12, 0.42 }, { "DEMOLEDORES", 0.56, 0.2 } }) do
+	for _, line in ipairs({ { "🔨", 0.12, 0.42 }, { "¡RÓMPELO TODO!", 0.56, 0.2 } }) do
 		local text = Instance.new("TextLabel")
 		text.BackgroundTransparency = 1
 		text.Position = UDim2.fromScale(0.05, line[2])

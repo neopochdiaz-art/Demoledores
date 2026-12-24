@@ -454,7 +454,7 @@ local function buildPlaza(world)
 			text.Font = Enum.Font.LuckiestGuy
 			text.TextScaled = true
 			text.TextColor3 = Color3.fromRGB(255, 244, 220)
-			text.Text = "DEMOLEDORES"
+			text.Text = "¡RÓMPELO TODO!"
 			text.Parent = gui
 			local outline = Instance.new("UIStroke")
 			outline.Color = Color3.fromRGB(224, 92, 30)
