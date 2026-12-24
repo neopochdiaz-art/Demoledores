@@ -3,6 +3,8 @@
 	tiemblan y se agrietan con luz (el color da pistas), revientan en trozos y sale la
 	mascota girando. Las Legendarias, Míticas y Secretas tienen suspense y silueta.
 	Tocar la pantalla adelanta el final.
+	De 1 a 3 huevos se abren en el escenario 3D (HatchStage). Esta versión, más corta y
+	ligera, es para abrir muchos, en automático o en modo ligero.
 	En modo automático va más rápida y sale el botón PARAR.
 ]]
 
@@ -14,6 +16,7 @@ local Config = require(script.Parent.Config)
 local Pets = require(script.Parent.Pets)
 local PetModels = require(script.Parent.PetModels)
 local Ui = require(script.Parent.Ui)
+local HatchStage = require(script.Parent.HatchStage)
 
 local Hatch = {}
 local player = Players.LocalPlayer
@@ -145,6 +148,27 @@ local function quake(power: number, time: number)
 	end)
 end
 
+-- Cartel gigante con la rareza: cae de golpe, como un sello
+local function rarityBanner(best): TextLabel
+	local banner = Ui.text(stage, "¡" .. string.upper(best.name) .. "!", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromScale(0.6, 0.13), Font = Ui.TITLE, TextColor3 = best.color, ZIndex = 6 })
+	local stroke = banner:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Thickness = 5
+	end
+	local pop = Ui.new("UIScale", banner, { Scale = 2.4 })
+	TweenService:Create(pop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	return banner
+end
+
+-- Deja ver lo que ha salido. Tocando la pantalla se pasa antes (pero siempre da tiempo a verlo)
+local function waitSeen(time: number)
+	hurry = false
+	local shownAt = os.clock()
+	while os.clock() - shownAt < time and not (hurry and os.clock() - shownAt > 0.5) do
+		task.wait()
+	end
+end
+
 -- Foto en una vista más grande que su hueco: así los saltos y los trozos no salen cortados
 local WIDE = 1.6
 local function photo(view: ViewportFrame, model: Model): Model
@@ -171,8 +195,6 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 	stopButton.button.Visible = auto == true
 	stopButton.set("PARAR")
 	shade.BackgroundColor3 = BLACK
-	TweenService:Create(shade, TweenInfo.new(0.25), { BackgroundTransparency = 0.3 }):Play()
-
 	local best = Pets.Rarities.Comun
 	for _, result in ipairs(results) do
 		local rarity = Pets.Rarities[Pets.Get(result.id).rarity]
@@ -180,6 +202,51 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 	end
 	local epic = best.order >= 4 -- Legendaria, Mítica o Secreta
 	local count = #results
+
+	-- Escenario 3D: cuando se abren pocos con calma, o si en automático sale una muy rara
+	if count <= 3 and not player:GetAttribute("Ligero") and (not auto or epic) then
+		local items = {}
+		for i, result in ipairs(results) do
+			local cfg = Pets.Get(result.id)
+			items[i] = { cfg = cfg, rarity = Pets.Rarities[cfg.rarity], result = result }
+		end
+		local banner = nil
+		local called, ok, finish = pcall(HatchStage.play, egg, items, best, {
+			root = stage,
+			shade = shade,
+			hurried = function()
+				return hurry
+			end,
+			calm = function()
+				hurry = false
+			end,
+		})
+		if ok then
+			if best.order >= 3 then
+				banner = rarityBanner(best)
+			end
+			if epic then
+				confetti(best.color, best.order >= 5 and 70 or 45)
+			end
+			waitSeen(epic and 3 or 1.8)
+		end
+		if called then
+			finish()
+		end
+		if banner then
+			banner:Destroy()
+		end
+		if called and ok then
+			busy = false
+			local continue_ = auto == true and not stopped
+			setOpen(continue_)
+			return continue_
+		end
+		-- (si el escenario fallara, sigue con la versión corta: nunca se queda colgado)
+	end
+
+	shade.BackgroundTransparency = 1
+	TweenService:Create(shade, TweenInfo.new(0.25), { BackgroundTransparency = 0.3 }):Play()
 	local light = player:GetAttribute("Ligero") or count > 3 -- menos piezas en móviles flojos y al abrir 8
 
 	-- 1) Los huevos caen del cielo y rebotan
@@ -333,11 +400,7 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 	Ui.sound(Config.Sounds.Sparkle, auto and not epic and 0.5 or 1, 1)
 	local banner
 	if best.order >= 3 then
-		-- Cartel gigante con la rareza
-		banner = Ui.text(stage, "¡" .. string.upper(best.name) .. "!", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromScale(0.6, 0.13), Font = Ui.TITLE, TextColor3 = best.color, ZIndex = 6 })
-		banner:FindFirstChildOfClass("UIStroke").Thickness = 5
-		local pop = Ui.new("UIScale", banner, { Scale = 2.4 }) -- cae de golpe, como un sello
-		TweenService:Create(pop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		banner = rarityBanner(best)
 	end
 	for i, s in ipairs(slots) do
 		local result = results[i]
@@ -353,13 +416,7 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 			new:FindFirstChildOfClass("UIStroke").Thickness = 3
 		end
 	end
-	-- Tocando la pantalla se pasa antes (pero siempre da tiempo a ver qué ha salido)
-	hurry = false
-	local shownAt = os.clock()
-	local stay = epic and 3 or auto and 1 or 2
-	while os.clock() - shownAt < stay and not (hurry and os.clock() - shownAt > 0.5) do
-		task.wait()
-	end
+	waitSeen(epic and 3 or auto and 1 or 2)
 	spin:Disconnect()
 	if banner then
 		banner:Destroy()
