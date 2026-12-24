@@ -789,16 +789,17 @@ Config.VipMoney = 1.1 -- y el pase VIP
 
 -- PRODUCTOS (se pagan con Robux cada vez). Igual que los pases: con id = 0 están apagados.
 -- Al publicar, créalos en create.roblox.com (Productos de desarrollador) y pon aquí su número.
---   share = dinero = esta parte de lo que paga tu contrato (así vale lo mismo al principio que al final)
+--   money = dinero que da al momento: cantidad fija, igual para todos (sin multiplicadores)
 --   eggs/eggPower = huevos de regalo · luck = minutos de suerte · once = solo se puede comprar una vez
 --   random = da premios al azar (huevos o suerte): en los países donde eso no se puede
---   comprar (PolicyService), ni se enseña ni se da (RewardService y Shop.client.lua)
+--   comprar (PolicyService), ni se enseña ni se da (RewardService y Shop.client.lua). El dinero
+--   también lo lleva: con él se compran huevos, y para Roblox eso cuenta como pagar por azar
 Config.DevProducts = {
-	{ key = "Inicio", id = 3750115207, price = 49, icon = "🎁", name = "Pack de inicio", text = "Dinero, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, share = 20, eggs = 3, eggPower = 3, luck = 15, random = true },
-	{ key = "Suerte", id = 3750115374, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 minutos de suerte para los huevos", luck = 15, random = true },
-	{ key = "Dinero1", id = 3750115381, price = 25, icon = "💵", name = "Saco de dinero", text = "Dinero para tu siguiente mazo", share = 15 },
-	{ key = "Dinero2", id = 3750115386, price = 99, icon = "💰", name = "Caja de dinero", text = "Mucho dinero (x5 el saco)", share = 75 },
-	{ key = "Dinero3", id = 3750115520, price = 299, icon = "🏦", name = "Cámara acorazada", text = "¡Montañas de dinero! (x20 el saco)", share = 300 },
+	{ key = "Inicio", id = 3750115207, price = 49, icon = "🎁", name = "Pack de inicio", text = "20.000 $, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, money = 20000, eggs = 3, eggPower = 3, luck = 15, random = true },
+	{ key = "Suerte", id = 3750115374, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 min: el DOBLE de probabilidad de mascota Legendaria, Mítica y Secreta", luck = 15, random = true },
+	{ key = "Dinero1", id = 3750115381, price = 25, icon = "💵", name = "Saco de dinero", text = "Dinero al momento", money = 25000, random = true },
+	{ key = "Dinero2", id = 3750115386, price = 99, icon = "💰", name = "Caja de dinero", text = "x6 el saco, al momento", money = 150000, random = true },
+	{ key = "Dinero3", id = 3750115520, price = 299, icon = "🏦", name = "Cámara acorazada", text = "x20 el saco, al momento", money = 500000, random = true },
 }
 Config.StarterOfferLevel = 6 -- el pack de inicio se ofrece al llegar a este contrato
 

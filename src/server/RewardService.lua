@@ -289,10 +289,14 @@ local function processReceipt(receipt)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
-	local text = product.share and give(player, { money = product.share * contract.reward }, 1) or ""
+	local text = ""
+	if product.money then
+		-- Cantidad fija, igual para todos: sin multiplicadores (exact = true)
+		text = "+" .. Config.FormatMoney(DataService.AddMoney(player, product.money, true)) .. " $"
+	end
 	if product.random and noRandom[player] then
 		-- No debería pasar (no se le ofrece): en vez del premio al azar, dinero
-		text = product.share and text or give(player, { money = 15 * contract.reward }, 1)
+		text = product.money and text or give(player, { money = 15 * contract.reward }, 1)
 	elseif product.eggs then
 		local egg = giftEgg(profile, product.eggPower)
 		PetService.GiveEggs(player, egg.id, product.eggs)

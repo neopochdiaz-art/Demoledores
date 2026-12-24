@@ -2,7 +2,8 @@
 	EggPanel (cliente): la ficha de un huevo. La usan la Tienda de huevos y el inventario.
 	Enseña el huevo en grande, dando vueltas, y sus mascotas (5, y en algunos una
 	SECRETA) con la rareza y el porcentaje, que cambia si tienes suerte.
-	Las que aún no te han salido se ven en silueta y con "???".
+	Las que aún no te han salido se ven en silueta, pero con su nombre: las normas de Roblox
+	piden enseñar todos los premios posibles y su probabilidad antes de comprar.
 ]]
 
 local Players = game:GetService("Players")
@@ -71,7 +72,7 @@ function EggPanel.new(parent: Instance, props)
 				row.key = key
 				PetModels.Photo(row.photo, PetModels.BuildPet(cfg), not known)
 			end
-			row.name.Text = known and cfg.name or "???"
+			row.name.Text = cfg.name
 			row.rarity.Text = rarity.name
 			row.rarity.TextColor3 = rarity.color
 			row.edge.Color = rarity.color

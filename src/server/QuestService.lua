@@ -125,6 +125,11 @@ local function newQuests(player: Player, level: number)
 	for _, quest in ipairs(POOL) do
 		table.insert(ids, quest.id)
 	end
+	-- Quien empieza aún no conoce el gimnasio (su botón sale más tarde): nada de entrenar
+	local profile = DataService.Get(player)
+	if level < (Config.ButtonLevel.pesa or 1) and profile and profile.rebirths == 0 then
+		table.remove(ids, table.find(ids, "fuerza"))
+	end
 	local list = {}
 	for _ = 1, QUESTS_PER_DAY do
 		local id = table.remove(ids, random:NextInteger(1, #ids))
@@ -163,7 +168,7 @@ local function getQuests(player: Player)
 				for _, other in ipairs(quests.list) do
 					used = used or other.id == quest.id
 				end
-				if not used then
+				if not used and (quest.id ~= "fuerza" or profile.rebirths > 0 or profile.level >= (Config.ButtonLevel.pesa or 1)) then
 					table.insert(free, quest.id)
 				end
 			end

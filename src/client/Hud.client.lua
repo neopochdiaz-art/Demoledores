@@ -192,14 +192,15 @@ local function refreshLevel()
 	if hammer and hammerPrice > 0 then
 		offer("mazo", money / hammerPrice, "Te faltan " .. formatMoney(hammerPrice - money) .. " $ para el " .. hammer.name)
 	end
-	for _, egg in ipairs(Pets.Eggs) do
+	-- (de huevos y gimnasio no se habla hasta que salen sus botones: Config.ButtonLevel)
+	for _, egg in ipairs(Config.ButtonOpen(player, "huevo") and Pets.Eggs or {}) do
 		if egg.rebirths <= rebirths and egg.price > money then
 			offer("huevo", money / egg.price * 0.95, "Te faltan " .. formatMoney(egg.price - money) .. " $ para el " .. egg.name)
 			break
 		end
 	end
 	local strength = player:GetAttribute("Stat_Fuerza") or 0
-	for _, station in ipairs(Config.Gym.Stations) do
+	for _, station in ipairs(Config.ButtonOpen(player, "pesa") and Config.Gym.Stations or {}) do
 		if station.rebirths <= rebirths and station.strength > strength then
 			offer("pesa", strength / station.strength * 0.9, "Fuerza " .. strength .. "/" .. station.strength .. " para: " .. station.name .. " (GIMNASIO)")
 			break
@@ -321,12 +322,12 @@ if isTouch then
 		local s = toastScale and toastScale.Scale or 1
 		local left, right = 0, camera.ViewportSize.X
 		for _, b in ipairs(menu:GetDescendants()) do
-			if b:IsA("GuiButton") and b.AbsoluteSize.X > 0 then
+			if b:IsA("GuiButton") and b.Visible and b.AbsoluteSize.X > 0 then
 				left = math.max(left, b.AbsolutePosition.X + b.AbsoluteSize.X)
 			end
 		end
 		for _, item in ipairs(rightSide) do
-			if item:IsA("GuiButton") and item.AbsoluteSize.X > 0 then
+			if item:IsA("GuiButton") and item.Visible and item.AbsoluteSize.X > 0 then
 				right = math.min(right, item.AbsolutePosition.X)
 			end
 		end
@@ -346,6 +347,13 @@ if isTouch then
 			task.wait(1.5)
 		end
 	end)
+	-- Al salir botones nuevos (Ui.reveal) cambia el hueco: se mide otra vez
+	for _, name in ipairs({ "Level", "Rebirths" }) do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			task.wait(1)
+			fitBand()
+		end)
+	end
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 			task.wait(0.3)

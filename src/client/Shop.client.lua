@@ -16,6 +16,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Ui = require(Shared:WaitForChild("Ui"))
+local Pets = require(Shared:WaitForChild("Pets"))
+local EggPanel = require(Shared:WaitForChild("EggPanel"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -162,6 +164,24 @@ for _, product in ipairs(Config.DevProducts) do
 end
 
 local robuxWindow = nil
+
+-- Qué puede salir de los huevos de un pack y con qué probabilidad, ANTES de comprarlo (lo
+-- piden las normas de Roblox). Es el huevo que le tocaría ahora mismo (como en RewardService)
+local prizeWindow = Ui.window({ id = "premios", gui = "DemoledoresPremios", size = Vector2.new(400, 560), title = "PREMIOS", icon = "huevo", color = Ui.Colors.pink, order = 6 })
+local prizePanel = EggPanel.new(prizeWindow.body, { Size = UDim2.new(1, -16, 1, -16), Position = UDim2.fromOffset(8, 8) })
+local backToRobux = false
+local function showPrizes(product)
+	local contract = Config.Contracts[math.clamp(player:GetAttribute("Level") or 1, 1, #Config.Contracts)]
+	backToRobux = robuxWindow ~= nil and robuxWindow.gui.Enabled
+	prizePanel.show(Pets.GiftEgg(contract.reward * (product.eggPower or 1)), "x" .. product.eggs .. " huevos como este")
+	prizeWindow.open()
+end
+prizeWindow.gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+	if not prizeWindow.gui.Enabled and backToRobux and player:GetAttribute("Ventana") == "premios" then
+		backToRobux = false
+		robuxWindow.open() -- se cierra con la X: de vuelta a la tienda
+	end
+end)
 if #activePasses + #activeProducts > 0 then
 	robuxWindow = Ui.window({
 		id = "robux",
@@ -189,7 +209,7 @@ if #activePasses + #activeProducts > 0 then
 	local function section(order: number, title: string)
 		Ui.text(scroll, title, { Size = UDim2.new(1, -16, 0, 34), LayoutOrder = order, Font = Ui.TITLE, TextXAlignment = Enum.TextXAlignment.Left })
 		local grid = Ui.new("Frame", scroll, { Size = UDim2.new(1, -16, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order + 1 })
-		Ui.new("UIGridLayout", grid, { CellSize = UDim2.fromOffset(266, 214), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
+		Ui.new("UIGridLayout", grid, { CellSize = UDim2.fromOffset(266, 240), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
 		return grid
 	end
 	-- Tarjeta de un pase o de un producto. bought() = si ya lo tiene
@@ -254,6 +274,15 @@ if #activePasses + #activeProducts > 0 then
 				card.Visible = not (product.once and player:GetAttribute("Pack" .. product.key)) and not (product.random and player:GetAttribute("SinAzar"))
 			end
 			hide()
+			if product.eggs then
+				Ui.button(card, "PREMIOS", Ui.Colors.purple, { Size = UDim2.fromOffset(92, 34), Position = UDim2.new(1, -100, 0, 8) }, function()
+					showPrizes(product)
+				end)
+			end
+			-- El dinero que da, en grande: cantidad fija, igual para todos
+			if product.money then
+				Ui.text(card, "+" .. Config.FormatMoney(product.money) .. " $", { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 148), Font = Ui.TITLE, TextColor3 = Color3.fromRGB(130, 240, 140) })
+			end
 			player:GetAttributeChangedSignal("Pack" .. product.key):Connect(hide)
 			player:GetAttributeChangedSignal("SinAzar"):Connect(hide)
 		end
@@ -323,12 +352,10 @@ local function showStarterOffer(product)
 	Ui.outline(card, 4)
 	local scale = Ui.new("UIScale", card, { Scale = 0 })
 	game:GetService("TweenService"):Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	Ui.text(card, "🎁 PACK DE BIENVENIDA", { Size = UDim2.new(1, -70, 0, 34), Position = UDim2.fromOffset(16, 10), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(card, "🎁 PACK DE BIENVENIDA", { Size = UDim2.new(1, -194, 0, 34), Position = UDim2.fromOffset(16, 10), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, TextXAlignment = Enum.TextXAlignment.Left })
 	Ui.text(card, "Una ayuda para empezar fuerte. Solo se puede comprar una vez.", { Size = UDim2.new(1, -32, 0, 20), Position = UDim2.fromOffset(16, 46), TextXAlignment = Enum.TextXAlignment.Left })
-	local level = player:GetAttribute("Level") or 1
-	local contract = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
 	local items = {
-		{ "moneda", Ui.short(product.share * contract.reward * (player:GetAttribute("MoneyMultiplier") or 1)) .. " $" },
+		{ "moneda", "+" .. Config.FormatMoney(product.money) .. " $" },
 		{ "huevo", "x" .. product.eggs .. " huevos buenos" },
 		{ "suerte", product.luck .. " min de SUERTE x2" },
 	}
@@ -341,6 +368,9 @@ local function showStarterOffer(product)
 		gui:Destroy()
 	end
 	Ui.button(card, "X", Ui.Colors.red, { Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -54, 0, 8) }, close)
+	Ui.button(card, "PREMIOS", Ui.Colors.purple, { Size = UDim2.fromOffset(104, 34), Position = UDim2.new(1, -166, 0, 12) }, function()
+		showPrizes(product)
+	end)
 	local buy = Ui.button(card, "\u{E002} " .. product.price, Ui.Colors.green, { Size = UDim2.new(1, -150, 0, 50), Position = UDim2.new(0, 16, 1, -62) }, function()
 		if product.id ~= 0 then
 			MarketplaceService:PromptProductPurchase(player, product.id)

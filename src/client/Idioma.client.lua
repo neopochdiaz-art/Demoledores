@@ -125,6 +125,10 @@ end
 local function watch(object: Instance)
 	if object:IsA("ProximityPrompt") then
 		watchPrompt(object)
+	elseif object:IsA("TextBox") then
+		-- Solo el texto gris de ayuda: lo que escribe el jugador no se toca
+		object.AutoLocalize = false
+		object.PlaceholderText = translate(object.PlaceholderText) or object.PlaceholderText
 	elseif object:IsA("TextLabel") or object:IsA("TextButton") then
 		object.AutoLocalize = false -- lo hacemos aquí, también con números
 		apply(object)
@@ -134,8 +138,35 @@ local function watch(object: Instance)
 	end
 end
 
+-- Lista de jugadores de Roblox (leaderstats): el nombre de cada columna y el rango. Se cambia
+-- solo en esta pantalla; si el servidor manda un rango nuevo, se vuelve a traducir
+local function watchStats(other: Player)
+	local stats = other:WaitForChild("leaderstats", 60)
+	if not stats then
+		return
+	end
+	local function fix(stat: Instance)
+		if stat:IsA("StringValue") then
+			local function value()
+				stat.Value = translate(stat.Value) or stat.Value
+			end
+			value()
+			stat.Changed:Connect(value)
+		end
+		stat.Name = translate(stat.Name) or stat.Name
+	end
+	for _, stat in ipairs(stats:GetChildren()) do
+		fix(stat)
+	end
+	stats.ChildAdded:Connect(fix)
+end
+
 local function start()
 	load()
+	for _, other in ipairs(Players:GetPlayers()) do
+		task.spawn(watchStats, other)
+	end
+	Players.PlayerAdded:Connect(watchStats)
 	local playerGui = player:WaitForChild("PlayerGui")
 	for _, object in ipairs(playerGui:GetDescendants()) do
 		watch(object)
