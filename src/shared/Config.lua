@@ -210,7 +210,7 @@ Config.Consumables = {
 --   spots = dónde está: { x a lo largo del gimnasio (de la entrada hacia dentro), lado }
 -- Simulado (20 contratos, 1/4 del tiempo en el gimnasio): rebirth 1 ≈ 62 min, el 2 ≈ 29 min y luego algo más largos.
 Config.Gym = {
-	Position = Vector3.new(-104, 0, 0), -- al oeste del parque; la entrada mira a +X (hacia el spawn)
+	Position = Vector3.new(-69, 0, 0), -- a un lado de la plaza de huevos, enfrente de la tienda; la entrada mira a +X
 	Size = Vector3.new(50, 0, 44),
 	RepCooldown = 0.6, -- segundos entre repeticiones
 	Stations = {
@@ -357,8 +357,17 @@ Config.MinItemPrice = 15
 Config.MaxItems = 10 -- de cada explosivo. Los premios sí pueden pasar de aquí
 
 -- Tienda física
+-- EL CENTRO DEL MAPA es simétrico: la plaza de huevos en medio (Pets.ShopPosition), la
+-- tienda y el gimnasio a los lados, y una plaza de aparición delante de cada fila de
+-- obras, con una fuente a cada lado.
+Config.Center = {
+	SpawnZ = 58, -- plazas de aparición en (0, ±SpawnZ)
+	Fountain = Vector3.new(46, 0, 60), -- fuentes en (±X, ±Z)
+	Board = Vector3.new(21, 11, 38), -- paneles de los mejores: uno junto a cada plaza de aparición
+}
+
 Config.Shop = {
-	Position = Vector3.new(57, 0, 0), -- centro de la tienda (a la derecha del punto de aparición)
+	Position = Vector3.new(74, 0, 0), -- centro de la tienda; la puerta mira a la plaza de huevos (-X)
 	Size = Vector3.new(60, 34, 64), -- ancho (hacia el fondo), alto y largo. Tiene 2 pisos:
 	-- abajo mazos (izquierda) y huevos (derecha); arriba, en un altillo, lo de rebirth
 	Upstairs = 12, -- el altillo empieza a esta distancia del centro, hacia el fondo...

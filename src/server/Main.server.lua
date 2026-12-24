@@ -26,35 +26,10 @@ local PetService = require(script.Parent.PetService)
 local GymService = require(script.Parent.GymService)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 
--- Si el sitio está vacío, crea un suelo y un punto de aparición
-local function setupWorld()
-	if not workspace:FindFirstChild("Baseplate") then
-		local base = Instance.new("Part")
-		base.Name = "Baseplate"
-		base.Anchored = true
-		base.Size = Vector3.new(560, 4, 560)
-		base.CFrame = CFrame.new(0, -2, 0)
-		base.Material = Enum.Material.Grass
-		base.Color = Color3.fromRGB(90, 140, 80)
-		base.TopSurface = Enum.SurfaceType.Smooth
-		base.Parent = workspace
-	end
-	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-	if not spawn then
-		spawn = Instance.new("SpawnLocation")
-		spawn.Anchored = true
-		spawn.Size = Vector3.new(12, 1, 12)
-		spawn.CFrame = CFrame.new(0, 0.5, 0)
-		spawn.Parent = workspace
-	end
-	-- En vez de la placa gris de Roblox, una plataforma redonda de obra
-	spawn.Transparency = 1
-	spawn.CanCollide = false
-	for _, decal in ipairs(spawn:GetChildren()) do
-		if decal:IsA("Decal") then
-			decal.Transparency = 1
-		end
-	end
+local spawns = {} -- spawns[-1] y spawns[1]: los dos puntos de aparición (lado de z)
+
+-- Plataforma redonda con el nombre del juego
+local function buildSpawnPad(spawn: SpawnLocation)
 	local floor = spawn.Position.Y - spawn.Size.Y / 2
 	for i, disc in ipairs({ { 14, 0.4, Color3.fromRGB(255, 196, 40) }, { 12.6, 0.5, Color3.fromRGB(38, 44, 64) } }) do
 		local pad = Instance.new("Part")
@@ -74,7 +49,7 @@ local function setupWorld()
 	logo.CanQuery = false
 	logo.Transparency = 1
 	logo.Size = Vector3.new(11, 0.1, 11)
-	logo.CFrame = CFrame.new(spawn.Position.X, floor + 0.5, spawn.Position.Z) * CFrame.Angles(0, math.rad(-90), 0)
+	logo.CFrame = CFrame.new(spawn.Position.X, floor + 0.5, spawn.Position.Z) * spawn.CFrame.Rotation * CFrame.Angles(0, math.rad(-90), 0)
 	logo.Parent = workspace
 	local logoGui = Instance.new("SurfaceGui")
 	logoGui.Face = Enum.NormalId.Top
@@ -91,6 +66,55 @@ local function setupWorld()
 		text.TextColor3 = Color3.fromRGB(255, 196, 40)
 		text.Text = line[1]
 		text.Parent = logoGui
+	end
+end
+
+-- Si el sitio está vacío, crea un suelo y un punto de aparición
+local function setupWorld()
+	if not workspace:FindFirstChild("Baseplate") then
+		local base = Instance.new("Part")
+		base.Name = "Baseplate"
+		base.Anchored = true
+		base.Size = Vector3.new(560, 4, 560)
+		base.CFrame = CFrame.new(0, -2, 0)
+		base.Material = Enum.Material.Grass
+		base.Color = Color3.fromRGB(90, 140, 80)
+		base.TopSurface = Enum.SurfaceType.Smooth
+		base.Parent = workspace
+	end
+	-- Dos puntos de aparición iguales, uno delante de cada fila de obras, mirando a la plaza de huevos
+	local first = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	if not first then
+		first = Instance.new("SpawnLocation")
+		first.Anchored = true
+		first.Size = Vector3.new(12, 1, 12)
+		first.CFrame = CFrame.new(0, 0.5, 0)
+		first.Parent = workspace
+	end
+	local second = first:Clone()
+	second.Parent = first.Parent
+	for side, spawn in pairs({ [-1] = first, [1] = second }) do
+		spawn.Name = side < 0 and "AparicionSur" or "AparicionNorte"
+		local at = Vector3.new(0, first.Position.Y, side * Config.Center.SpawnZ)
+		spawn.CFrame = CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
+		spawns[side] = spawn
+		-- En vez de la placa gris de Roblox, una plataforma redonda de obra
+		spawn.Transparency = 1
+		spawn.CanCollide = false
+		for _, decal in ipairs(spawn:GetChildren()) do
+			if decal:IsA("Decal") then
+				decal.Transparency = 1
+			end
+		end
+		buildSpawnPad(spawn)
+	end
+end
+
+-- Al reaparecer, cada uno sale en la plaza que tiene delante de su obra
+local function chooseSpawn(player: Player)
+	local center = player:GetAttribute("PlotCenter")
+	if typeof(center) == "Vector3" then
+		player.RespawnLocation = spawns[center.Z < 0 and -1 or 1]
 	end
 end
 
@@ -202,7 +226,11 @@ local function onPlayerAdded(player: Player)
 	end
 	setupLeaderstats(player, profile)
 	syncPlayer(player, profile)
+	player:GetAttributeChangedSignal("PlotCenter"):Connect(function()
+		chooseSpawn(player)
+	end)
 	BuildingService.AssignPlot(player)
+	chooseSpawn(player)
 	BuildingService.SendProgressTo(player)
 
 	ToolService.RefreshTools(player)
@@ -266,8 +294,11 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 + 5, 4, 0)
 		target = CFrame.lookAt(position, Config.Shop.Position + Vector3.new(0, 4, 0))
 	elseif where == "pets" then
-		-- En la plaza de huevos, nada más entrar por la puerta principal, mirando al huevo gigante
-		local position = Pets.ShopPosition + Pets.ShopFront * (Pets.PlazaRadius - 6) + Vector3.new(0, 4, 0) -- dentro, por la entrada principal
+		-- En la plaza de huevos, nada más entrar, mirando al huevo gigante
+		-- (la entrada del lado de su obra)
+		local plot = player:GetAttribute("PlotCenter")
+		local front = typeof(plot) == "Vector3" and plot.Z > 0 and -Pets.ShopFront or Pets.ShopFront
+		local position = Pets.ShopPosition + front * (Pets.PlazaRadius - 6) + Vector3.new(0, 4, 0)
 		target = CFrame.lookAt(position, Pets.ShopPosition + Vector3.new(0, 4, 0))
 	elseif where == "gym" then
 		local G = Config.Gym

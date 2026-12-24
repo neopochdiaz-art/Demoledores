@@ -32,7 +32,7 @@ local SEA_LEVEL = -3
 -- Paseos de la plaza: uno delante de cada fila de obras (z = ±WALK_Z) y dos laterales.
 -- Por ellos pasea la gente (World.client.lua lee estos valores del mundo).
 local WALK_Z = math.abs(Config.Building.PlotPositions[1].Z) - Config.Building.PlotHalfSize - 5 -- 87
-local WALK_WEST = -138
+local WALK_WEST = -112
 local WALK_EAST = 112
 
 local CENTER_Z = (ROAD_Z_MIN + ROAD_Z_MAX) / 2
@@ -337,62 +337,30 @@ local function plazaLamp(parent, x: number, z: number)
 	light.Parent = globe
 end
 
--- Paseos de la plaza: un anillo, el eje central y una entrada para cada parcela
-local function buildPlaza(world)
-	local plaza = group(world, "Plaza")
-	-- Paseo delante de cada fila de parcelas (WALK_Z) y dos laterales que los unen
-	local eggs = Pets.ShopPosition
-	local eggEdge = Pets.PlazaRadius
-	for _, side in ipairs({ -1, 1 }) do
-		local z = side * WALK_Z
-		path(plaza, WALK_WEST - 4, WALK_EAST + 4, z - 4, z + 4, 0.14)
-		-- Del paseo a la carretera, por el hueco entre las parcelas
-		path(plaza, -5, 5, math.min(z + side * 4, side * (ROAD_HALF_Z - 16)), math.max(z + side * 4, side * (ROAD_HALF_Z - 16)), 0.1)
-	end
-	path(plaza, WALK_WEST - 4, WALK_WEST + 4, -WALK_Z + 4, WALK_Z - 4, 0.12)
-	path(plaza, WALK_EAST - 4, WALK_EAST + 4, -WALK_Z + 4, WALK_Z - 4, 0.12)
-	-- Del punto de aparición: al sur hasta el paseo, al norte hasta la plaza de huevos
-	-- y de la plaza de huevos al paseo de las obras
-	path(plaza, -5, 5, -WALK_Z + 4, -18, 0.1)
-	path(plaza, -5, 5, 18, eggs.Z - eggEdge + 1, 0.1)
-	path(plaza, -6, 6, eggs.Z + eggEdge - 1, WALK_Z - 4, 0.1)
-	-- Entradas de los lados de la plaza de huevos, hasta los paseos laterales
-	path(plaza, WALK_WEST + 4, eggs.X - eggEdge + 1, eggs.Z - 6, eggs.Z + 6, 0.1)
-	path(plaza, eggs.X + eggEdge - 1, WALK_EAST - 4, eggs.Z - 6, eggs.Z + 6, 0.1)
-	-- Del gimnasio a la tienda, pasando por el punto de aparición
-	path(plaza, -114, 27, -4, 4, 0.1)
+-- Plaza redonda alrededor de un punto de aparición, con guirnaldas de bombillas
+local function buildSpawnPlaza(plaza, center: Vector3)
+	fill(center.X - 22, center.X + 22, center.Z - 22, center.Z + 22, -12, -0.1, M.LeafyGrass)
+	pillar(plaza, 0.6, 44, center + Vector3.new(0, -0.14, 0), Color3.fromRGB(150, 138, 125), M.Concrete, true)
+	pillar(plaza, 0.6, 41, center + Vector3.new(0, -0.08, 0), Color3.fromRGB(205, 192, 172), M.Cobblestone, true)
+	pillar(plaza, 0.6, 24, center + Vector3.new(0, -0.04, 0), Color3.fromRGB(240, 180, 60), M.Pavement, true)
+	pillar(plaza, 0.6, 21, center, Color3.fromRGB(205, 192, 172), M.Pavement, true)
 
-	-- Plaza redonda alrededor del punto de aparición
-	fill(-22, 22, -22, 22, -12, -0.1, M.LeafyGrass)
-	pillar(plaza, 0.6, 44, Vector3.new(0, -0.14, 0), Color3.fromRGB(150, 138, 125), M.Concrete, true)
-	pillar(plaza, 0.6, 41, Vector3.new(0, -0.08, 0), Color3.fromRGB(205, 192, 172), M.Cobblestone, true)
-	pillar(plaza, 0.6, 24, Vector3.new(0, -0.04, 0), Color3.fromRGB(240, 180, 60), M.Pavement, true)
-	pillar(plaza, 0.6, 21, Vector3.new(0, 0, 0), Color3.fromRGB(205, 192, 172), M.Pavement, true)
-
-	-- Farolas: por dentro de los paseos de las obras y en el camino del sur
-	for _, side in ipairs({ -1, 1 }) do
-		for _, x in ipairs({ -124, -88, -52, -18, 18, 52, 88 }) do
-			plazaLamp(plaza, x, side * (WALK_Z - 6))
-		end
-	end
-	for _, z in ipairs({ -34, -58 }) do
-		plazaLamp(plaza, -7.2, z)
-	end
-
-	-- Guirnaldas de bombillas sobre la plaza redonda
 	local bulbs = { Color3.fromRGB(255, 200, 90), Color3.fromRGB(255, 120, 90), Color3.fromRGB(120, 210, 255), Color3.fromRGB(160, 255, 140) }
 	local poles = {}
 	for i = 0, 7 do
 		local angle = math.rad(22.5 + i * 45) -- dejan libres los cuatro caminos
-		local at = Vector3.new(math.cos(angle) * 20, 0, math.sin(angle) * 20)
+		local at = center + Vector3.new(math.cos(angle) * 20, 0, math.sin(angle) * 20)
 		pillar(plaza, 13, 0.5, at + Vector3.new(0, 6.5, 0), Color3.fromRGB(38, 44, 50), M.Metal, true, true)
 		table.insert(poles, at + Vector3.new(0, 13, 0))
 	end
 	for i, from in ipairs(poles) do
 		local to = poles[i % #poles + 1]
+		-- Los tramos del lado del centro taparían la plaza de huevos y el panel de los mejores
+		if ((from + to) / 2 - center).Unit:Dot(-center.Unit) > 0.5 then
+			continue
+		end
 		local last = from
-		-- El tramo 4 pasaría por delante del panel de clasificación
-		for k = 1, i == 4 and 0 or 5 do
+		for k = 1, 5 do
 			local t = k / 5
 			local at = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * 2, 0)
 			block(plaza, Vector3.new(0.12, 0.12, (at - last).Magnitude), CFrame.lookAt((at + last) / 2, at), Color3.fromRGB(30, 30, 35))
@@ -401,6 +369,43 @@ local function buildPlaza(world)
 			end
 			last = at
 		end
+	end
+end
+
+-- Paseos de la plaza: un anillo, el eje central y una entrada para cada parcela
+local function buildPlaza(world)
+	local plaza = group(world, "Plaza")
+	-- Paseo delante de cada fila de parcelas (WALK_Z) y dos laterales que los unen
+	local edge = Pets.PlazaRadius -- borde de la plaza de huevos, que está en el centro
+	local spawnZ, fountain = Config.Center.SpawnZ, Config.Center.Fountain
+	local function strip(side: number, x1: number, x2: number, z1: number, z2: number, top: number)
+		path(plaza, x1, x2, math.min(side * z1, side * z2), math.max(side * z1, side * z2), top)
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		strip(side, WALK_WEST - 4, WALK_EAST + 4, WALK_Z - 4, WALK_Z + 4, 0.14)
+		-- Del paseo a la carretera, por el hueco entre las parcelas
+		strip(side, -5, 5, WALK_Z + 4, ROAD_HALF_Z - 16, 0.1)
+		-- De la plaza de huevos a la de aparición, y de ahí al paseo de las obras
+		strip(side, -5, 5, edge - 1, spawnZ - 20, 0.1)
+		strip(side, -5, 5, spawnZ + 20, WALK_Z - 4, 0.1)
+		-- De la plaza de aparición a los paseos laterales, pasando por las fuentes
+		strip(side, 20, WALK_EAST - 4, fountain.Z - 3, fountain.Z + 3, 0.1)
+		strip(side, WALK_WEST + 4, -20, fountain.Z - 3, fountain.Z + 3, 0.1)
+	end
+	path(plaza, WALK_WEST - 4, WALK_WEST + 4, -WALK_Z + 4, WALK_Z - 4, 0.12)
+	path(plaza, WALK_EAST - 4, WALK_EAST + 4, -WALK_Z + 4, WALK_Z - 4, 0.12)
+	-- De la plaza de huevos a la puerta del gimnasio y a la de la tienda
+	path(plaza, Config.Gym.Position.X + Config.Gym.Size.X / 2, -edge + 1, -5, 5, 0.1)
+	path(plaza, edge - 1, Config.Shop.Position.X - Config.Shop.Size.X / 2, -5, 5, 0.1)
+	-- Sin hierba debajo de la plaza de huevos
+	fill(-edge - 1, edge + 1, -edge - 1, edge + 1, -12, -0.1, M.LeafyGrass)
+
+	-- Farolas: por dentro de los paseos de las obras
+	for _, side in ipairs({ -1, 1 }) do
+		for _, x in ipairs({ -88, -52, -18, 18, 52, 88 }) do
+			plazaLamp(plaza, x, side * (WALK_Z - 6))
+		end
+		buildSpawnPlaza(plaza, Vector3.new(0, 0, side * spawnZ))
 	end
 
 	-- Arco de bienvenida sobre el camino que viene de la carretera
@@ -610,20 +615,20 @@ local CLEAR = {
 	{ WALK_WEST - 8, WALK_EAST + 8, -WALK_Z - 9, -WALK_Z + 9 },
 	{ WALK_WEST - 8, WALK_WEST + 8, -WALK_Z, WALK_Z },
 	{ WALK_EAST - 8, WALK_EAST + 8, -WALK_Z, WALK_Z },
-	{ -118, 30, -9, 9 }, -- camino del gimnasio a la tienda
-	{ -10, 10, -WALK_Z, WALK_Z }, -- camino central
-	{ WALK_WEST, WALK_EAST, Pets.ShopPosition.Z - 9, Pets.ShopPosition.Z + 9 }, -- entradas de los lados de la plaza de huevos
-	{ -28, 28, -28, 28 }, -- plaza redonda
-	{ -84, -40, -22, 22 }, -- fuente
-	{ 20, 92, -36, 36 }, -- tienda
+	{ -48, 48, -36, 36 }, -- plaza de huevos, con la vista libre hasta la tienda y el gimnasio
+	{ -28, 28, -WALK_Z, WALK_Z }, -- caminos y plazas de aparición
+	{ WALK_WEST, WALK_EAST, Config.Center.Fountain.Z - 8, Config.Center.Fountain.Z + 8 }, -- caminos de las fuentes
+	{ WALK_WEST, WALK_EAST, -Config.Center.Fountain.Z - 8, -Config.Center.Fountain.Z + 8 },
+	{ 40, 108, -36, 36 }, -- tienda
 	{ CRANE.X - 14, CRANE.X + 14, CRANE.Z - 14, CRANE.Z + 14 }, -- obra de la grúa
 }
 local function isClear(x: number, z: number): boolean
 	if math.abs(z) > WALK_Z - 4 then
 		return false -- parcelas
 	end
-	if (Vector3.new(x, 0, z) - Pets.ShopPosition).Magnitude < Pets.PlazaRadius + 4 then
-		return false -- plaza de huevos
+	local fountain = Config.Center.Fountain
+	if (Vector3.new(math.abs(x), 0, math.abs(z)) - fountain).Magnitude < 23 then
+		return false -- fuentes
 	end
 	local gym, half = Config.Gym.Position, Config.Gym.Size / 2 + Vector3.new(3, 0, 3)
 	if math.abs(x - gym.X) < half.X and math.abs(z - gym.Z) < half.Z then
@@ -652,18 +657,23 @@ local function buildNature(world)
 			end
 		end
 		for z = -144, 144, 18 do
-			-- (al oeste, junto al paseo lateral, solo al lado de las obras; al este, sin pisar la grúa)
-			if math.abs(z) > WALK_Z + 6 or side == 1 and math.abs(z) > 18 and math.abs(z) < WALK_Z - 6 then
+			-- (al este, sin pisar la grúa)
+			if math.abs(z) > WALK_Z + 6 or math.abs(z) < WALK_Z - 6 and (side == -1 or math.abs(z) > 18) then
 				buildTree(nature, side * 138, z)
 			end
 		end
 	end
-	-- Árboles sueltos por el césped grande, que no quede vacío
-	for x = -120, 100, 22 do
-		for z = -70, 70, 22 do
+	-- Árboles por el césped grande, iguales en los cuatro cuartos del mapa
+	for x = 11, 121, 22 do
+		for z = 11, 77, 22 do
 			local tx, tz = x + random:NextNumber(-6, 6), z + random:NextNumber(-6, 6)
-			if isClear(tx, tz) and isClear(tx + 4, tz + 4) and isClear(tx - 4, tz - 4) then
-				buildTree(nature, tx, tz)
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sz in ipairs({ -1, 1 }) do
+					local ax, az = sx * tx, sz * tz
+					if isClear(ax, az) and isClear(ax + 4, az + 4) and isClear(ax - 4, az - 4) then
+						buildTree(nature, ax, az)
+					end
+				end
 			end
 		end
 	end
@@ -736,10 +746,9 @@ local function buildBeach(world)
 	ball(light, 6.4, at + Vector3.new(0, 57.4, 0), Color3.fromRGB(205, 50, 45), M.Metal, true)
 end
 
--- Fuente grande con bancos, a la izquierda del punto de aparición
-local function buildPark(world)
+-- Fuente con bancos: hay cuatro, una a cada lado de las plazas de aparición
+local function buildPark(world, center: Vector3)
 	local park = group(world, "Parque")
-	local center = Vector3.new(-62, 0, 0)
 	fill(center.X - 19, center.X + 19, center.Z - 19, center.Z + 19, -12, -0.1, M.LeafyGrass)
 	pillar(park, 0.6, 38, center - Vector3.new(0, 0.12, 0), Color3.fromRGB(185, 178, 165), M.Cobblestone, true)
 	local bowl = model(park, "Fuente", CFrame.new(center), 1.5, true)
@@ -752,7 +761,7 @@ local function buildPark(world)
 	water.Size = NumberSequence.new(0.7, 0.3)
 	water.Transparency = NumberSequence.new(0.2, 0.8)
 	water.Lifetime = NumberRange.new(1, 1.2)
-	water.Rate = 45
+	water.Rate = 25
 	water.Speed = NumberRange.new(8, 11)
 	water.SpreadAngle = Vector2.new(14, 14)
 	water.Acceleration = Vector3.new(0, -32, 0)
@@ -809,7 +818,11 @@ function WorldService.Start()
 	buildCity(world)
 	buildNature(world)
 	buildBeach(world)
-	buildPark(world)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			buildPark(world, Config.Center.Fountain * Vector3.new(sx, 1, sz))
+		end
+	end
 	buildConstruction(world)
 
 	world.Parent = workspace

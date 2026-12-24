@@ -10,6 +10,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local DataService = require(script.Parent.DataService)
 local ToolService = require(script.Parent.ToolService)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -331,7 +332,7 @@ function ShopService.Start()
 	local doorTop = 11 -- y su altura
 	local F = (D - door) / 2 -- fachada a cada lado
 
-	-- Suelo, paredes y techo. La entrada mira hacia el punto de aparición (-X).
+	-- Suelo, paredes y techo. La entrada mira a la plaza de huevos (-X).
 	part({ Name = "Suelo", Size = Vector3.new(W, 1, D), CFrame = CFrame.new(c + Vector3.new(0, 0.5, 0)), Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(122, 92, 68) })
 	-- Fachada alegre de colores (antes era de ladrillo con dos ventanitas)
 	local wallColor = Color3.fromRGB(120, 196, 226)
@@ -467,9 +468,9 @@ function ShopService.Start()
 		end
 	end
 
-	-- Camino desde el punto de aparición hasta la puerta
+	-- Camino desde la plaza de huevos hasta la puerta
 	local doorX = c.X - W / 2
-	part({ Name = "Camino", Size = Vector3.new(doorX - 5, 0.2, 6), CFrame = CFrame.new((doorX + 5) / 2, 0.1, c.Z), Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(180, 170, 150), CanCollide = false })
+	part({ Name = "Camino", Size = Vector3.new(doorX - Pets.PlazaRadius, 0.2, 6), CFrame = CFrame.new((doorX + Pets.PlazaRadius) / 2, 0.1, c.Z), Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(180, 170, 150), CanCollide = false })
 
 	-- PISO DE ARRIBA (rebirth): un altillo al fondo, abierto por delante para que se vea desde abajo
 	local S = Config.Shop

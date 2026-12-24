@@ -172,9 +172,10 @@ local HIDDEN = CFrame.new(0, -200, 0)
 -- Caminos por donde no pasean los peatones (WorldService)
 local egg = Pets.ShopPosition
 local flocks = {}
-for _, center in ipairs({ Vector3.new(0, 0.3, -48), Vector3.new(egg.X - 70, 0.3, egg.Z), Vector3.new(egg.X + 62, 0.3, egg.Z) }) do
+local fountain = Config.Center.Fountain
+for _, center in ipairs({ Vector3.new(-84, 0.3, fountain.Z), Vector3.new(84, 0.3, -fountain.Z), Vector3.new(0, 0.3, 82), Vector3.new(0, 0.3, -82) }) do
 	local flock = { center = center, state = "suelo", since = 0, birds = {} }
-	for i = 1, Ui.isTouch and 3 or 5 do
+	for i = 1, Ui.isTouch and 2 or 4 do
 		local grey = i % 3 == 0 and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(150, 158, 180)
 		local a = i * 2.4
 		table.insert(flock.birds, {
@@ -333,7 +334,11 @@ local function addAmbience(id: string?, volume: number, position: Vector3?, rang
 	return spot
 end
 addAmbience(Config.Ambience.Birds, 0.12)
-addAmbience(Config.Ambience.Fountain, 0.35, Vector3.new(-62, 3, 0), 70)
+for _, x in ipairs({ -fountain.X, fountain.X }) do
+	for _, z in ipairs({ -fountain.Z, fountain.Z }) do
+		addAmbience(Config.Ambience.Fountain, 0.3, Vector3.new(x, 3, z), 50)
+	end
+end
 local seaSpot = addAmbience(Config.Ambience.Sea, 0.4, Vector3.new(0, 2, seaZ), 130)
 
 local function refreshVolume()

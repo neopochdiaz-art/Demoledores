@@ -28,12 +28,12 @@ Pets.OpenWithPass = 8 -- y con el pase Huevos
 Pets.FuseCount = 5 -- mascotas iguales que hacen falta para fusionar
 Pets.IndexBonus = 0.02 -- +2 % de dinero para siempre por cada huevo completado
 Pets.Luck = { Potion = 2, PotionSeconds = 5 * 60, PotionShare = 1.5 } -- poción de suerte: x2 durante 5 min
--- PLAZA DE HUEVOS: redonda, al aire libre, entre el punto de aparición y la fila norte
--- de obras. Cuatro entradas (los ejes) y cuatro zonas de 10 huevos (los cuartos).
+-- PLAZA DE HUEVOS: redonda, al aire libre, en el centro del mapa: a la misma distancia de
+-- las dos filas de obras. Cuatro entradas (los ejes) y cuatro zonas de 10 huevos (los cuartos).
 -- La monta PetService (suelo, adornos, Lola) y EggShop.client.lua (pedestales con huevos).
-Pets.ShopPosition = Vector3.new(0, 0, 52) -- centro de la plaza
+Pets.ShopPosition = Vector3.new(0, 0, 0) -- centro de la plaza
 Pets.PlazaRadius = 28
-Pets.ShopFront = -Vector3.zAxis -- la entrada principal mira al punto de aparición
+Pets.ShopFront = -Vector3.zAxis -- entrada principal; enfrente hay otra igual, hacia la otra plaza de aparición
 Pets.Sectors = {
 	{ name = "BOSQUE", icon = "🌲", from = 1, to = 10, angle = 180, floor = Color3.fromRGB(120, 196, 96), edge = Color3.fromRGB(70, 140, 60) },
 	{ name = "HIELO", icon = "❄️", from = 11, to = 20, angle = 90, floor = Color3.fromRGB(190, 230, 250), edge = Color3.fromRGB(110, 190, 240) },

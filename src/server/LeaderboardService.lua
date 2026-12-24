@@ -34,13 +34,13 @@ local function format(n: number): string
 	return (formatted:gsub("^%.", ""))
 end
 
-function LeaderboardService.Start()
+-- Un panel. Devuelve las etiquetas que hay que rellenar
+local function buildBoard(place: CFrame)
 	local board = Instance.new("Part")
 	board.Name = "Clasificacion"
 	board.Anchored = true
 	board.Size = Vector3.new(14, 17, 1)
-	-- A la izquierda del punto de aparición, mirando hacia él
-	board.CFrame = CFrame.new(-26, 11, -6) * CFrame.Angles(0, -math.pi / 2, 0)
+	board.CFrame = place
 	board.Color = Color3.fromRGB(25, 25, 35)
 	board.Material = Enum.Material.SmoothPlastic
 	board.Parent = workspace
@@ -140,8 +140,19 @@ function LeaderboardService.Start()
 		rows[i] = { name = name, score = score }
 	end
 
-	-- Una sola vista: los que tienen más rebirths de todo el mundo
 	title.Text = "⭐ MÁS REBIRTHS"
+	return { subtitle = subtitle, rows = rows }
+end
+
+function LeaderboardService.Start()
+	-- Dos paneles iguales, uno junto a cada plaza de aparición y mirando hacia ella
+	local boards = {}
+	for _, side in ipairs({ -1, 1 }) do
+		local at = Vector3.new(-side * Config.Center.Board.X, Config.Center.Board.Y, side * Config.Center.Board.Z)
+		table.insert(boards, buildBoard(CFrame.lookAt(at, Vector3.new(0, at.Y, side * Config.Center.SpawnZ))))
+	end
+
+	-- Una sola vista: los que tienen más rebirths de todo el mundo
 	local PURPLE = Color3.fromRGB(215, 170, 255)
 
 	local function load()
@@ -162,12 +173,14 @@ function LeaderboardService.Start()
 				return a.score > b.score
 			end)
 		end
-		subtitle.Text = #entries == 0 and "¡Haz un rebirth y sé el primero!" or where
-		for i = 1, TOP do
-			local entry = entries[i]
-			rows[i].name.Text = entry and nameOf(entry.userId) or "---"
-			rows[i].score.Text = entry and "⭐ " .. format(entry.rebirths) or ""
-			rows[i].score.TextColor3 = PURPLE
+		for _, view in ipairs(boards) do
+			view.subtitle.Text = #entries == 0 and "¡Haz un rebirth y sé el primero!" or where
+			for i = 1, TOP do
+				local entry = entries[i]
+				view.rows[i].name.Text = entry and nameOf(entry.userId) or "---"
+				view.rows[i].score.Text = entry and "⭐ " .. format(entry.rebirths) or ""
+				view.rows[i].score.TextColor3 = PURPLE
+			end
 		end
 	end
 
