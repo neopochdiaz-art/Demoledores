@@ -1727,20 +1727,8 @@ local function complete()
 			local paid = DataService.AddMoney(player, amount)
 			paidTo[player] = paid
 			local index = current.index
-			if DataService.CompleteContract(player, index) then
-				local profile = DataService.Get(player)
-				local nextContract = Config.Contracts[index + 1]
-				local text = "⬆️ +" .. Config.FormatMoney(paid) .. " $ · ¡Ahora eres " .. Config.GetRank(profile.level) .. "!"
-				if nextContract then
-					text ..= " Nuevo contrato: " .. nextContract.name
-				end
-				Remotes.Notify:FireClient(player, text)
-			else
-				Remotes.Notify:FireClient(
-					player,
-					"¡Contrato completado: " .. contract.name .. "! +" .. Config.FormatMoney(paid) .. " $"
-				)
-			end
+			-- (sin aviso: ya salen el cartel "¡DEMOLIDO!" con el dinero y el contrato nuevo)
+			DataService.CompleteContract(player, index)
 		end
 	end
 

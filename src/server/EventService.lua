@@ -38,8 +38,6 @@ function EventService.Start()
 				active = golden
 				if golden then
 					Remotes.Effects:FireAllClients("golden", G.Multiplier)
-				else
-					Remotes.Notify:FireAllClients("🌟 Se acabó la hora dorada. ¡Vuelve en un rato!")
 				end
 			end
 			local luckPhase = (now - L.Offset) % L.Every

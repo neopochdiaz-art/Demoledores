@@ -108,6 +108,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local close = (Vector3.new(root.Position.X, position.Y, root.Position.Z) - position).Magnitude < 22
 	target.Position = position + Vector3.new(0, 2, 0)
 	text.Text = message
+	-- Sin cartel si ya lo dice la bienvenida o el objetivo de arriba: basta la flecha
+	sign.Enabled = not player:GetAttribute("AvisoFijo") and message ~= "¡COMPRA UN MAZO MEJOR!"
 	beam.Attachment0 = rootAttachment
 	beam.Enabled = not close
 	target.Parent = workspace

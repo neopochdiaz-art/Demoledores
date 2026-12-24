@@ -513,7 +513,7 @@ function PetService.Start()
 		local profile = kind == "contract" and DataService.Get(player)
 		if profile and profile.contracts == 1 and profile.rebirths == 0 then
 			PetService.GiveEggs(player, Pets.Eggs[1].id, 1)
-			Remotes.Notify:FireClient(player, "🥚 ¡Huevo GRATIS! Ábrelo en tu INVENTARIO")
+			-- (sin aviso: el objetivo de arriba ya dice que mire su inventario)
 		end
 	end)
 	local function remote(name: string, handler)

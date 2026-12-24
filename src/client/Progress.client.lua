@@ -430,6 +430,45 @@ player.AttributeChanged:Connect(function(name)
 	end
 end)
 
+-- El regalo del día se abre solo al entrar (una vez por día). Espera a que no haya ninguna
+-- cinemática, cartel ni ventana. Quien empieza lo ve al salir el botón REGALOS, después de
+-- su primer edificio: antes taparía la pantalla justo cuando aprende a jugar.
+task.spawn(function()
+	local calm = 0
+	while true do
+		task.wait(0.5)
+		local hatching = player.PlayerGui:FindFirstChild("DemoledoresHuevo") -- abriendo un huevo
+		local free = player:GetAttribute("DailyReady") == true
+			and Config.ButtonOpen(player, "regalo")
+			and not Config.IsNewcomer(player)
+			and not Ui.windowOpen()
+			and not player:GetAttribute("Cine")
+			and not player:GetAttribute("AvisoFijo")
+			and not player:GetAttribute("Cartel")
+			and not (hatching and hatching.Enabled)
+			and (player:GetAttribute("OfflineDinero") or 0) <= 0 -- primero, lo que han ganado los obreros
+		calm = free and calm + 1 or 0
+		if calm >= 3 then
+			calm = 0
+			giftWindow.open()
+			while giftWindow.gui.Enabled and player:GetAttribute("DailyReady") do
+				task.wait(0.2)
+			end
+			-- Cogido: un momento para verlo y se cierra (si no hay más regalos por coger)
+			if giftWindow.gui.Enabled and giftState() == 0 then
+				task.wait(1.6)
+				if giftWindow.gui.Enabled then
+					giftWindow.close()
+				end
+			end
+			-- Si lo cierra sin cogerlo no insiste: queda la bolita roja en REGALOS
+			while player:GetAttribute("DailyReady") do
+				task.wait(5)
+			end
+		end
+	end
+end)
+
 local giftTile = Ui.menuTile(6, "regalo", "REGALOS", Ui.Colors.pink, giftWindow.toggle)
 local giftBadge = Ui.badge(giftTile.button)
 task.spawn(function()

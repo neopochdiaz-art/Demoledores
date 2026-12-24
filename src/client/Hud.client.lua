@@ -135,6 +135,8 @@ local function setGoal(icon: string, text: string, progress: number?, place: str
 	goalLabel.Text = text
 	player:SetAttribute("Meta", place)
 	local isReady = progress ~= nil and progress >= 1
+	-- Móvil: hay poco sitio, así que solo sale cuando hay algo que hacer ya
+	goalFrame.Visible = not isTouch or progress == nil and icon == "huevo" or isReady
 	goalLabel.TextColor3 = isReady and Ui.Colors.yellow or Color3.new(1, 1, 1)
 	if isReady ~= ready then
 		ready = isReady
@@ -377,9 +379,9 @@ local function displayToast(text: string, seconds: number)
 	toastOrder += 1
 	local frame = Ui.panel(toasts, bad and Ui.Colors.red or Ui.Colors.purple, 14, { Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = toastOrder })
 	Ui.outline(frame, 4)
-	Ui.new("UIPadding", frame, { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) })
+	Ui.new("UIPadding", frame, { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), PaddingTop = UDim.new(0, isTouch and 3 or 8), PaddingBottom = UDim.new(0, isTouch and 3 or 8) })
 	-- Textos largos: en dos líneas en vez de pisar los botones de la derecha (móvil pequeño)
-	local label = Ui.text(frame, text, { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.XY, TextScaled = false, TextSize = 22, TextWrapped = true })
+	local label = Ui.text(frame, text, { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.XY, TextScaled = false, TextSize = isTouch and 17 or 22, TextWrapped = true })
 	Ui.new("UISizeConstraint", label, { MaxSize = Vector2.new(toastMax - 36, 120) })
 	local item = { frame = frame, text = text, scale = Ui.new("UIScale", frame, { Scale = 0.3 }), hideAt = os.clock() + seconds }
 	table.insert(active, item)
@@ -400,7 +402,7 @@ local function showToast(text: string)
 		return
 	end
 	table.insert(queue, text)
-	if #queue > 8 then
+	if #queue > 3 then
 		table.remove(queue, 1) -- demasiados: los más viejos ya no importan
 	end
 end
@@ -411,7 +413,7 @@ task.spawn(function()
 			local text = table.remove(queue, 1)
 			player:SetAttribute("Aviso", true) -- los carteles grandes (Effects) esperan
 			-- Con cola, cada uno dura algo menos
-			local item = displayToast(text, #queue >= 2 and 2.2 or 3)
+			local item = displayToast(text, #queue >= 1 and 1.8 or 2.5)
 			while os.clock() < item.hideAt and not player:GetAttribute("Cine") do
 				task.wait(0.15)
 			end

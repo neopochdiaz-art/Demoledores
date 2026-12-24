@@ -300,9 +300,6 @@ local function onPlayerAdded(player: Player)
 			profile.starterGift = true
 			DataService.AddItems(player, Config.Consumables[1].id, 1)
 			ToolService.RefreshTools(player)
-			task.delay(3, function()
-				ReplicatedStorage.Remotes.Notify:FireClient(player, "🎁 ¡Regalo de bienvenida: 1 DINAMITA! Está en tu barra de abajo")
-			end)
 		end
 		task.spawn(function()
 			local character = player.Character or player.CharacterAdded:Wait()
@@ -409,21 +406,8 @@ StatService.OnRebirth(function(player: Player)
 		PetService.GiveEggs(player, best.id, count)
 		PetService.GiveLuck(player, 10 * 60)
 		task.spawn(DataService.Save, player) -- así sale enseguida en la clasificación mundial
-		local news = {}
-		for _, hammer in ipairs(Config.Hammers) do
-			if hammer.rebirths == profile.rebirths then
-				table.insert(news, hammer.name)
-			end
-		end
 		task.delay(4, function()
 			ReplicatedStorage.Remotes.Notify:FireClient(player, "🎁 Premio de rebirth: " .. count .. " × " .. best.name .. " y 10 min de SUERTE")
-			if profile.rebirths == 1 then
-				ReplicatedStorage.Remotes.Notify:FireClient(player, "🔓 ¡Piso de rebirth abierto! Sube por la escalera de la TIENDA")
-			end
-			if #news > 0 then
-				ReplicatedStorage.Remotes.Notify:FireClient(player, "🔨 ¡Nuevo en la TIENDA: " .. table.concat(news, " y ") .. "!")
-			end
-			ReplicatedStorage.Remotes.Notify:FireClient(player, "⚠️ Edificios x" .. Config.RebirthHardness(profile.rebirths) .. " más duros: ¡entrena FUERZA en el GIMNASIO!")
 		end)
 	end
 end)

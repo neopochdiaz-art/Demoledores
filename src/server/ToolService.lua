@@ -49,11 +49,7 @@ local function rewardBlocks(player: Player, broken: number, gold: number?)
 	local money = DataService.AddMoney(player, broken * blockMoney * multiplier * crew)
 	Remotes.Effects:FireClient(player, "combo", combo.count, multiplier, money)
 
-	-- ¿Nuevo récord de combo? Se avisa una vez por combo, a partir de 10
-	if DataService.SetBestCombo(player, combo.count) and combo.count >= 10 and not combo.announced then
-		combo.announced = true
-		Remotes.Notify:FireClient(player, "🏆 ¡Nuevo récord de combo!")
-	end
+	DataService.SetBestCombo(player, combo.count)
 end
 
 -- Premio del cofre de obra: dinero o explosivos. Devuelve el texto para el jugador.
@@ -818,7 +814,9 @@ function ToolService.Start()
 	BuildingService.SetChestHandler(rewardChest)
 	Remotes.BuyTool.OnServerInvoke = function(player, toolId, count)
 		local ok, message = ToolService.Buy(player, toolId, count)
-		Remotes.Notify:FireClient(player, message)
+		if not ok then
+			Remotes.Notify:FireClient(player, message) -- si sale bien, ya se ve la celebración
+		end
 		Remotes.Effects:FireClient(player, ok and "buy" or "nobuy", toolId)
 		return ok, message
 	end

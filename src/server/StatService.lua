@@ -111,7 +111,6 @@ local function onRebirth(player: Player)
 	end
 	local profile = DataService.Get(player)
 	local text = "🔁 ¡Rebirth " .. profile.rebirths .. "! Ahora ganas x" .. Config.MoneyMultiplier(profile.rebirths) .. " de dinero"
-	Remotes.Notify:FireClient(player, text)
 	Remotes.Effects:FireClient(player, "rebirth", profile.rebirths)
 	return true, text
 end

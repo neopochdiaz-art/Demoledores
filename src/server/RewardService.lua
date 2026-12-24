@@ -63,31 +63,9 @@ local function playedSeconds(player: Player, profile): number
 	return profile.giftSeconds
 end
 
--- Qué trae el regalo de mañana (si mantienes la racha), con iconos y cantidades
-local function tomorrowText(player: Player, profile): string
-	local prize, bonus = Config.DailyPrize(profile.dailyStreak + 1)
-	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
-	local parts = { "💰 " .. Config.FormatMoney(math.floor(prize.share * contract.reward * bonus * DataService.GetMoneyMultiplier(player) + 0.5)) .. " $" }
-	for id, count in pairs(prize.items or {}) do
-		local cfg = Config.GetTool(id)
-		if cfg then
-			table.insert(parts, (cfg.emoji or "") .. " " .. cfg.name .. " x" .. math.floor(count * bonus + 0.5))
-		end
-	end
-	if prize.eggs then
-		table.insert(parts, "🥚 Huevos x" .. math.floor(prize.eggs * bonus + 0.5))
-	end
-	if prize.luck then
-		table.insert(parts, "🍀 " .. math.floor(prize.luck * bonus) .. " min de suerte")
-	end
-	return table.concat(parts, " · ")
-end
-
-local tomorrowAnnounced = setmetatable({}, { __mode = "k" })
-local announced = setmetatable({}, { __mode = "k" })
-
 -- Pone los atributos que ve la interfaz
 local announceHammer: (Player) -> ()
+local watching = setmetatable({}, { __mode = "k" }) -- ya se le avisará del mazo por jugar
 
 function RewardService.Sync(player: Player)
 	local profile = DataService.Get(player)
@@ -112,18 +90,6 @@ function RewardService.Sync(player: Player)
 	player:SetAttribute("GymReps", profile.gymReps)
 	player:SetAttribute("GymStreak", profile.gymDay >= day - 1 and profile.gymStreak or 0)
 	player:SetAttribute("GymDone", profile.gymDay == day)
-	-- Al entrar, si tiene el regalo diario sin recoger, se lo recordamos
-	if profile.dailyDay < day and not announced[player] then
-		announced[player] = true
-		task.delay(8, function()
-			while player.Parent and not Config.ButtonOpen(player, "regalo") do
-				task.wait(5) -- quien empieza aún no tiene el botón REGALOS: se le dice cuando sale
-			end
-			if player.Parent and player:GetAttribute("DailyReady") then
-				Remotes.Notify:FireClient(player, "🎁 ¡Tu regalo diario te espera! Día " .. streak + 1 .. " de tu racha → REGALOS")
-			end
-		end)
-	end
 	local claimed = {}
 	for index in pairs(profile.gifts) do
 		table.insert(claimed, index)
@@ -131,16 +97,9 @@ function RewardService.Sync(player: Player)
 	player:SetAttribute("RegalosCobrados", table.concat(claimed, ","))
 	player:SetAttribute("PackInicio", profile.codes["#Inicio"] == true) -- ya ha comprado el pack de inicio
 	player:SetAttribute("OfertaVista", profile.codes["#OfertaVista"] == true)
-	-- A los 10 minutos de jugar, si ya ha cogido el de hoy, un aviso (una vez) de lo que trae mañana
-	if not tomorrowAnnounced[player] then
-		tomorrowAnnounced[player] = true
+	if not watching[player] then
+		watching[player] = true
 		task.spawn(announceHammer, player)
-		task.delay(600, function()
-			local now = DataService.Get(player)
-			if player.Parent and now and now.dailyDay >= today() then
-				Remotes.Notify:FireClient(player, "📅 Mañana te espera: " .. tomorrowText(player, now) .. " · ¡no pierdas la racha!")
-			end
-		end)
 	end
 end
 
@@ -189,7 +148,6 @@ local function claimDaily(player: Player)
 	Remotes.Effects:FireClient(player, "buy")
 	local message = "🎁 Regalo del día " .. profile.dailyStreak .. ": " .. text
 	Remotes.Notify:FireClient(player, message)
-	Remotes.Notify:FireClient(player, "📅 Mañana te espera: " .. tomorrowText(player, profile))
 	task.spawn(DataService.Save, player)
 	return true, message
 end
@@ -217,7 +175,6 @@ local function claimGift(player: Player, index)
 		if refreshTools then
 			refreshTools(player)
 		end
-		text = "🔨 " .. hammer.name
 	end
 	if gift.eggs then
 		local egg = Pets.GiftEgg(contract.reward)
@@ -230,13 +187,16 @@ local function claimGift(player: Player, index)
 	end
 	DataService.MarkChanged(player)
 	RewardService.Sync(player)
-	Remotes.Effects:FireClient(player, "buy")
-	Remotes.Notify:FireClient(player, "🎁 ¡Regalo! " .. text)
+	if hammer then
+		Remotes.Effects:FireClient(player, "buy", hammer.id) -- "¡MAZO NUEVO!"
+	else
+		Remotes.Effects:FireClient(player, "buy")
+		Remotes.Notify:FireClient(player, "🎁 ¡Regalo! " .. text)
+	end
 	return true
 end
 
--- Anima a quedarse hasta el mazo gratis: un aviso al principio, otro cuando falta poco y otro
--- cuando ya está. Quien ya lo tiene no ve ninguno.
+-- Un solo aviso: cuando el mazo gratis por jugar ya está (la cuenta atrás se ve en REGALOS)
 function announceHammer(player: Player)
 	local index, gift
 	for i, item in ipairs(Config.PlayGifts) do
@@ -245,24 +205,14 @@ function announceHammer(player: Player)
 		end
 	end
 	local hammer = gift and Config.GetTool(gift.hammer)
-	local told = 0
 	while hammer and player.Parent do
 		task.wait(5)
 		local profile = DataService.Get(player)
 		if profile and profile.tools[hammer.id] then
 			return
-		elseif profile and Config.ButtonOpen(player, "regalo") then
-			local left = gift.minutes * 60 - playedSeconds(player, profile)
-			if left <= 0 and not profile.gifts[index] then
-				Remotes.Notify:FireClient(player, "🎁 ¡Tu " .. hammer.name .. " GRATIS ya está! Cógelo en REGALOS")
-				return
-			elseif left <= 120 and left > 0 and told < 2 then
-				told = 2
-				Remotes.Notify:FireClient(player, "⏰ ¡Solo 2 minutos más y el " .. hammer.name .. " es tuyo!")
-			elseif left > 120 and told < 1 then
-				told = 1
-				Remotes.Notify:FireClient(player, "⏰ Juega " .. gift.minutes .. " minutos y llévate GRATIS el " .. hammer.name)
-			end
+		elseif profile and Config.ButtonOpen(player, "regalo") and playedSeconds(player, profile) >= gift.minutes * 60 and not profile.gifts[index] then
+			Remotes.Notify:FireClient(player, "🎁 ¡Tu " .. hammer.name .. " GRATIS ya está! Cógelo en REGALOS")
+			return
 		end
 	end
 end
