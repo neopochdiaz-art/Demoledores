@@ -120,7 +120,7 @@ do
 	-- Esta ficha es más baja que la de la tienda: todo un poco más junto
 	Ui.new("UIScale", panel.frame, { Scale = 0.9 })
 	local empty = Ui.text(page, "Aún no tienes huevos.\n¡Ve a la MONTAÑA DE HUEVOS, en el centro del mapa!", { Size = UDim2.new(0.8, 0, 0, 70), Position = UDim2.new(0.1, 0, 0.2, 0) })
-	local travel = Ui.button(page, "IR A LA TIENDA", Ui.Colors.pink, { Size = UDim2.fromOffset(280, 60), Position = UDim2.new(0.5, -140, 0.44, 0) }, function()
+	local travel = Ui.button(page, "IR A LA MONTAÑA", Ui.Colors.pink, { Size = UDim2.fromOffset(280, 60), Position = UDim2.new(0.5, -140, 0.44, 0) }, function()
 		window.close()
 		Remotes:WaitForChild("Teleport"):FireServer("pets")
 	end)
@@ -141,6 +141,9 @@ do
 		Hatch.hide()
 		opening = false
 		window.open() -- vuelve al inventario para seguir abriendo
+		-- (mientras se abría, la ventana estaba escondida y no se enteró de los cambios:
+		-- sin esto seguía enseñando el huevo que ya no tienes)
+		refresh()
 	end
 	local function bestCount(): number
 		return Config.HasPass(player, "Huevos") and Pets.OpenWithPass or Pets.OpenAtOnce
