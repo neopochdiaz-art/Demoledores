@@ -219,7 +219,7 @@ local function band(): (number, number, number)
 		return place.X, place.Y, place.Z
 	end
 	local size = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 360)
-	return size.X / 2, math.min(320, size.X * 0.4), size.Y * 0.27
+	return size.X / 2, math.min(320, size.X * 0.4), size.Y * 0.15
 end
 
 local comboLabel = makeLabel({
@@ -265,8 +265,10 @@ local function showCombo(count: number, multiplier: number, money: number)
 	if isTouch then
 		if player:GetAttribute("Aviso") or player:GetAttribute("Cartel") then
 			comboLabel.Visible = false
+			player:SetAttribute("ComboVisible", nil)
 			return
 		end
+		player:SetAttribute("ComboVisible", true) -- Hud esconde el objetivo: es el mismo sitio
 		local x, _, y = band()
 		comboLabel.Position = UDim2.fromOffset(x, y + 14)
 	end
@@ -284,6 +286,7 @@ local function showCombo(count: number, multiplier: number, money: number)
 	task.delay(Config.Combo.Window, function()
 		if comboToken == myToken then
 			comboLabel.Visible = false
+			player:SetAttribute("ComboVisible", nil)
 		end
 	end)
 end
@@ -547,7 +550,7 @@ local function celebrate(center: Vector3, name: string, reward: number, far: boo
 	playSound(p, Config.Sounds.Win, 0.9, 1)
 	addShake(2, center)
 
-	-- Cartel gigante. En el móvil, más pequeño y abajo, como el título de las cinemáticas; y si
+	-- Cartel gigante. En el móvil, más pequeño y encima de la barra de herramientas; y si
 	-- estás lejos (sin cinemática), en la tira de arriba
 	if isTouch and far then
 		bannerFreeAt = os.clock()
@@ -555,7 +558,7 @@ local function celebrate(center: Vector3, name: string, reward: number, far: boo
 		return
 	end
 	local size = fit() * (isTouch and 0.75 or 1)
-	local height = isTouch and 0.76 or size < 1 and 0.54 or 0.4
+	local height = isTouch and 0.58 or size < 1 and 0.54 or 0.4
 	local banner = makeLabel({
 		Size = UDim2.fromOffset(600, 110),
 		Position = UDim2.fromScale(0.5, height),
@@ -984,14 +987,14 @@ local function firstBreak(position: Vector3, part: BasePart, attachment: Attachm
 	playSound(part, Config.Sounds.Sparkle, 0.7, 1.2)
 	local label = makeLabel({
 		Size = UDim2.fromOffset(460, 110),
-		Position = UDim2.fromScale(0.5, 0.36),
+		Position = UDim2.fromScale(0.5, isTouch and 0.58 or 0.36),
 		Rotation = -6,
 		Text = "¡CRAAAC!",
 	})
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.2
 	scale.Parent = label
-	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit() }):Play()
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit() * (isTouch and 0.7 or 1) }):Play()
 	TweenService:Create(label, TweenInfo.new(0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.9), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	Debris:AddItem(label, 1.4)
 end

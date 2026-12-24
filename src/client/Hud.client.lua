@@ -62,14 +62,17 @@ local function showGain(amount: number)
 		if total <= 0 then
 			return
 		end
+		if isTouch then
+			return -- caería encima del contrato: basta con las monedas y el contador
+		end
 		local float = Ui.text(gui, "+" .. Ui.short(total) .. " $", {
 			Size = UDim2.fromOffset(150, 28),
-			Position = moneyPill.Position + UDim2.fromOffset(isTouch and 10 or 60, isTouch and 44 or -18),
+			Position = moneyPill.Position + UDim2.fromOffset(60, -18),
 			Font = Ui.TITLE,
 			TextColor3 = Color3.fromRGB(140, 255, 110),
 			ZIndex = 5,
 		})
-		TweenService:Create(float, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = float.Position - UDim2.fromOffset(0, isTouch and -26 or 34), TextTransparency = 1 }):Play()
+		TweenService:Create(float, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = float.Position - UDim2.fromOffset(0, 34), TextTransparency = 1 }):Play()
 		TweenService:Create(float:FindFirstChildOfClass("UIStroke"), TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
 		task.delay(1, float.Destroy, float)
 	end)
@@ -129,6 +132,18 @@ local goalFill = Ui.new("Frame", goalTrack, { Size = UDim2.fromScale(0, 1), Back
 local goalGlow = Ui.new("UIStroke", goalFrame, { Color = Ui.Colors.yellow, Thickness = 3, Transparency = 1 })
 local goalPulse = TweenService:Create(goalGlow, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.1 })
 local shownIcon, ready = nil, false
+-- Móvil: el objetivo comparte sitio (pegado al contrato) con los avisos, los carteles pequeños
+-- (Effects) y el combo, para que el centro quede libre: mientras sale uno, se esconde
+local goalWanted = true
+local function bandBusy(): boolean
+	return isTouch and (player:GetAttribute("Aviso") or player:GetAttribute("Cartel") or player:GetAttribute("AvisoFijo")) == true
+end
+local function refreshGoal()
+	goalFrame.Visible = goalWanted and not player:GetAttribute("Cine") and not bandBusy() and not (isTouch and player:GetAttribute("ComboVisible"))
+end
+for _, name in ipairs({ "Aviso", "Cartel", "AvisoFijo", "ComboVisible" }) do
+	player:GetAttributeChangedSignal(name):Connect(refreshGoal)
+end
 -- place: el sitio al que te conviene ir YA. Solo entonces el aviso brilla en dorado y sale
 -- la columna de luz en el mapa (Vida.client.lua). El resto del tiempo es discreto.
 local function setGoal(icon: string, text: string, progress: number?, place: string?)
@@ -136,7 +151,8 @@ local function setGoal(icon: string, text: string, progress: number?, place: str
 	player:SetAttribute("Meta", place)
 	local isReady = progress ~= nil and progress >= 1
 	-- Móvil: hay poco sitio, así que solo sale cuando hay algo que hacer ya
-	goalFrame.Visible = not isTouch or progress == nil and icon == "huevo" or isReady
+	goalWanted = not isTouch or progress == nil and icon == "huevo" or isReady
+	refreshGoal()
 	goalLabel.TextColor3 = isReady and Ui.Colors.yellow or Color3.new(1, 1, 1)
 	if isReady ~= ready then
 		ready = isReady
@@ -281,7 +297,7 @@ local function eventPill(icon: string, order: number, refresh: (number) -> (bool
 			pill.BackgroundColor3 = active and Color3.fromRGB(190, 60, 160) or Color3.fromRGB(30, 28, 66)
 			scale.Scale = active and 1 + (left % 2) * 0.08 or 1 -- late mientras dura
 			if isTouch then
-				pill.Visible = active and not player:GetAttribute("Cine") and Config.ButtonOpen(player, "eventos")
+				pill.Visible = active and not bandBusy() and not player:GetAttribute("Cine") and Config.ButtonOpen(player, "eventos")
 			end
 			task.wait(0.5)
 		end
@@ -307,7 +323,7 @@ end)
 local toastGui = Ui.new("ScreenGui", nil, { Name = "DemoledoresAvisos", DisplayOrder = 10, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 Ui.fit(toastGui)
 toastGui.Parent = gui.Parent
-local toasts = Ui.new("Frame", toastGui, { Size = UDim2.fromOffset(600, 170), Position = isTouch and topCenter(600, 134) or UDim2.new(0.5, -300, 0, 156), BackgroundTransparency = 1 })
+local toasts = Ui.new("Frame", toastGui, { Size = UDim2.fromOffset(600, 170), Position = isTouch and topCenter(600, 72) or UDim2.new(0.5, -300, 0, 156), BackgroundTransparency = 1 })
 Ui.new("UIListLayout", toasts, { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder })
 local toastOrder = 0
 -- Móvil: los avisos van en el hueco entre los iconos de la izquierda y los de la derecha
@@ -340,9 +356,9 @@ if isTouch then
 		local center = (left + right) / 2 / s
 		toastMax = width
 		toasts.Size = UDim2.fromOffset(width, 170)
-		toasts.Position = UDim2.fromOffset(center - width / 2, 134)
+		toasts.Position = UDim2.fromOffset(center - width / 2, 72)
 		player:SetAttribute("AvisosBanda", Vector2.new(center, width))
-		player:SetAttribute("AvisosPx", Vector3.new(center * s, width * s, 134 * s)) -- en píxeles, para Effects
+		player:SetAttribute("AvisosPx", Vector3.new(center * s, width * s, 72 * s)) -- en píxeles, para Effects
 	end
 	task.spawn(function()
 		for _ = 1, 8 do
@@ -551,7 +567,7 @@ player:GetAttributeChangedSignal("Cine"):Connect(function()
 	if not isTouch then
 		autoButton.button.Visible = show and Config.ButtonOpen(player, "auto")
 	end
-	goalFrame.Visible = show
+	refreshGoal()
 	-- En la de la tienda, nada: taparía los mazos y a Paco
 	local tour = player:GetAttribute("Cine") == "tienda"
 	moneyPill.Visible = not tour

@@ -59,7 +59,7 @@ Ui.fit(gui) -- mismo tamaño y sitio que los avisos (Hud), también en el móvil
 local banner = Ui.panel(gui, Ui.Colors.orange, 18, {
 	AnchorPoint = Vector2.new(0.5, 0),
 	Size = UDim2.fromOffset(440, 84),
-	Position = Ui.isTouch and UDim2.new(0.4, 190, 0, 134) or UDim2.new(0.5, 0, 0, 156),
+	Position = Ui.isTouch and UDim2.new(0.4, 190, 0, 72) or UDim2.new(0.5, 0, 0, 156),
 })
 Ui.outline(banner, 4)
 Ui.icon(banner, "mazo", { Size = UDim2.fromOffset(68, 68), Position = UDim2.fromOffset(8, 8) }, true)
@@ -71,9 +71,9 @@ TweenService:Create(pop, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDi
 local function fitBanner()
 	local band = player:GetAttribute("AvisosBanda")
 	if Ui.isTouch and typeof(band) == "Vector2" then
-		banner.Position = UDim2.fromOffset(band.X, 134)
+		banner.Position = UDim2.fromOffset(band.X, 72)
 		task.delay(0.45, function()
-			pop.Scale = math.min(1, band.Y / 440)
+			pop.Scale = math.min(0.75, band.Y / 440)
 		end)
 	end
 end
