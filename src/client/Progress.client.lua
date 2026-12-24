@@ -410,6 +410,8 @@ local function refreshGifts()
 		end
 		if hammer then
 			item.text.Text = Config.GetTool(item.gift.hammer).name
+		elseif item.gift.hammer and claimed[i] then
+			item.text.Text = "" -- ya cogido: hoy pudo ser el mazo o el dinero
 		elseif item.gift.share then
 			item.text.Text = "+" .. Ui.short(item.gift.share * contract.reward * multiplier) .. " $"
 		end
@@ -431,16 +433,38 @@ player.AttributeChanged:Connect(function(name)
 end)
 
 -- El regalo del día se abre solo al entrar (una vez por día). Espera a que no haya ninguna
--- cinemática, cartel ni ventana. Quien empieza lo ve al salir el botón REGALOS, después de
--- su primer edificio: antes taparía la pantalla justo cuando aprende a jugar.
+-- cinemática, cartel ni ventana. En su primera partida, después de 3 edificios (hasta entonces,
+-- solo la bolita roja): antes taparía la pantalla justo cuando aprende a jugar.
+-- Tampoco justo cuando se derrumba tu edificio o sale el nuevo contrato (sin cinemática
+-- desde el segundo edificio): se vería la ventana encima del derrumbe
+local lastCollapse = 0
+local almostDown = false -- la barra ya está casi llena: el derrumbe está a punto de llegar
+local almostAt = 0 -- (si deja de golpear, a los 12 s ya no espera más)
+Remotes:WaitForChild("Effects").OnClientEvent:Connect(function(kind)
+	if kind == "complete" or kind == "newcontract" then
+		lastCollapse = os.clock()
+	end
+end)
+Remotes:WaitForChild("BuildingProgress").OnClientEvent:Connect(function(_, percent)
+	almostDown = type(percent) == "number" and percent / Config.Demolition.CompletePercent >= 0.85
+	if almostDown then
+		almostAt = os.clock()
+	end
+end)
 task.spawn(function()
 	local calm = 0
+	while player:GetAttribute("DailyReady") == nil do
+		task.wait(0.5) -- aún no han llegado sus datos
+	end
+	local firstGame = Config.IsNewcomer(player)
 	while true do
 		task.wait(0.5)
 		local hatching = player.PlayerGui:FindFirstChild("DemoledoresHuevo") -- abriendo un huevo
 		local free = player:GetAttribute("DailyReady") == true
+			and os.clock() - lastCollapse > 5
+			and not (almostDown and os.clock() - almostAt < 12)
 			and Config.ButtonOpen(player, "regalo")
-			and not Config.IsNewcomer(player)
+			and not (firstGame and (player:GetAttribute("Level") or 1) < 4)
 			and not Ui.windowOpen()
 			and not player:GetAttribute("Cine")
 			and not player:GetAttribute("AvisoFijo")

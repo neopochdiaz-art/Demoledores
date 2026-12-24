@@ -250,9 +250,11 @@ local function showCombo(count: number, multiplier: number, money: number)
 	comboLabel.Text = "COMBO " .. count .. (multiplier > 1 and ("  x" .. multiplier) or "")
 	comboLabel.TextColor3 = MULTIPLIER_COLORS[math.clamp(multiplier, 1, #MULTIPLIER_COLORS)]
 	comboLabel.Visible = true
-	comboScale.Scale = 1.4
+	-- En el móvil, más pequeño: no tapa al personaje ni al edificio
+	local size = fit()
+	comboScale.Scale = 1.4 * size
 	TweenService:Create(comboScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Scale = 1,
+		Scale = size,
 	}):Play()
 	comboToken += 1
 	local myToken = comboToken
@@ -1042,6 +1044,12 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			Acceleration = Vector3.new(0, -20, 0),
 		}, 60)
 		playSound(p, Config.Sounds.Sparkle, 1, 1)
+		-- El letrero, solo para quien lo rompe y quien está cerca: con 8 jugadores, los bloques
+		-- dorados de otras obras te taparían la pantalla una y otra vez
+		local camera = workspace.CurrentCamera
+		if who ~= Players.LocalPlayer.DisplayName and camera and (camera.CFrame.Position - position).Magnitude > 90 then
+			return
+		end
 		local label = makeLabel({
 			Size = UDim2.fromOffset(520, 50),
 			Position = UDim2.fromScale(0.5, 0.44), -- más arriba que el dinero, para no pisarlo

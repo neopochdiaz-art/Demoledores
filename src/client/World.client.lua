@@ -19,6 +19,8 @@ local world = workspace:WaitForChild("Mundo")
 local models = ReplicatedStorage:WaitForChild("Modelos")
 local characters = ReplicatedStorage:WaitForChild("Personas")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+-- Móvil: los bocadillos de los obreros, más pequeños y menos a menudo
+local smallScreen = game:GetService("UserInputService").TouchEnabled
 for _, model in ipairs(characters:GetChildren()) do
 	Config.FixHelmet(model)
 end
@@ -289,7 +291,8 @@ local function addPerson(worker: boolean, info)
 	if worker then
 		-- Bocadillo: de vez en cuando suelta una frase, si hay un jugador cerca
 		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromOffset(200, 36)
+		-- En el móvil, más pequeño: la pantalla es poca
+		gui.Size = if smallScreen then UDim2.fromOffset(140, 26) else UDim2.fromOffset(200, 36)
 		gui.StudsOffset = Vector3.new(0, 2.2, 0)
 		gui.Enabled = false
 		gui.Parent = character.Head
@@ -374,7 +377,7 @@ local function updatePeople(dt: number, characterPosition: Vector3?)
 			if person.talking and (now > person.quietAt or not near) then
 				person.talking = false
 				person.bubble.Enabled = false
-				person.nextTalk = now + random:NextNumber(5, 12)
+				person.nextTalk = now + (if smallScreen then random:NextNumber(15, 30) else random:NextNumber(5, 12))
 			elseif near and not person.talking and now > person.nextTalk then
 				person.talking = true
 				person.quietAt = now + 4

@@ -353,7 +353,6 @@ function RewardService.Start(refresh: (Player) -> ())
 	offerSeen.Parent = Remotes
 	Players.PlayerRemoving:Connect(function(player)
 		lastCode[player] = nil
-		announced[player] = nil
 	end)
 	-- A medianoche (UTC) el regalo vuelve a estar listo
 	task.spawn(function()
