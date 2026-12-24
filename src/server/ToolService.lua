@@ -516,6 +516,7 @@ function ToolService.RefreshTools(player: Player)
 
 	local containers = { player:FindFirstChild("StarterGear"), player:FindFirstChild("Backpack"), player.Character }
 	local found = {} -- found[container][toolId] = true
+	local handEmptied = false -- llevaba en la mano un mazo que ya no toca (ha comprado otro)
 	for i = 1, 3 do
 		found[i] = {}
 		local container = containers[i]
@@ -527,6 +528,10 @@ function ToolService.RefreshTools(player: Player)
 						found[i][id] = true
 						child.Name = wanted[id]
 					else
+						if i == 3 then
+							local old = Config.GetTool(id)
+							handEmptied = handEmptied or (old ~= nil and old.kind == "hammer")
+						end
 						child:Destroy()
 					end
 				end
@@ -546,6 +551,11 @@ function ToolService.RefreshTools(player: Player)
 			local tool = createTool(cfg)
 			tool.Name = name
 			tool.Parent = containers[2]
+			-- El mazo nuevo, directamente a la mano (si no, se queda con las manos vacías)
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if handEmptied and hammer and id == hammer.id and humanoid then
+				humanoid:EquipTool(tool)
+			end
 		end
 	end
 end
@@ -630,6 +640,31 @@ local function onSwing(player: Player, target)
 		end
 		result = result or first
 	end
+	-- Por un hueco (la puerta, una ventana) el rayo no toca nada a su alcance: un rayo
+	-- "gordo" pilla el marco o la pared de al lado
+	if not result and not cfg.explosive then
+		local sweep = workspace:Spherecast(origin, 2, direction * cfg.range, params)
+		if sweep and BuildingService.IsAlive(sweep.Instance) then
+			result = sweep
+		elseif workspace:Raycast(origin, direction * (cfg.range + 12), params) then
+			-- Apunta a su obra, justo más allá del alcance (un hueco grande): el golpe va al
+			-- bloque entero más cercano al punto hasta donde llega el mazo
+			local reach = origin + direction * cfg.range
+			local overlap = OverlapParams.new()
+			overlap.FilterType = Enum.RaycastFilterType.Include
+			overlap.FilterDescendantsInstances = { BuildingService.GetFolder() }
+			local best, bestDistance = nil, math.huge
+			for _, part in ipairs(workspace:GetPartBoundsInRadius(reach, 6, overlap)) do
+				local distance = (part.Position - reach).Magnitude
+				if distance < bestDistance and BuildingService.IsAlive(part) and (part.Position - origin).Magnitude <= cfg.range + 2 then
+					best, bestDistance = part, distance
+				end
+			end
+			if best then
+				result = { Instance = best, Position = best.Position }
+			end
+		end
+	end
 	-- Ayuda a apuntar: si da en el suelo de la obra, en un hueco o en un escombro, el golpe
 	-- va al bloque entero más cercano (a unos pasos). Así cada clic hace algo.
 	local hitPosition = result and result.Position
@@ -648,6 +683,8 @@ local function onSwing(player: Player, target)
 		end
 		if best then
 			hitPosition = best.Position
+		else
+			result = nil -- no hay nada que romper cerca: cuenta como fallo (y avisa si está lejos)
 		end
 	end
 	if not result then
@@ -657,8 +694,15 @@ local function onSwing(player: Player, target)
 		local overlap = OverlapParams.new()
 		overlap.FilterType = Enum.RaycastFilterType.Include
 		overlap.FilterDescendantsInstances = { BuildingService.GetFolder() }
-		overlap.MaxParts = 1
-		if cfg.kind == "hammer" and typeof(center) == "Vector3" and #workspace:GetPartBoundsInRadius(origin, cfg.range, overlap) == 0 then
+		-- (los cimientos y los escombros no cuentan: lo que queda por romper está lejos)
+		local nearAlive = false
+		for _, part in ipairs(workspace:GetPartBoundsInRadius(origin, cfg.range, overlap)) do
+			if BuildingService.IsAlive(part) then
+				nearAlive = true
+				break
+			end
+		end
+		if cfg.kind == "hammer" and typeof(center) == "Vector3" and not nearAlive then
 			local away = (if far then far.Position else target) - center
 			if math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize and now - (farWarned[player] or 0) > 4 then
 				farWarned[player] = now

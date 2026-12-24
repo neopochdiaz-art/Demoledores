@@ -247,6 +247,31 @@ local function inFrontOfBuilding(player: Player): CFrame?
 	return target
 end
 
+-- Contrato nuevo: si el edificio nuevo (más grande) aparece encima del jugador, que no se
+-- quede encerrado dentro: sale delante de la fachada
+local function outOfNewBuilding(building: Instance)
+	task.wait(0.5) -- a que tenga sus piezas
+	if not building.Parent or not building:IsA("Model") then
+		return
+	end
+	local box, size = building:GetBoundingBox()
+	for _, player in ipairs(Players:GetPlayers()) do
+		local center = player:GetAttribute("PlotCenter")
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and typeof(center) == "Vector3" then
+			local away = box.Position - center
+			local inside = box:PointToObjectSpace(root.Position)
+			if math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize
+				and math.abs(inside.X) < size.X / 2 + 1 and math.abs(inside.Z) < size.Z / 2 + 1 then
+				local target = inFrontOfBuilding(player)
+				if target then
+					player.Character:PivotTo(target)
+				end
+			end
+		end
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	local profile = DataService.Load(player)
 	if not profile then
@@ -346,6 +371,7 @@ Players.PlayerRemoving:Connect(function(player)
 	BuildingService.ReleasePlot(player)
 end)
 BuildingService.Start()
+BuildingService.GetFolder().ChildAdded:Connect(outOfNewBuilding)
 ToolService.Start()
 ShopService.Start()
 LeaderboardService.Start()
