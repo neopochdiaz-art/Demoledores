@@ -87,6 +87,7 @@ local function refresh(owner: Player, root: BasePart)
 				speed = 0,
 				still = 0, -- segundos parada
 				trick = 0, -- momento en que empezó su última pirueta
+				move = #pets, -- cuál toca: van cambiando
 			})
 		end
 	end
@@ -112,6 +113,14 @@ RunService.RenderStepped:Connect(function(dt: number)
 			continue
 		end
 		refresh(owner, root)
+		-- Las de otros jugadores, si están lejos, se mueven a la mitad de fotogramas
+		local crew = followers[owner]
+		crew.waited = (crew.waited or 0) + dt
+		if owner ~= player and (root.Position - camera.CFrame.Position).Magnitude > 60 and crew.waited < 1 / 28 then
+			continue
+		end
+		local dt = crew.waited
+		crew.waited = 0
 		local floor = root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
 		for i, pet in ipairs(followers[owner].pets) do
 			local goal = (root.CFrame * CFrame.new(SLOTS[i] or SLOTS[1])).Position
@@ -140,10 +149,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 				lift = math.abs(math.sin(hop)) * 0.85 * pet.speed + (1 + math.sin(t * 3 + i)) * 0.06 * (1 - pet.speed)
 				tilt = math.cos(hop) * 0.16 * pet.speed
 			end
-			-- Parada un rato: de vez en cuando da un saltito con una vuelta entera (cada una a su ritmo)
+			-- Parada un rato, hace una gracia (cada una a su ritmo): salto con vuelta, voltereta o baile
 			pet.still = pet.speed < 0.1 and pet.still + dt or 0
 			if pet.still > 2 and t - pet.trick > 5 + (i % 3) * 1.3 then
 				pet.trick = t
+				pet.move = pet.move % 3 + 1
 				-- Las que brillan sueltan un puñado de chispas al hacer la pirueta
 				for _, item in ipairs(pet.model.PrimaryPart:GetChildren()) do
 					if item:IsA("ParticleEmitter") then
@@ -151,14 +161,23 @@ RunService.RenderStepped:Connect(function(dt: number)
 					end
 				end
 			end
-			local spin = 0
-			local k = (t - pet.trick) / 0.7
+			local spin, sway = 0, 0
+			local k = (t - pet.trick) / (pet.move == 3 and 1.4 or 0.75)
 			if k < 1 and pet.still > 0 then
-				spin = k * math.pi * 2
-				lift += math.sin(k * math.pi) * 1.3
+				local smooth = k * k * (3 - 2 * k)
+				if pet.move == 1 then
+					spin = smooth * math.pi * 2
+					lift += math.sin(k * math.pi) * 1.3
+				elseif pet.move == 2 then
+					tilt += smooth * math.pi * 2
+					lift += math.sin(k * math.pi) * 2
+				else
+					sway = math.sin(k * math.pi * 6) * 0.3 * math.sin(k * math.pi)
+					lift += math.abs(math.sin(k * math.pi * 6)) * 0.35
+				end
 			end
 			local wobble = pet.rig.flies and CFrame.new(math.sin(t * 1.3 + i) * 0.5 * (1 - pet.speed), 0, 0) or CFrame.identity
-			PetModels.Animate(pet.rig, CFrame.lookAlong(pet.position + Vector3.new(0, lift, 0), pet.look) * wobble * CFrame.Angles(tilt, spin, 0), t + i * 0.7, pet.speed)
+			PetModels.Animate(pet.rig, CFrame.lookAlong(pet.position + Vector3.new(0, lift, 0), pet.look) * wobble * CFrame.Angles(tilt, spin, sway), t + i * 0.7, pet.speed)
 		end
 	end
 end)

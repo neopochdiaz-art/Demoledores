@@ -713,14 +713,21 @@ end
 ------------------------------------------------------------------
 
 -- Lista de piezas con su sitio, para moverlas todas de golpe con BulkMoveTo
+-- Qué piezas mueve la cabeza: todo lo que está por encima del cuello, menos esto
+local NOT_HEAD = { Raiz = true, Cuerpo = true, Tripa = true, AlaI = true, AlaD = true, Cola = true, Brazo = true, Collar = true, Placa = true, Bufanda = true, AroLuz = true, Orbe = true, Anillo = true, Pecho = true, Nucleo = true, Disco = true }
+
 function PetModels.Rig(model: Model)
-	local rig = { parts = {}, offsets = {}, names = {}, cframes = {}, scale = model:GetScale(), flies = model:GetAttribute("Vuela"), rainbow = model:GetAttribute("Arcoiris"), nextColor = 0 }
+	local head = model:FindFirstChild("Cabeza") ~= nil -- las que son todo cuerpo no giran la cabeza
+	local rig = { heads = {}, sides = {}, parts = {}, offsets = {}, names = {}, cframes = {}, scale = model:GetScale(), flies = model:GetAttribute("Vuela"), rainbow = model:GetAttribute("Arcoiris"), nextColor = 0 }
 	local pivot = model:GetPivot()
 	for _, part in ipairs(model:GetChildren()) do
 		if part:IsA("BasePart") then
 			table.insert(rig.parts, part)
 			table.insert(rig.offsets, pivot:ToObjectSpace(part.CFrame))
 			table.insert(rig.names, part.Name)
+			local at = rig.offsets[#rig.offsets].Position / rig.scale
+			table.insert(rig.heads, head and at.Y > 0 and not NOT_HEAD[part.Name] and string.sub(part.Name, 1, 4) ~= "Pata")
+			table.insert(rig.sides, at.X < 0 and -1 or 1)
 		end
 	end
 	return rig
@@ -756,12 +763,31 @@ local function pose(rig, cf: CFrame, t: number, speed: number)
 		Orbe = CFrame.new(0, math.sin(t * 2) * 0.18 * s, 0) * CFrame.Angles(0, t * 2.4, 0), -- las bolas de luz dan vueltas
 		Anillo = RING_TILT * CFrame.Angles(0, t * 1.6, 0) * RING_TILT:Inverse(),
 	}
+	-- La cabeza mira a los lados cuando está quieta y cabecea al andar
+	local calm = 1 - speed
+	local neck = hinge(V(0, -0.15, 0.1), CFrame.Angles(math.sin(t * 2.3) * 0.05 * calm + math.sin(t * 13) * 0.07 * speed, math.sin(t * 0.9) * 0.28 * calm, math.sin(t * 0.55) ^ 3 * 0.18 * calm))
+	-- Orejas: botan al andar y, quieta, dan un tironcito de vez en cuando
+	local ears, arms = {}, {}
+	for _, side in ipairs({ -1, 1 }) do
+		local twitch = math.max(0, math.sin(t * 1.7 + side)) ^ 24 * math.sin(t * 30) * 0.22 * calm
+		ears[side] = neck * hinge(V(side * 0.7, 1.35, 0), CFrame.Angles(0, 0, side * (math.sin(t * 13) * 0.14 * speed + twitch)))
+		arms[side] = hinge(V(side * 0.7, -0.3, 0), CFrame.Angles(side * step * 0.8 + math.sin(t * 2.3) * 0.08 * calm, 0, 0))
+	end
+	-- Parpadeo: los ojos se meten un instante dentro de la cabeza
+	local eyes = t % 3.4 < 0.11 and neck * CFrame.new(0, 0, 0.32 * s) or neck
+
 	if rig.rainbow and t > rig.nextColor then -- unas 8 veces por segundo
 		rig.nextColor = t + 0.12
 		PetModels.Rainbow(rig, t)
 	end
 	for i, offset in ipairs(rig.offsets) do
-		local turn = turns[rig.names[i]]
+		local name = rig.names[i]
+		local turn = turns[name]
+		if name == "Brazo" then
+			turn = arms[rig.sides[i]]
+		elseif rig.heads[i] then
+			turn = name == "Oreja" and ears[rig.sides[i]] or name == "Ojo" and eyes or neck
+		end
 		rig.cframes[i] = turn and cf * turn * offset or cf * offset
 	end
 end
