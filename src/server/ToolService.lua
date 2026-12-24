@@ -619,6 +619,37 @@ local function onSwing(player: Player, target)
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { BuildingService.GetFolder() }
 	local result = workspace:Raycast(origin, direction * cfg.range, params)
+	-- Los escombros, los trozos y los cimientos no se rompen: el golpe sigue hasta el primer
+	-- bloque que aún se puede romper (si no, el clic de un niño en el suelo de la obra se pierde)
+	if result and not cfg.explosive then
+		local first, from, left = result, origin, cfg.range
+		while result and not BuildingService.IsAlive(result.Instance) do
+			left -= (result.Position - from).Magnitude + 0.05
+			from = result.Position + direction * 0.05
+			result = if left > 0 then workspace:Raycast(from, direction * left, params) else nil
+		end
+		result = result or first
+	end
+	-- Ayuda a apuntar: si da en el suelo de la obra, en un hueco o en un escombro, el golpe
+	-- va al bloque entero más cercano (a unos pasos). Así cada clic hace algo.
+	local hitPosition = result and result.Position
+	if result and not cfg.explosive and not BuildingService.IsAlive(result.Instance) then
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Include
+		overlap.FilterDescendantsInstances = { BuildingService.GetFolder() }
+		local best, bestDistance = nil, math.huge
+		for _, part in ipairs(workspace:GetPartBoundsInRadius(result.Position, 5, overlap)) do
+			if BuildingService.IsAlive(part) then
+				local distance = (part.Position - result.Position).Magnitude
+				if distance < bestDistance and (part.Position - origin).Magnitude <= cfg.range + 2 then
+					best, bestDistance = part, distance
+				end
+			end
+		end
+		if best then
+			hitPosition = best.Position
+		end
+	end
 	if not result then
 		-- Ha apuntado a su obra pero está lejos: se le dice (si no, parece que no funciona)
 		local far = workspace:Raycast(origin, direction * 250, params)
@@ -642,7 +673,7 @@ local function onSwing(player: Player, target)
 			ToolService.RefreshTools(player)
 		end
 	else
-		rewardBlocks(player, BuildingService.Damage(player, result.Position, cfg, direction))
+		rewardBlocks(player, BuildingService.Damage(player, hitPosition, cfg, direction))
 	end
 end
 

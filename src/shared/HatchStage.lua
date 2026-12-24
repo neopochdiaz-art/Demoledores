@@ -109,7 +109,7 @@ local function buildSet()
 		part(pedestal, Vector3.new(1.5, 4.4, 4.4), CFrame.new(0, 1.2, 0) * UP, Color3.fromRGB(120, 124, 140), CYLINDER)
 		part(pedestal, Vector3.new(0.7, 3.5, 3.5), CFrame.new(0, 2.3, 0) * UP, Color3.fromRGB(150, 154, 170), CYLINDER)
 		for k = 0, 3 do
-			part(pedestal, Vector3.new(0.4, 1.9, 0.4), CFrame.Angles(0, math.rad(45 + k * 90), 0) * CFrame.new(0, 3.2, 1.5) * CFrame.Angles(math.rad(18), 0, 0), Color3.fromRGB(255, 196, 40))
+			part(pedestal, Vector3.new(0.4, 1.9, 0.4), CFrame.Angles(0, math.rad(45 + k * 90), 0) * CFrame.new(0, 3.2, 1.5) * CFrame.Angles(math.rad(18), 0, 0), Color3.fromRGB(255, 196, 40), { Name = "Viga" })
 		end
 		pedestal.WorldPivot = ORIGIN
 		pedestals[i] = pedestal
@@ -176,6 +176,16 @@ function HatchStage.play(egg, items, best, ctx)
 	actors.Name = "HuevosAbriendose"
 	local junk = { actors }
 	local connection: RBXScriptConnection? = nil
+	-- El resto de la pantalla (barra del contrato, dinero, botones, avisos) se esconde:
+	-- el escenario ocupa toda la pantalla y lo tapaban
+	local hidden = {}
+	local own = ctx.root:FindFirstAncestorWhichIsA("ScreenGui")
+	for _, screen in ipairs(player.PlayerGui:GetChildren()) do
+		if screen:IsA("ScreenGui") and screen ~= own and screen.Enabled then
+			screen.Enabled = false
+			table.insert(hidden, screen)
+		end
+	end
 
 	local function run()
 		local count = #items
@@ -204,6 +214,11 @@ function HatchStage.play(egg, items, best, ctx)
 		s.sparks.Color, s.sparks.Rate = ColorSequence.new(color), 4
 		for i, pedestal in ipairs(s.pedestals) do
 			pedestal.Parent = i <= count and s.model or nil
+			for _, beam in ipairs(pedestal:GetChildren()) do
+				if beam.Name == "Viga" then
+					beam.Transparency = 0
+				end
+			end
 		end
 		for i, item in ipairs(items) do
 			item.at = ORIGIN * CFrame.new((i - (count + 1) / 2) * gap, EGG_Y, 0)
@@ -290,6 +305,15 @@ function HatchStage.play(egg, items, best, ctx)
 			end
 			-- La mascota sale girando y luego se mueve como cuando te sigue
 			for i, item in ipairs(items) do
+				-- El nombre y "¡NUEVA!" van debajo y encima de su mascota
+				if item.box then
+					local spot = camera:WorldToViewportPoint(item.at.Position)
+					local x = spot.X / math.max(camera.ViewportSize.X, 1)
+					item.box.Position = UDim2.fromScale(x, 0.97)
+					if item.tag then
+						item.tag.Position = UDim2.fromScale(x + (count == 1 and 0.12 or 0.06), 0.3)
+					end
+				end
 				if item.rig then
 					local t = clock - item.born
 					local k = math.clamp(t / 1, 0, 1)
@@ -315,7 +339,7 @@ function HatchStage.play(egg, items, best, ctx)
 			TweenService:Create(ctx.shade, TweenInfo.new(time), { BackgroundTransparency = 1 }):Play()
 		end
 		local function wave(size: number)
-			s.wave.Color, s.wave.Size, s.wave.Transparency = color, Vector3.one * 3, 0.55
+			s.wave.Color, s.wave.Size, s.wave.Transparency = color, Vector3.one * 3, 0.75 -- más fuerte tapaba toda la pantalla de color
 			TweenService:Create(s.wave, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * size, Transparency = 1 }):Play()
 		end
 
@@ -428,8 +452,16 @@ function HatchStage.play(egg, items, best, ctx)
 		if best.order >= 4 then
 			Ui.sound(Config.Sounds.Explosion, 0.4, 1.1)
 		end
-		label.TextTransparency = 1
+		label.Visible = false -- con solo TextTransparency se quedaba el contorno, tapando el nombre
 		dots.Visible = false
+		-- Las vigas que sujetaban el huevo saltan: si no, atraviesan la mascota
+		for i = 1, count do
+			for _, beam in ipairs(s.pedestals[i]:GetChildren()) do
+				if beam.Name == "Viga" then
+					beam.Transparency = 1
+				end
+			end
+		end
 		for _, item in ipairs(items) do
 			item.model:Destroy()
 			for k = 1, count == 1 and 22 or 10 do
@@ -472,21 +504,26 @@ function HatchStage.play(egg, items, best, ctx)
 		Ui.sound(Config.Sounds.Sparkle, 0.9, 1)
 
 		-- 4) Nombre de cada una, debajo
+		-- (en la pantalla, no en carteles 3D: esos no se llegaban a ver)
+		local column = count == 1 and 0.6 or 0.15
 		for _, item in ipairs(items) do
-			local anchor = part(actors, Vector3.one * 0.2, CFrame.identity, WHITE, { Transparency = 1 })
-			anchor.CFrame = item.at * CFrame.new(0, count == 1 and -3 or -2.7, -1.5)
-			local gui = Ui.new("BillboardGui", anchor, { Size = UDim2.fromScale(count == 1 and 9 or 4.5, count == 1 and 1.9 or 1.4), AlwaysOnTop = true, LightInfluence = 0 })
-			local name = Ui.text(gui, item.cfg.name, { Size = UDim2.fromScale(1, 0.58), Font = Ui.TITLE, TextColor3 = item.rarity.color, MaxVisibleGraphemes = 0 })
+			local spot = camera:WorldToViewportPoint(item.at.Position) -- luego la sigue (RenderStepped)
+			local x = spot.X / math.max(camera.ViewportSize.X, 1)
+			local box = Ui.new("Frame", ctx.root, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(x, 0.97), Size = UDim2.fromScale(column, count == 1 and 0.17 or 0.16), BackgroundTransparency = 1, ZIndex = 6 })
+			table.insert(junk, box)
+			item.box = box
+			local name = Ui.text(box, item.cfg.name, { Size = UDim2.fromScale(1, 0.62), Font = Ui.TITLE, TextColor3 = item.rarity.color, MaxVisibleGraphemes = 0, TextWrapped = true, ZIndex = 6 })
 			TweenService:Create(name, TweenInfo.new(0.4, Enum.EasingStyle.Linear), { MaxVisibleGraphemes = 60 }):Play()
-			local info = Ui.text(gui, item.rarity.name .. "  ·  +" .. math.floor(item.cfg.bonus * 100 + 0.5) .. " %", { Size = UDim2.fromScale(1, 0.38), Position = UDim2.fromScale(0, 0.61) })
+			local percent = "+" .. math.floor(item.cfg.bonus * 100 + 0.5) .. " %"
+			-- Con 3, la rareza no cabe: solo el porcentaje
+			local info = Ui.text(box, count == 1 and item.rarity.name .. "  ·  " .. percent or percent, { Size = UDim2.fromScale(1, 0.38), Position = UDim2.fromScale(0, 0.62), ZIndex = 6 })
 			if item.result.deleted then
 				info.Text = "Borrada"
 				info.TextColor3 = Color3.fromRGB(255, 130, 130)
 			elseif item.result.new then
-				local above = part(actors, Vector3.one * 0.2, CFrame.identity, WHITE, { Transparency = 1 })
-				above.CFrame = item.at * CFrame.new(1.4, 2.7, -1)
-				local tag = Ui.new("BillboardGui", above, { Size = UDim2.fromScale(2.6, 0.9), AlwaysOnTop = true, LightInfluence = 0 })
-				Ui.text(tag, "¡NUEVA!", { Size = UDim2.fromScale(1, 1), Rotation = 10, Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow })
+				local tag = Ui.text(ctx.root, "¡NUEVA!", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x + (count == 1 and 0.12 or 0.08), 0.3), Size = UDim2.fromScale(0.14, 0.07), Rotation = 10, Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, ZIndex = 6 })
+				table.insert(junk, tag)
+				item.tag = tag
 			end
 		end
 	end
@@ -505,6 +542,11 @@ function HatchStage.play(egg, items, best, ctx)
 		end
 		if set then
 			set.model.Parent = nil
+		end
+		for _, screen in ipairs(hidden) do
+			if screen.Parent then
+				screen.Enabled = true
+			end
 		end
 		camera.FieldOfView = oldFov
 		camera.CFrame = oldCFrame

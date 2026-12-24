@@ -475,7 +475,7 @@ local function buildShop()
 	local start = Pets.MountainPath(0) * Vector3.new(1, 0, 1)
 	local gate = CFrame.new(start) -- se entra andando hacia +Z
 	for _, side in ipairs({ -1, 1 }) do
-		part("ColumnaArco", Vector3.new(1, 11, 1), gate * CFrame.new(side * (mountain.Pitch / 2 + 0.2), 5.5, 0), CREAM)
+		part("ColumnaArco", Vector3.new(1, 11, 1), gate * CFrame.new(side * (mountain.Pitch / 2 + 0.2), 5.5, 0), CREAM, { CanCollide = false }) -- sin choque: nadie se engancha al entrar
 	end
 	part("MarcoLetrero", Vector3.new(14.6, 3.7, 0.4), gate * CFrame.new(0, 12.4, 0), Color3.fromRGB(255, 205, 70))
 	local sign = part("Letrero", Vector3.new(14, 3.1, 0.6), gate * CFrame.new(0, 12.4, 0), NAVY)

@@ -1920,6 +1920,16 @@ end
 -- Golpe de una herramienta en un punto del edificio.
 -- El daño es tool.damage o, en los explosivos, tool.power × la resistencia del edificio.
 -- Devuelve: bloques soltados, bloques dorados soltados.
+-- ¿Se puede romper aún? (bloque entero, mueble o cofre; no escombros, trozos ni cimientos)
+function BuildingService.IsAlive(part: BasePart): boolean
+	local building = partBuilding[part]
+	if not building or building.completed then
+		return false
+	end
+	local info = building.parts[part]
+	return (info ~= nil and info.hp > 0) or building.extras[part] ~= nil
+end
+
 function BuildingService.Damage(player: Player, position: Vector3, tool, direction: Vector3): (number, number)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include

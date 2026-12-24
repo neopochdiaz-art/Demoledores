@@ -219,6 +219,34 @@ local function syncPlayer(player: Player, profile)
 	end
 end
 
+-- Desde la entrada de la parcela, el mazo no llega: a unos pasos de la fachada, mirándola
+-- (al aparecer la primera vez y con el botón MI OBRA)
+local function inFrontOfBuilding(player: Player): CFrame?
+	local target = BuildingService.GetPlotEntrance(player)
+	local center = player:GetAttribute("PlotCenter")
+	if target and typeof(center) == "Vector3" then
+		local toward = Vector3.new(center.X, target.Position.Y, center.Z) - target.Position
+		if toward.Magnitude > 1 then
+			local back = -toward.Unit -- de la obra hacia la entrada
+			local front = 0 -- hasta dónde llega la fachada, desde el centro
+			for _, part in ipairs(BuildingService.GetFolder():GetDescendants()) do
+				local away = part:IsA("BasePart") and part.Position - center
+				if away and math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize then
+					local c, s = part.CFrame, part.Size / 2
+					local reach = math.abs(c.RightVector:Dot(back)) * s.X + math.abs(c.UpVector:Dot(back)) * s.Y + math.abs(c.LookVector:Dot(back)) * s.Z
+					front = math.max(front, away:Dot(back) + reach)
+				end
+			end
+			local distance = (target.Position - Vector3.new(center.X, target.Position.Y, center.Z)).Magnitude
+			if front > 0 and front + 7 < distance then
+				local stand = Vector3.new(center.X, target.Position.Y, center.Z) + back * (front + 7)
+				target = CFrame.lookAt(stand, stand - back)
+			end
+		end
+	end
+	return target
+end
+
 local function onPlayerAdded(player: Player)
 	local profile = DataService.Load(player)
 	if not profile then
@@ -254,29 +282,7 @@ local function onPlayerAdded(player: Player)
 		task.spawn(function()
 			local character = player.Character or player.CharacterAdded:Wait()
 			local root = character:WaitForChild("HumanoidRootPart", 10)
-			local target = root and player.Parent and BuildingService.GetPlotEntrance(player)
-			-- Desde la entrada de la parcela, el mazo no llega: se le acerca a unos pasos de la fachada
-			local center = player:GetAttribute("PlotCenter")
-			if target and typeof(center) == "Vector3" then
-				local toward = Vector3.new(center.X, target.Position.Y, center.Z) - target.Position
-				if toward.Magnitude > 1 then
-					local back = -toward.Unit -- de la obra hacia la entrada
-					local front = 0 -- hasta dónde llega la fachada, desde el centro
-					for _, part in ipairs(BuildingService.GetFolder():GetDescendants()) do
-						local away = part:IsA("BasePart") and part.Position - center
-						if away and math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize then
-							local c, s = part.CFrame, part.Size / 2
-							local reach = math.abs(c.RightVector:Dot(back)) * s.X + math.abs(c.UpVector:Dot(back)) * s.Y + math.abs(c.LookVector:Dot(back)) * s.Z
-							front = math.max(front, away:Dot(back) + reach)
-						end
-					end
-					local distance = (target.Position - Vector3.new(center.X, target.Position.Y, center.Z)).Magnitude
-					if front > 0 and front + 7 < distance then
-						local stand = Vector3.new(center.X, target.Position.Y, center.Z) + back * (front + 7)
-						target = CFrame.lookAt(stand, stand - back)
-					end
-				end
-			end
+			local target = root and player.Parent and inFrontOfBuilding(player)
 			if target then
 				character:PivotTo(target)
 			end
@@ -310,7 +316,7 @@ ReplicatedStorage.Remotes.Teleport.OnServerEvent:Connect(function(player: Player
 	local target = nil
 	if where == "plot" then
 		FriendService.LeaveCrew(player) -- volver a su obra = dejar de ayudar
-		target = BuildingService.GetPlotEntrance(player)
+		target = inFrontOfBuilding(player)
 	elseif where == "shop" then
 		-- Justo dentro de la puerta, mirando a la escalera (fuera, la cámara chocaba con la fachada)
 		local position = Config.Shop.Position + Vector3.new(-Config.Shop.Size.X / 2 + 5, 4, 0)
