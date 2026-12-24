@@ -660,6 +660,15 @@ function PetModels.BuildPet(cfg, v: number?): Model
 		end
 		aura(model.PrimaryPart, vivid, 22, 1.1)
 	end
+	-- Bolas de luz que giran alrededor: 2 en las legendarias y 3 en las míticas
+	local orbs = cfg.rarity == "Legendario" and 2 or cfg.rarity == "Mitico" and 3 or 0
+	for k = 1, orbs do
+		local a = k / orbs * math.pi * 2
+		add(model, "Orbe", "ball", V(0.3, 0.3, 0.3), CFrame.new(math.sin(a) * 1.75, 0.1, math.cos(a) * 1.75), cfg.rarity == "Legendario" and GOLD_LIGHT or vivid, M.Neon)
+	end
+	if cfg.rarity == "Epico" then
+		aura(model.PrimaryPart, vivid, 3, 0.5)
+	end
 	if v and v > 0 then
 		paint(model, v)
 		aura(model.PrimaryPart, v == 1 and GOLD or C(255, 140, 240), 14, 0.9)
@@ -727,8 +736,9 @@ function PetModels.Rainbow(rig, t: number)
 	end
 end
 
--- Coloca la mascota en cf. speed = 0 quieta, 1 andando
-function PetModels.Animate(rig, cf: CFrame, t: number, speed: number)
+-- Calcula dónde va cada pieza (en rig.cframes) con la mascota en cf
+local RING_TILT = CFrame.Angles(math.rad(12), 0, math.rad(-14)) -- el anillo de las secretas
+local function pose(rig, cf: CFrame, t: number, speed: number)
 	local s = rig.scale
 	local function hinge(at: Vector3, turn: CFrame): CFrame
 		return CFrame.new(at * s) * turn * CFrame.new(-at * s)
@@ -743,6 +753,8 @@ function PetModels.Animate(rig, cf: CFrame, t: number, speed: number)
 		Pata2 = hinge(V(0, -0.8, -0.1), CFrame.Angles(-step, 0, 0)),
 		Pata3 = hinge(V(0, -0.8, 0.86), CFrame.Angles(-step, 0, 0)),
 		Pata4 = hinge(V(0, -0.8, 0.86), CFrame.Angles(step, 0, 0)),
+		Orbe = CFrame.new(0, math.sin(t * 2) * 0.18 * s, 0) * CFrame.Angles(0, t * 2.4, 0), -- las bolas de luz dan vueltas
+		Anillo = RING_TILT * CFrame.Angles(0, t * 1.6, 0) * RING_TILT:Inverse(),
 	}
 	if rig.rainbow and t > rig.nextColor then -- unas 8 veces por segundo
 		rig.nextColor = t + 0.12
@@ -752,7 +764,20 @@ function PetModels.Animate(rig, cf: CFrame, t: number, speed: number)
 		local turn = turns[rig.names[i]]
 		rig.cframes[i] = turn and cf * turn * offset or cf * offset
 	end
+end
+
+-- Coloca la mascota en cf. speed = 0 quieta, 1 andando
+function PetModels.Animate(rig, cf: CFrame, t: number, speed: number)
+	pose(rig, cf, t, speed)
 	workspace:BulkMoveTo(rig.parts, rig.cframes, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Lo mismo para una mascota que está en un ViewportFrame (al abrir huevos)
+function PetModels.AnimatePhoto(rig, cf: CFrame, t: number, speed: number)
+	pose(rig, cf, t, speed)
+	for i, part in ipairs(rig.parts) do
+		part.CFrame = rig.cframes[i]
+	end
 end
 
 ------------------------------------------------------------------
@@ -982,6 +1007,23 @@ function PetModels.BuildEgg(egg): Model
 		aura(model.PrimaryPart, accent, 14, 1.2)
 	end
 	return model
+end
+
+-- Una grieta de luz que baja en zigzag por la cáscara (which = 1, 2, 3...: cada una en su sitio)
+function PetModels.Crack(egg: Model, which: number, color: Color3)
+	local pivot, scale = egg:GetPivot(), egg:GetScale()
+	local angle = ({ 0.1, -0.75, 0.85, -0.3, 0.5 })[(which - 1) % 5 + 1]
+	local y = 1.35 - (which % 3) * 0.25
+	local from = onEgg(angle, y, 0.05).Position
+	for k = 1, 4 do
+		angle += (k + which) % 2 == 0 and 0.24 or -0.24
+		y -= 0.36
+		local to = onEgg(angle, y, 0.05).Position
+		local at = CFrame.lookAt((from + to) / 2, to)
+		local part = add(egg, "Grieta", "block", V(0.13, 0.13, (to - from).Magnitude + 0.1) * scale, pivot * CFrame.new(at.Position * scale) * at.Rotation, color, M.Neon)
+		part.CastShadow = false
+		from = to
+	end
 end
 
 ------------------------------------------------------------------

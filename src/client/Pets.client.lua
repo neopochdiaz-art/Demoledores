@@ -62,6 +62,20 @@ local function refresh(owner: Player, root: BasePart)
 			local model = PetModels.BuildPet(cfg, saved.v)
 			local size = cfg.rarity == "Secreto" and 1.3 or cfg.rarity == "Mitico" and 1.12 or 1
 			PetModels.Scale(model, SIZE * size)
+			if Pets.Rarities[cfg.rarity].order >= 4 then
+				-- Las muy raras dejan una estela de su color al andar
+				local top, low = Instance.new("Attachment"), Instance.new("Attachment")
+				top.Position, low.Position = Vector3.new(0, 0.35, 0.6), Vector3.new(0, -0.35, 0.6)
+				local trail = Instance.new("Trail")
+				trail.Attachment0, trail.Attachment1 = top, low
+				trail.Color = ColorSequence.new(Pets.Rarities[cfg.rarity].color)
+				trail.Transparency = NumberSequence.new(0.35, 1)
+				trail.WidthScale = NumberSequence.new(1, 0)
+				trail.LightEmission = 0.8
+				trail.Lifetime = 0.45
+				trail.FaceCamera = true
+				top.Parent, low.Parent, trail.Parent = model.PrimaryPart, model.PrimaryPart, model.PrimaryPart
+			end
 			model.Parent = folder
 			table.insert(pets, {
 				uid = uid,
@@ -130,6 +144,12 @@ RunService.RenderStepped:Connect(function(dt: number)
 			pet.still = pet.speed < 0.1 and pet.still + dt or 0
 			if pet.still > 2 and t - pet.trick > 5 + (i % 3) * 1.3 then
 				pet.trick = t
+				-- Las que brillan sueltan un puñado de chispas al hacer la pirueta
+				for _, item in ipairs(pet.model.PrimaryPart:GetChildren()) do
+					if item:IsA("ParticleEmitter") then
+						item:Emit(8)
+					end
+				end
 			end
 			local spin = 0
 			local k = (t - pet.trick) / 0.7
