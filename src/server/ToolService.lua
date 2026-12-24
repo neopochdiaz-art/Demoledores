@@ -560,6 +560,24 @@ function ToolService.RefreshTools(player: Player)
 	end
 end
 
+-- El bloque entero, al alcance del mazo, más cercano a la línea del clic (como mucho a 8 studs
+-- de ella). Para que un clic hacia la obra siempre haga algo si queda algo al alcance.
+local function nearestToLine(origin: Vector3, direction: Vector3, range: number): BasePart?
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances = { BuildingService.GetFolder() }
+	local best, bestDistance = nil, 8
+	for _, part in ipairs(workspace:GetPartBoundsInRadius(origin, range + 2, overlap)) do
+		local away = part.Position - origin
+		local along = away:Dot(direction)
+		local distance = (away - direction * along).Magnitude
+		if along > 0 and distance < bestDistance and away.Magnitude <= range + 2 and BuildingService.IsAlive(part) then
+			best, bestDistance = part, distance
+		end
+	end
+	return best
+end
+
 local function onSwing(player: Player, target)
 	-- Nunca te fíes de lo que manda el cliente: compruébalo todo
 	if typeof(target) ~= "Vector3" or target ~= target then
@@ -647,19 +665,9 @@ local function onSwing(player: Player, target)
 		if sweep and BuildingService.IsAlive(sweep.Instance) then
 			result = sweep
 		elseif workspace:Raycast(origin, direction * (cfg.range + 12), params) then
-			-- Apunta a su obra, justo más allá del alcance (un hueco grande): el golpe va al
-			-- bloque entero más cercano al punto hasta donde llega el mazo
-			local reach = origin + direction * cfg.range
-			local overlap = OverlapParams.new()
-			overlap.FilterType = Enum.RaycastFilterType.Include
-			overlap.FilterDescendantsInstances = { BuildingService.GetFolder() }
-			local best, bestDistance = nil, math.huge
-			for _, part in ipairs(workspace:GetPartBoundsInRadius(reach, 6, overlap)) do
-				local distance = (part.Position - reach).Magnitude
-				if distance < bestDistance and BuildingService.IsAlive(part) and (part.Position - origin).Magnitude <= cfg.range + 2 then
-					best, bestDistance = part, distance
-				end
-			end
+			-- Apunta a su obra, más allá del alcance (un hueco grande, o por debajo del techo
+			-- hasta la pared del fondo)
+			local best = nearestToLine(origin, direction, cfg.range)
 			if best then
 				result = { Instance = best, Position = best.Position }
 			end
@@ -681,6 +689,9 @@ local function onSwing(player: Player, target)
 				end
 			end
 		end
+		-- (si no, el que esté a su alcance más cerca de la línea del clic: p. ej. clica en los
+		-- cimientos y solo quedan las losas del techo)
+		best = best or nearestToLine(origin, direction, cfg.range)
 		if best then
 			hitPosition = best.Position
 		else
@@ -691,18 +702,9 @@ local function onSwing(player: Player, target)
 		-- Ha apuntado a su obra pero está lejos: se le dice (si no, parece que no funciona)
 		local far = workspace:Raycast(origin, direction * 250, params)
 		local center = player:GetAttribute("PlotCenter")
-		local overlap = OverlapParams.new()
-		overlap.FilterType = Enum.RaycastFilterType.Include
-		overlap.FilterDescendantsInstances = { BuildingService.GetFolder() }
-		-- (los cimientos y los escombros no cuentan: lo que queda por romper está lejos)
-		local nearAlive = false
-		for _, part in ipairs(workspace:GetPartBoundsInRadius(origin, cfg.range, overlap)) do
-			if BuildingService.IsAlive(part) then
-				nearAlive = true
-				break
-			end
-		end
-		if cfg.kind == "hammer" and typeof(center) == "Vector3" and not nearAlive then
+		-- (la ayuda a apuntar ya ha buscado a lo largo del clic: si no hay nada, lo que
+		-- queda por romper está lejos o hacia otro lado)
+		if cfg.kind == "hammer" and typeof(center) == "Vector3" then
 			local away = (if far then far.Position else target) - center
 			if math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize and now - (farWarned[player] or 0) > 4 then
 				farWarned[player] = now
