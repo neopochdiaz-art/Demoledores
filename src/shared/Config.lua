@@ -968,10 +968,11 @@ Config.Music = {
 -- Sonidos (ids de la Creator Store de Roblox)
 -- Sonido de ambiente en bucle (Vida.client.lua). "" = apagado
 Config.Ambience = {
-	Birds = "", -- pájaros de parque
-	Sea = "", -- olas
-	Fountain = "", -- agua de la fuente
-	Wings = "", -- palomas que salen volando (corto, sin bucle)
+	-- Biblioteca oficial de Roblox (Pro Sound Effects), como Config.Sounds
+	Birds = "rbxassetid://9112831284", -- pájaros de parque (36 s en bucle)
+	Sea = "rbxassetid://9119677305", -- olas (40 s)
+	Fountain = "rbxassetid://9120557629", -- agua de la fuente (36 s)
+	Wings = "rbxassetid://9113444620", -- palomas que salen volando (corto, sin bucle)
 }
 Config.Sounds = {
 	Hit = "rbxassetid://9119049891",
