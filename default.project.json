@@ -51,11 +51,6 @@
           "$path": "src/client"
         }
       }
-    },
-    "LocalizationService": {
-      "Textos": {
-        "$path": "src/localization/Textos.csv"
-      }
     }
   }
 }

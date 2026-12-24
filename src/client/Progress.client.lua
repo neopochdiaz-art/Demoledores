@@ -122,7 +122,8 @@ for i, name in ipairs(Config.Stats.Order) do
 	Ui.outline(row, 3)
 	Ui.icon(row, STAT_ICONS[name][1], { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(12, 11) }, true)
 	statRows[name] = {
-		title = Ui.text(row, "", { Size = UDim2.new(0.5, -60, 0, 28), Position = UDim2.fromOffset(112, 8), Font = Ui.TITLE, TextXAlignment = LEFT }),
+		-- (el título acaba antes de la mitad: así no pisa el texto del efecto)
+		title = Ui.text(row, "", { Size = UDim2.new(0.5, -118, 0, 28), Position = UDim2.fromOffset(112, 8), Font = Ui.TITLE, TextXAlignment = LEFT }),
 		effect = Ui.text(row, "", { Size = UDim2.new(0.5, -20, 0, 24), Position = UDim2.new(0.5, 0, 0, 10), TextColor3 = GREEN_TEXT, TextXAlignment = Enum.TextXAlignment.Right }),
 		bar = Ui.bar(row, STAT_ICONS[name][2], { Size = UDim2.new(1, -134, 0, 26), Position = UDim2.fromOffset(114, 42) }),
 	}

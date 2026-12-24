@@ -202,7 +202,7 @@ if #activePasses + #activeProducts > 0 then
 	Ui.new("UIListLayout", scroll, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
 	if PREVIEW then
 		local note = Ui.panel(scroll, Ui.Colors.yellow, 12, { Size = UDim2.new(1, -16, 0, 40), LayoutOrder = 0 })
-		Ui.text(note, "👀 Vista previa: aún no se puede comprar (los ids están a 0 en Config)", { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), TextColor3 = Ui.OUTLINE })
+		Ui.text(note, "👀 Vista previa de Studio: aquí las compras no son de verdad", { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), TextColor3 = Ui.OUTLINE })
 		note:FindFirstChildWhichIsA("TextLabel"):FindFirstChildOfClass("UIStroke").Enabled = false
 	end
 	-- Un título y debajo sus tarjetas, 3 por fila

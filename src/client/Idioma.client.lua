@@ -47,13 +47,14 @@ local function load()
 					table.insert(names, { name = name, translate = kind == ":translate" })
 					return "(.-)"
 				end)
-				table.insert(patterns, { pattern = "^" .. pattern .. "$", names = names, value = value, size = #entry.Source })
+				table.insert(patterns, { pattern = "^" .. pattern .. "$", names = names, value = value, size = #string.gsub(entry.Source, "{[%w_]+:?%a*}", "") })
 			else
 				exact[entry.Source] = value
 			end
 		end
 	end
-	-- Primero las filas más largas: son las más concretas
+	-- Primero las filas con más texto fijo (sin contar los huecos): son las más concretas.
+	-- Si no, "{c} · {r}" ganaría a "FUERZA · NIVEL {n}" y lo dejaría en español
 	table.sort(patterns, function(a, b)
 		return a.size > b.size
 	end)

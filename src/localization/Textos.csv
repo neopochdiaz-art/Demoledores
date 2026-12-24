@@ -305,3 +305,38 @@ Key,Source,Context,Example,en,pt
 ,Lola vende huevos muy raros...,,,Lola sells some very rare eggs...,A Lola vende ovos muito raros...
 ,¡Levanta la pesa y pega más fuerte!,,,Lift weights and hit harder!,Levante peso e bata mais forte!
 ,¡Esa pared no aguanta ni un golpe!,,,That wall won't take a single hit!,Essa parede não aguenta um golpe!
+,"15 min: el DOBLE de probabilidad de mascota Legendaria, Mítica y Secreta",,,"15 min: DOUBLE chance of Legendary, Mythic and Secret pets","15 min: o DOBRO de chance de pet Lendário, Mítico e Secreto"
+,Abrir huevo,,,Open egg,Abrir ovo
+,Ver qué tiene,,,See what's inside,Ver o que tem
+,"Aún no tienes huevos.
+¡Ve a la MONTAÑA DE HUEVOS, en el centro del mapa!",,,"You have no eggs yet.
+Go to the EGG MOUNTAIN, in the middle of the map!","Você ainda não tem ovos.
+Vá para a MONTANHA DE OVOS, no centro do mapa!"
+,IR A LA MONTAÑA,,,GO TO THE MOUNTAIN,IR PARA A MONTANHA
+,"Cuanto más subes, mejores son los huevos",,,"The higher you climb, the better the eggs","Quanto mais você sobe, melhores são os ovos"
+,El rayo de luz marca tu próximo huevo,,,The light beam marks your next egg,O raio de luz marca seu próximo ovo
+,¡Arriba del todo están los de rebirth!,,,Rebirth eggs are at the very top!,Os de rebirth estão lá no topo!
+,🥚 MONTAÑA DE HUEVOS,,,🥚 EGG MOUNTAIN,🥚 MONTANHA DE OVOS
+,Mazo VIP,,,VIP Hammer,Marreta VIP
+,PREMIOS,,,PRIZES,PRÊMIOS
+,¡NUEVO!,,,NEW!,NOVO!
+,🔒 {n} rebirths,,,🔒 {n} rebirths,🔒 {n} rebirths
+,🔒 {n} rebirth,,,🔒 {n} rebirth,🔒 {n} rebirth
+,🏆 {a:translate}  +{n} $,,,🏆 {a:translate}  +{n} $,🏆 {a:translate}  +{n} $
+,Vuelves al Cobertizo sin dinero ni mazos normales · edificios x{n} más duros,,,You go back to the Shed with no money or normal hammers · buildings x{n} tougher,Você volta para o Galpão sem dinheiro nem marretas normais · prédios x{n} mais duros
+,Premio: {n} huevos y 10 min de suerte,,,Prize: {n} eggs and 10 min of luck,Prêmio: {n} ovos e 10 min de sorte
+,Edificios de {t:translate},,,{t:translate} buildings,Prédios de {t:translate}
+,¡{n} mazos nuevos! Edificios de {t:translate},,,{n} new hammers! {t:translate} buildings,{n} marretas novas! Prédios de {t:translate}
+,¡{n} mazo nuevo! Edificios de {t:translate},,,{n} new hammer! {t:translate} buildings,{n} marreta nova! Prédios de {t:translate}
+,Daño x{n},,,Damage x{n},Dano x{n}
+,Estamina {a} · recarga +{b} %,,,Stamina {a} · recharge +{b} %,Estamina {a} · recarga +{b} %
+,💰 Dinero x{a}   ·   🏚️ Edificios x{b} más duros,,,💰 Money x{a}   ·   🏚️ Buildings x{b} tougher,💰 Dinheiro x{a}   ·   🏚️ Prédios x{b} mais duros
+,¡LA TIENDA!,,,THE SHOP!,A LOJA!
+,Aquí compras mazos más fuertes,,,Buy stronger hammers here,Aqui você compra marretas mais fortes
+,NUEVO CONTRATO: {c:translate},,,NEW CONTRACT: {c:translate},NOVO CONTRATO: {c:translate}
+,{s} ESTILO {t:translate}  ·  Recompensa: {n} $,,,{s} {t:translate} STYLE  ·  Reward: {n} $,{s} ESTILO {t:translate}  ·  Recompensa: {n} $
+,x{n} huevos como este,,,x{n} eggs like this one,x{n} ovos como este
+,✅ LO LLEVAS,,,✅ EQUIPPED,✅ EQUIPADO
+,¡CRAAAC!,,,CRAAACK!,CRAAAC!
+,Golden Egg,,,Golden Egg,Ovo Dourado
+,Neon Egg,,,Neon Egg,Ovo Neon
