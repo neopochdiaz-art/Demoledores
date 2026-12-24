@@ -111,6 +111,7 @@ end
 ------------------------------------------------------------------
 
 -- Punto de tu obra al alcance del mazo: donde apuntas o, si no, delante de ti
+local lastNearest = 0
 local ownParams = RaycastParams.new()
 ownParams.FilterType = Enum.RaycastFilterType.Include
 local function autoTarget(character: Model, range: number): Vector3?
@@ -133,7 +134,25 @@ local function autoTarget(character: Model, range: number): Vector3?
 			end
 		end
 	end
-	return nil
+	-- Ningún rayo toca nada (p. ej. miras por el hueco de la puerta): la pieza suelta de
+	-- tu obra más cercana que esté al alcance. Como mucho dos veces por segundo
+	if os.clock() - lastNearest < 0.5 then
+		return nil
+	end
+	lastNearest = os.clock()
+	local best, bestDistance = nil, range
+	for _, part in ipairs(buildings:GetDescendants()) do
+		if part:IsA("BasePart") and not part.Anchored then
+			local away = part.Position - center
+			if math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize then
+				local distance = (part.Position - head.Position).Magnitude
+				if distance < bestDistance then
+					best, bestDistance = part, distance
+				end
+			end
+		end
+	end
+	return best and best.Position
 end
 
 task.spawn(function()

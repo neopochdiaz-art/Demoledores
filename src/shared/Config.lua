@@ -167,6 +167,16 @@ do
 	hammer.look.headSize = headSizeFor(18, "double")
 	table.insert(Config.Hammers, hammer)
 end
+-- Mazo del reloj: gratis por jugar (Config.PlayGifts, minuto 10). No se compra y no se pierde
+-- con el rebirth. Un poco mejor que el de jade: ayuda al empezar, pero se queda atrás pronto.
+do
+	local hammer = tierStats(10.5)
+	hammer.id, hammer.name, hammer.gift = "MazoReloj", "Mazo del reloj", true
+	hammer.tier, hammer.rebirths, hammer.price = 10.5, 0, -1
+	hammer.look = { handle = C(110, 60, 30), handleMaterial = Mat.Wood, head = C(245, 240, 225), headMaterial = Mat.SmoothPlastic, cap = C(255, 190, 40), capMaterial = Mat.Foil, ring = C(255, 190, 40), orb = C(90, 220, 255), grip = C(255, 190, 40), glow = C(120, 225, 255), trail = C(120, 225, 255), shape = "round" }
+	hammer.look.headSize = headSizeFor(10.5, "round")
+	table.insert(Config.Hammers, hammer)
+end
 
 -- Consumibles: se compran por unidades y se gastan al usarlos.
 --   power      = vida que quitan × la resistencia (toughness) del edificio: 2 rompe cualquier
@@ -649,11 +659,12 @@ Config.GymStreak = {
 -- Regalos por jugar: se desbloquean con los minutos jugados hoy (cada día empiezan de cero).
 --   share = dinero: esta parte de lo que paga tu contrato · eggs = huevos (Pets.GiftEgg)
 --   items = explosivos · luck = minutos de suerte x2
+--   hammer = un mazo, solo la primera vez (quien ya lo tiene, recibe el dinero de share)
 Config.PlayGifts = {
 	{ minutes = 1, share = 2 },
 	{ minutes = 3, eggs = 1 },
 	{ minutes = 6, items = { Dinamita = 2 } },
-	{ minutes = 10, share = 6 },
+	{ minutes = 10, share = 6, hammer = "MazoReloj" },
 	{ minutes = 15, eggs = 3 },
 	{ minutes = 22, items = { Bola = 2 } },
 	{ minutes = 30, share = 16 },
@@ -928,7 +939,7 @@ function Config.NextHammer(owned: string?)
 			continue -- el VIP no cuenta: no se compra con dinero
 		elseif has[hammer.id] then
 			candidate = nil
-		elseif hammer.rebirths == 0 and not candidate then
+		elseif hammer.rebirths == 0 and not hammer.gift and not candidate then
 			candidate = hammer
 		end
 	end

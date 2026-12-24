@@ -753,6 +753,9 @@ function ToolService.Buy(player: Player, toolId, count)
 		if cfg.vip then
 			return false, "⭐ El " .. cfg.name .. " viene con el pase VIP"
 		end
+		if cfg.gift then
+			return false, "🎁 El " .. cfg.name .. " es gratis: juega 10 minutos y cógelo en REGALOS"
+		end
 		if cfg.rebirths > profile.rebirths then
 			return false, "🔒 Necesitas " .. cfg.rebirths .. " rebirth" .. (cfg.rebirths == 1 and "" or "s")
 		end

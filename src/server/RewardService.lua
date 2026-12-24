@@ -87,6 +87,8 @@ local tomorrowAnnounced = setmetatable({}, { __mode = "k" })
 local announced = setmetatable({}, { __mode = "k" })
 
 -- Pone los atributos que ve la interfaz
+local announceHammer: (Player) -> ()
+
 function RewardService.Sync(player: Player)
 	local profile = DataService.Get(player)
 	if not profile then
@@ -132,6 +134,7 @@ function RewardService.Sync(player: Player)
 	-- A los 10 minutos de jugar, si ya ha cogido el de hoy, un aviso (una vez) de lo que trae mañana
 	if not tomorrowAnnounced[player] then
 		tomorrowAnnounced[player] = true
+		task.spawn(announceHammer, player)
 		task.delay(600, function()
 			local now = DataService.Get(player)
 			if player.Parent and now and now.dailyDay >= today() then
@@ -202,7 +205,20 @@ local function claimGift(player: Player, index)
 	end
 	profile.gifts[index] = true
 	local contract = Config.Contracts[math.clamp(profile.level, 1, #Config.Contracts)]
-	local text = give(player, { money = gift.share and gift.share * contract.reward, items = gift.items }, 1)
+	-- El mazo por jugar: solo la primera vez. Si es mejor que el que lleva, se lo pone
+	local hammer = gift.hammer and not profile.tools[gift.hammer] and Config.GetTool(gift.hammer)
+	local text = give(player, { money = not hammer and gift.share and gift.share * contract.reward, items = gift.items }, 1)
+	if hammer then
+		local carried = profile.hammer and profile.tools[profile.hammer] and Config.GetTool(profile.hammer)
+		if carried and carried.damage < hammer.damage then
+			profile.hammer = hammer.id -- (sin ninguno elegido ya se lleva solo el mejor)
+		end
+		DataService.GiveTool(player, hammer.id)
+		if refreshTools then
+			refreshTools(player)
+		end
+		text = "🔨 " .. hammer.name
+	end
 	if gift.eggs then
 		local egg = Pets.GiftEgg(contract.reward)
 		PetService.GiveEggs(player, egg.id, gift.eggs)
@@ -217,6 +233,38 @@ local function claimGift(player: Player, index)
 	Remotes.Effects:FireClient(player, "buy")
 	Remotes.Notify:FireClient(player, "🎁 ¡Regalo! " .. text)
 	return true
+end
+
+-- Anima a quedarse hasta el mazo gratis: un aviso al principio, otro cuando falta poco y otro
+-- cuando ya está. Quien ya lo tiene no ve ninguno.
+function announceHammer(player: Player)
+	local index, gift
+	for i, item in ipairs(Config.PlayGifts) do
+		if item.hammer then
+			index, gift = i, item
+		end
+	end
+	local hammer = gift and Config.GetTool(gift.hammer)
+	local told = 0
+	while hammer and player.Parent do
+		task.wait(5)
+		local profile = DataService.Get(player)
+		if profile and profile.tools[hammer.id] then
+			return
+		elseif profile and Config.ButtonOpen(player, "regalo") then
+			local left = gift.minutes * 60 - playedSeconds(player, profile)
+			if left <= 0 and not profile.gifts[index] then
+				Remotes.Notify:FireClient(player, "🎁 ¡Tu " .. hammer.name .. " GRATIS ya está! Cógelo en REGALOS")
+				return
+			elseif left <= 120 and left > 0 and told < 2 then
+				told = 2
+				Remotes.Notify:FireClient(player, "⏰ ¡Solo 2 minutos más y el " .. hammer.name .. " es tuyo!")
+			elseif left > 120 and told < 1 then
+				told = 1
+				Remotes.Notify:FireClient(player, "⏰ Juega " .. gift.minutes .. " minutos y llévate GRATIS el " .. hammer.name)
+			end
+		end
+	end
 end
 
 local lastCode = {}

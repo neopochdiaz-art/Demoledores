@@ -87,6 +87,8 @@ local function refresh()
 			card.button.set("LLEVAR", Ui.Colors.blue)
 		elseif cfg.vip then
 			card.button.set("⭐ PASE VIP", Ui.Colors.orange)
+		elseif cfg.gift then
+			card.button.set("🎁 10 MIN", Ui.Colors.pink)
 		elseif cfg.rebirths > rebirths then
 			card.button.set("🔒 " .. cfg.rebirths .. " REBIRTH" .. (cfg.rebirths == 1 and "" or "S"), Ui.Colors.grey)
 		else
@@ -315,7 +317,7 @@ function window.onOpen()
 	-- Baja hasta el siguiente mazo que puedes comprar
 	local owned = ownedSet()
 	for order, cfg in ipairs(Config.HammersByPower) do
-		if not owned[cfg.id] and cfg.rebirths == 0 and not cfg.vip then
+		if not owned[cfg.id] and cfg.rebirths == 0 and not cfg.vip and not cfg.gift then
 			list.CanvasPosition = Vector2.new(0, math.max(0, math.floor((order - 1) / 4) - 1) * 242)
 			break
 		end

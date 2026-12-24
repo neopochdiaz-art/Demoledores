@@ -80,6 +80,13 @@ end
 fitBanner()
 player:GetAttributeChangedSignal("AvisosBanda"):Connect(fitBanner)
 gui.Parent = playerGui
+-- Con una ventana abierta o una escena (huevo, tienda...) no se pinta encima: espera
+task.spawn(function()
+	while gui.Parent do
+		gui.Enabled = not Ui.windowOpen() and not player:GetAttribute("Cine")
+		task.wait(0.1)
+	end
+end)
 player:SetAttribute("AvisoFijo", true) -- mientras se ve, los avisos (Hud) esperan su turno
 
 local gone = false

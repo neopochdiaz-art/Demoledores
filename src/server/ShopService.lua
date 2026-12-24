@@ -170,8 +170,8 @@ local function showcase(c: Vector3, W: number, D: number)
 	local S = Config.Shop
 	local side, back, rebirth = {}, {}, {}
 	for _, cfg in ipairs(Config.HammersByPower) do
-		if cfg.vip then
-			continue -- el Mazo VIP solo sale en el catálogo
+		if cfg.vip or cfg.gift then
+			continue -- el Mazo VIP y el del reloj solo salen en el catálogo
 		elseif cfg.rebirths > 0 then
 			table.insert(rebirth, cfg)
 		else

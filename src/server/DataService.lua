@@ -550,7 +550,7 @@ function DataService.CanRebirth(player: Player): (boolean, string?)
 end
 
 -- Hace el rebirth: empieza de cero pero con más multiplicador.
--- Se quedan los mazos de rebirth, los obreros, las mascotas, los huevos, las pesas, las
+-- Se quedan los mazos de rebirth, el VIP y el del reloj, los obreros, las mascotas, los huevos, las pesas, las
 -- estadísticas, los explosivos y los récords.
 function DataService.Rebirth(player: Player): boolean
 	local profile = profiles[player]
@@ -559,7 +559,7 @@ function DataService.Rebirth(player: Player): boolean
 	end
 	local tools = freeTools()
 	for _, hammer in ipairs(Config.Hammers) do
-		if (hammer.rebirths > 0 or hammer.vip) and profile.tools[hammer.id] then
+		if (hammer.rebirths > 0 or hammer.vip or hammer.gift) and profile.tools[hammer.id] then
 			tools[hammer.id] = true
 		end
 	end

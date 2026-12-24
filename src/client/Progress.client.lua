@@ -325,13 +325,16 @@ local playGifts = {}
 for i, gift in ipairs(Config.PlayGifts) do
 	local card, gradient = Ui.panel(giftWindow.body, Color3.fromRGB(255, 130, 190), 12, { Size = UDim2.new(0.25, -12, 0, 118), Position = UDim2.new((i - 1) % 4 * 0.25, 6, 0, 220 + math.floor((i - 1) / 4) * 126) })
 	Ui.outline(card, 3)
-	Ui.icon(card, gift.eggs and "huevo" or gift.items and (gift.items.Dinamita and "dinamita" or "bola") or "moneda", { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) })
+	local icon = Ui.icon(card, gift.eggs and "huevo" or gift.items and (gift.items.Dinamita and "dinamita" or "bola") or "moneda", { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) })
 	local text = gift.eggs and "x" .. gift.eggs .. (gift.luck and " + 🍀" or "") or ""
 	for id, count in pairs(gift.items or {}) do
 		text = "x" .. count .. " " .. Config.GetTool(id).name
 	end
+	local place = { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) }
 	playGifts[i] = {
 		gift = gift,
+		icon = icon,
+		hammerIcon = gift.hammer and Ui.icon(card, "mazo", place),
 		gradient = gradient,
 		text = Ui.text(card, text, { Size = UDim2.new(1, -80, 0, 52), Position = UDim2.fromOffset(72, 12), TextWrapped = true }),
 		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 1, -45) }, function()
@@ -399,7 +402,15 @@ local function refreshGifts()
 	end
 	local contract = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
 	for i, item in ipairs(playGifts) do
-		if item.gift.share then
+		-- El mazo gratis, solo la primera vez; quien ya lo tiene ve el dinero
+		local owned = "," .. (player:GetAttribute("OwnedTools") or "") .. ","
+		local hammer = item.gift.hammer and not string.find(owned, "," .. item.gift.hammer .. ",", 1, true)
+		if item.hammerIcon then
+			item.hammerIcon.Visible, item.icon.Visible = hammer, not hammer
+		end
+		if hammer then
+			item.text.Text = Config.GetTool(item.gift.hammer).name
+		elseif item.gift.share then
 			item.text.Text = "+" .. Ui.short(item.gift.share * contract.reward * multiplier) .. " $"
 		end
 		local left = item.gift.minutes * 60 - played
