@@ -689,12 +689,12 @@ Config.WorkerRules = {
 -- Medidas en studs desde el centro de la cabeza (-Z = la cara): { tamaño, sitio, claro }
 local HELMET_TILT = CFrame.Angles(math.rad(5), 0, 0) -- un poco hacia atrás: se ven los ojos
 local HELMET = {
-	{ Vector3.new(1.48, 0.92, 1.6), Vector3.new(0, 0.42, 0.02) }, -- cúpula
-	{ Vector3.new(0.24, 1.04, 1.68), Vector3.new(0, 0.42, 0.02), true }, -- nervio del centro
-	{ Vector3.new(0.14, 0.92, 1.5), Vector3.new(-0.36, 0.42, 0.02), true }, -- nervios de los lados
-	{ Vector3.new(0.14, 0.92, 1.5), Vector3.new(0.36, 0.42, 0.02), true },
-	{ Vector3.new(1.76, 0.2, 1.88), Vector3.new(0, 0.32, 0.02) }, -- ala
-	{ Vector3.new(1.3, 0.16, 0.9), Vector3.new(0, 0.32, -0.72) }, -- visera
+	{ Vector3.new(1.48, 0.86, 1.6), Vector3.new(0, 0.54, 0.02) }, -- cúpula
+	{ Vector3.new(0.24, 0.9, 1.64), Vector3.new(0, 0.55, 0.02), true }, -- nervio del centro
+	{ Vector3.new(0.14, 0.78, 1.48), Vector3.new(-0.36, 0.55, 0.02), true }, -- nervios de los lados
+	{ Vector3.new(0.14, 0.78, 1.48), Vector3.new(0.36, 0.55, 0.02), true },
+	{ Vector3.new(1.76, 0.2, 1.88), Vector3.new(0, 0.42, 0.02) }, -- ala (más arriba: se ven los ojos)
+	{ Vector3.new(1.3, 0.16, 0.9), Vector3.new(0, 0.42, -0.72) }, -- visera
 }
 Config.HelmetColor = Color3.fromRGB(255, 200, 40)
 

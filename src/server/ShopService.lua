@@ -250,6 +250,7 @@ function ShopService.Shopkeeper(name: string, avatar: string, position: Vector3,
 	if source then
 		local paco = source:Clone()
 		paco.Name = name
+		Config.FixHelmet(paco) -- el casco nuevo, como los obreros (los que no llevan, no cambian)
 		paco:PivotTo(CFrame.lookAt(position, position + facing))
 		-- Los pies, justo en el suelo
 		local center, size = paco:GetBoundingBox()

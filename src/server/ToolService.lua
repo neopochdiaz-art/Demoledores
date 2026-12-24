@@ -21,6 +21,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ToolService = {}
 
 local lastSwing = {} -- lastSwing[player][toolId] = os.clock() del último uso de esa herramienta
+local farWarned = {} -- farWarned[player] = os.clock() del último aviso de "acércate"
 local combos = {} -- combos[player] = { count = bloques seguidos, last = os.clock() }
 
 -- Paga los bloques rotos con el multiplicador de combo y avisa al jugador
@@ -619,6 +620,20 @@ local function onSwing(player: Player, target)
 	params.FilterDescendantsInstances = { BuildingService.GetFolder() }
 	local result = workspace:Raycast(origin, direction * cfg.range, params)
 	if not result then
+		-- Ha apuntado a su obra pero está lejos: se le dice (si no, parece que no funciona)
+		local far = workspace:Raycast(origin, direction * 250, params)
+		local center = player:GetAttribute("PlotCenter")
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Include
+		overlap.FilterDescendantsInstances = { BuildingService.GetFolder() }
+		overlap.MaxParts = 1
+		if cfg.kind == "hammer" and typeof(center) == "Vector3" and #workspace:GetPartBoundsInRadius(origin, cfg.range, overlap) == 0 then
+			local away = (if far then far.Position else target) - center
+			if math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize and now - (farWarned[player] or 0) > 4 then
+				farWarned[player] = now
+				Remotes.Notify:FireClient(player, "🚶 ¡Acércate más a tu edificio!")
+			end
+		end
 		return
 	end
 	if cfg.explosive then
@@ -724,6 +739,7 @@ function ToolService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastSwing[player] = nil
+		farWarned[player] = nil
 		combos[player] = nil
 	end)
 end
