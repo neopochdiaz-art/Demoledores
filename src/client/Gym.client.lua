@@ -143,6 +143,37 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 UserInputService.JumpRequest:Connect(leave)
 
+-- Los puestos que aún no puedes usar no te ofrecen "Entrenar": si no, al estar entre dos,
+-- la E coge el que tienes delante (quizá uno bloqueado) y no el de al lado. El cartel
+-- de cada puesto ya dice lo que pide. (El servidor nunca cambia este alcance.)
+local trainPrompts = {}
+local function lockOne(prompt: ProximityPrompt)
+	local strength = player:GetAttribute("Stat_Fuerza") or 1
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	for _, def in ipairs(Config.Gym.Stations) do
+		if string.sub(prompt.ObjectText, 1, #def.name + 1) == def.name .. " " then
+			prompt.MaxActivationDistance = (strength >= def.strength and rebirths >= def.rebirths) and 9 or 0
+		end
+	end
+end
+local function lockPrompts()
+	for prompt in pairs(trainPrompts) do
+		lockOne(prompt)
+	end
+end
+local function watch(prompt: Instance)
+	if prompt:IsA("ProximityPrompt") and prompt.ActionText == "Entrenar" and not trainPrompts[prompt] then
+		trainPrompts[prompt] = true
+		lockOne(prompt)
+	end
+end
+for _, prompt in ipairs(workspace:GetDescendants()) do
+	watch(prompt)
+end
+workspace.DescendantAdded:Connect(watch) -- (los puestos los crea el servidor al empezar)
+player:GetAttributeChangedSignal("Stat_Fuerza"):Connect(lockPrompts)
+player:GetAttributeChangedSignal("Rebirths"):Connect(lockPrompts)
+
 -- Con el AUTO encendido (y desbloqueado), levanta solo
 task.spawn(function()
 	while true do

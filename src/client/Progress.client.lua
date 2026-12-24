@@ -208,7 +208,7 @@ local function refreshRebirth()
 		end
 	end
 	benefits[2].Text = (news > 0 and "¡" .. news .. " mazo" .. (news == 1 and "" or "s") .. " nuevo" .. (news == 1 and "" or "s") .. "! " or "") .. "Edificios de " .. Config.RebirthTheme(rebirths + 1).name
-	warning.Text = "Vuelves a la Caseta sin dinero ni mazos normales · edificios x" .. Config.RebirthHardness(rebirths + 1) .. " más duros"
+	warning.Text = "Vuelves al Cobertizo sin dinero ni mazos normales · edificios x" .. Config.RebirthHardness(rebirths + 1) .. " más duros"
 	benefits[3].Text = table.find(Config.WorkerRules.ExtraAtRebirths, rebirths + 1) and "¡Sitio para un obrero más!" or "Te quedas todos tus obreros"
 	benefits[4].Text = "Premio: " .. math.min(10, 3 + rebirths) .. " huevos y 10 min de suerte"
 	local total = #Config.Contracts

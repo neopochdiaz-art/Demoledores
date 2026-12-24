@@ -409,6 +409,10 @@ local function offerStarter()
 		if player:GetAttribute("PackInicio") or player:GetAttribute("Cine") then
 			return
 		end
+		if (player:GetAttribute("Level") or 1) < Config.StarterOfferLevel then
+			offered = false -- mientras esperaba ha hecho un rebirth: no encima de la fiesta, más adelante
+			return
+		end
 		local mark = Remotes:FindFirstChild("OfertaVista")
 		if mark then
 			mark:FireServer() -- no vuelve a salir nunca

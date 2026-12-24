@@ -551,10 +551,16 @@ function ToolService.RefreshTools(player: Player)
 			local tool = createTool(cfg)
 			tool.Name = name
 			tool.Parent = containers[2]
-			-- El mazo nuevo, directamente a la mano (si no, se queda con las manos vacías)
-			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-			if handEmptied and hammer and id == hammer.id and humanoid then
+		end
+	end
+	-- Si le hemos quitado de la mano un mazo (ha comprado otro, o ha hecho rebirth), el que
+	-- toca llevar va directo a la mano: si no, se queda con las manos vacías y sin saber por qué
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if handEmptied and hammer and humanoid and containers[2] then
+		for _, tool in ipairs(containers[2]:GetChildren()) do
+			if tool:IsA("Tool") and tool:GetAttribute("ToolId") == hammer.id then
 				humanoid:EquipTool(tool)
+				break
 			end
 		end
 	end
