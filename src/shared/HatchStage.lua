@@ -274,6 +274,9 @@ function HatchStage.play(egg, items, best, ctx)
 			local a = math.rad(view.angle + math.sin(clock * 0.5) * 3)
 			local eye = Vector3.new(math.sin(a) * view.distance, view.height, -math.cos(a) * view.distance)
 			camera.CFrame = ORIGIN * CFrame.lookAt(eye + shake, Vector3.new(0, view.look, 0) + shake)
+			-- En móviles con la calidad baja solo se dibuja lo que está cerca del Focus:
+			-- sin esto se ve el cielo en vez del escenario
+			camera.Focus = ORIGIN * CFrame.new(0, view.look, 0)
 			-- Los huevos flotan y tiemblan
 			if not broken then
 				for i, item in ipairs(items) do

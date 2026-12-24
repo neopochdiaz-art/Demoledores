@@ -624,6 +624,8 @@ local function playCinematic(duration: number, path: (number, number) -> CFrame,
 		-- Suavizado: arranca y frena despacio
 		local eased = t * t * (3 - 2 * t)
 		camera.CFrame = path(eased, t)
+		-- Con la calidad gráfica baja solo se dibuja lo que está cerca del Focus
+		camera.Focus = camera.CFrame * CFrame.new(0, 0, -30)
 		if t >= 1 then
 			connection:Disconnect()
 			camera.CameraType = Enum.CameraType.Custom

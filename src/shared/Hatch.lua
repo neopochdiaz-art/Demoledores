@@ -211,6 +211,9 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 			items[i] = { cfg = cfg, rarity = Pets.Rarities[cfg.rarity], result = result }
 		end
 		local banner = nil
+		-- PARAR, a la esquina: en el centro de abajo tapaba la rareza y el nombre
+		local button = stopButton.button
+		button.AnchorPoint, button.Position = Vector2.new(1, 1), UDim2.new(1, -24, 1, -24)
 		local called, ok, finish = pcall(HatchStage.play, egg, items, best, {
 			root = stage,
 			shade = shade,
@@ -236,6 +239,7 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 		if banner then
 			banner:Destroy()
 		end
+		button.AnchorPoint, button.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -24)
 		if called and ok then
 			busy = false
 			local continue_ = auto == true and not stopped
