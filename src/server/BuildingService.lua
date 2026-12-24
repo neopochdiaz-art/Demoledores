@@ -2028,9 +2028,10 @@ function BuildingService.FindWorkerTarget(player: Player, from: Vector3, taken, 
 		end
 		local offset = part.Position - center
 		local gapX, gapZ = halfX - math.abs(offset.X), halfZ - math.abs(offset.Z)
-		if math.min(gapX, gapZ) > B.CellSize / 2 + 0.1 then
-			continue -- está por dentro
-		end
+		-- Lo de dentro (suelos, tabiques, escaleras), solo cuando ya no queda fachada: si no,
+		-- se quedarían parados con el edificio a medias
+		local depth = math.min(gapX, gapZ)
+		local inside = depth > B.CellSize / 2 + 0.1 and 5000 + depth * 12 or 0
 		-- Se pone fuera, delante de la cara que da a la calle
 		local stand, side
 		if gapX < gapZ then
@@ -2041,7 +2042,7 @@ function BuildingService.FindWorkerTarget(player: Player, from: Vector3, taken, 
 			stand = center + Vector3.new(offset.X, 0, math.sign(offset.Z) * ring.Z)
 		end
 		-- Lo alto cuesta mucho más: primero lo que tienen a mano
-		local extra = math.max(0, offset.Y - 4) * 12
+		local extra = math.max(0, offset.Y - 4) * 12 + inside
 		if (stand - from).Magnitude + extra >= bestCost then
 			continue
 		end
