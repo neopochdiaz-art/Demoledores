@@ -297,7 +297,7 @@ local function eventPill(icon: string, order: number, refresh: (number) -> (bool
 			pill.BackgroundColor3 = active and Color3.fromRGB(190, 60, 160) or Color3.fromRGB(30, 28, 66)
 			scale.Scale = active and 1 + (left % 2) * 0.08 or 1 -- late mientras dura
 			if isTouch then
-				pill.Visible = active and not bandBusy() and not player:GetAttribute("Cine") and Config.ButtonOpen(player, "eventos")
+				pill.Visible = active and not bandBusy() and not player:GetAttribute("ComboVisible") and not player:GetAttribute("Cine") and Config.ButtonOpen(player, "eventos")
 			end
 			task.wait(0.5)
 		end
@@ -313,6 +313,21 @@ eventPill("suerte", 2, function(now: number)
 	local L = Config.LuckyHour
 	return finish > now, finish > now and finish - now or L.Every - (now - L.Offset) % L.Every, "SUERTE x" .. L.Multiplier
 end)
+-- Móvil: al salir un aviso, un cartel o el combo, las píldoras se esconden YA (vuelven solas
+-- en su vuelta de cada 0,5 s); si no, medio segundo se pisan con el aviso
+if isTouch then
+	for _, name in ipairs({ "Aviso", "Cartel", "AvisoFijo", "ComboVisible" }) do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if bandBusy() or player:GetAttribute("ComboVisible") then
+				for _, item in ipairs(rightSide) do
+					if rightKey[item] == "eventos" then
+						item.Visible = false
+					end
+				end
+			end
+		end)
+	end
+end
 
 ------------------------------------------------------------------
 -- Avisos: EN COLA, de uno en uno, sin taparse. Esperan mientras hay una cinemática
@@ -344,8 +359,10 @@ if isTouch then
 				left = math.max(left, b.AbsolutePosition.X + b.AbsoluteSize.X)
 			end
 		end
+		-- (solo los botones de la derecha: las píldoras de eventos van en medio. Y aunque una
+		-- cinemática los esconda en ese momento: si no, la tira llega hasta el borde)
 		for _, item in ipairs(rightSide) do
-			if item:IsA("GuiButton") and item.Visible and item.AbsoluteSize.X > 0 then
+			if item:IsA("GuiButton") and rightKey[item] ~= "eventos" and Config.ButtonOpen(player, rightKey[item]) and item.AbsoluteSize.X > 0 then
 				right = math.min(right, item.AbsolutePosition.X)
 			end
 		end

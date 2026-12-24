@@ -232,6 +232,16 @@ local comboScale = Instance.new("UIScale")
 comboScale.Parent = comboLabel
 local comboToken = 0
 
+-- Móvil: si llega un aviso (Hud) mientras se ve el combo, el combo se quita: van en el mismo sitio
+if isTouch then
+	player:GetAttributeChangedSignal("Aviso"):Connect(function()
+		if player:GetAttribute("Aviso") and comboLabel.Visible then
+			comboLabel.Visible = false
+			player:SetAttribute("ComboVisible", nil)
+		end
+	end)
+end
+
 local MULTIPLIER_COLORS = {
 	Color3.fromRGB(255, 255, 255),
 	Color3.fromRGB(255, 220, 60),
@@ -557,17 +567,20 @@ local function celebrate(center: Vector3, name: string, reward: number, far: boo
 		strip("¡DEMOLIDO! +" .. Config.FormatMoney(reward) .. " $", YELLOW)
 		return
 	end
-	local size = fit() * (isTouch and 0.75 or 1)
+	local size = fit() * (isTouch and 0.65 or 1)
 	local height = isTouch and 0.58 or size < 1 and 0.54 or 0.4
+	-- En el móvil, en medio del hueco entre los botones de la izquierda y los de la derecha
+	-- (en medio de la pantalla, la "¡" pisaba los botones de la izquierda)
+	local across = isTouch and UDim.new(0, (band())) or UDim.new(0.5, 0)
 	local banner = makeLabel({
 		Size = UDim2.fromOffset(600, 110),
-		Position = UDim2.fromScale(0.5, height),
+		Position = UDim2.new(across, UDim.new(height, 0)),
 		Text = "¡DEMOLIDO!",
 		Rotation = -6,
 	})
 	local sub = makeLabel({
 		Size = UDim2.fromOffset(500 * size, 40 * size),
-		Position = UDim2.new(0.5, 0, height, 75 * size),
+		Position = UDim2.new(across, UDim.new(height, 75 * size)),
 		Text = name .. " · +" .. Config.FormatMoney(reward) .. " $",
 		TextColor3 = Color3.new(1, 1, 1),
 	})
@@ -987,7 +1000,7 @@ local function firstBreak(position: Vector3, part: BasePart, attachment: Attachm
 	playSound(part, Config.Sounds.Sparkle, 0.7, 1.2)
 	local label = makeLabel({
 		Size = UDim2.fromOffset(460, 110),
-		Position = UDim2.fromScale(0.5, isTouch and 0.58 or 0.36),
+		Position = isTouch and UDim2.new(0, (band()), 0.58, 0) or UDim2.fromScale(0.5, 0.36),
 		Rotation = -6,
 		Text = "¡CRAAAC!",
 	})
