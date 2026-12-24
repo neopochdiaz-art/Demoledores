@@ -48,6 +48,7 @@ folder.Parent = workspace
 local function buildAvatar(cfg): Model
 	local character = characters:WaitForChild(cfg.avatar):Clone()
 	character.Name = cfg.name
+	Config.PaintHelmet(character, cfg.color) -- cada rango, su color de casco
 	character:ScaleTo(0.85) -- algo más bajitos que tú, para que no tapen
 	character.HumanoidRootPart.Anchored = true
 	local humanoid = character.Humanoid

@@ -674,32 +674,69 @@ Config.WorkerRules = {
 	SwingDelay = 0.25, -- desde que levantan el mazo hasta que golpea
 	CopyCost = 1.5, -- cada obrero repetido del mismo rango cuesta x1.5 que el anterior
 }
--- El casco de los obreros les tapaba los ojos: lo sube un poco y lo hace algo más
--- pequeño. Se hace una vez en cada modelo de ReplicatedStorage.Personas (en el cliente).
-function Config.FixHelmet(model: Model)
-	local head = model:FindFirstChild("Head")
-	if not head or model:GetAttribute("CascoArreglado") then
-		return
-	end
-	model:SetAttribute("CascoArreglado", true)
-	for _, part in ipairs(model:GetDescendants()) do
+-- CASCO DE OBRA de los obreros, hecho con piezas redondeadas: cúpula, tres nervios,
+-- ala y visera. Sustituye al casco que traían los modelos, que no encajaba en la cabeza.
+-- Se pone una vez en cada modelo de ReplicatedStorage.Personas (en el cliente).
+-- Medidas en studs desde el centro de la cabeza (-Z = la cara): { tamaño, sitio, claro }
+local HELMET_TILT = CFrame.Angles(math.rad(5), 0, 0) -- un poco hacia atrás: se ven los ojos
+local HELMET = {
+	{ Vector3.new(1.48, 0.92, 1.6), Vector3.new(0, 0.42, 0.02) }, -- cúpula
+	{ Vector3.new(0.24, 1.04, 1.68), Vector3.new(0, 0.42, 0.02), true }, -- nervio del centro
+	{ Vector3.new(0.14, 0.92, 1.5), Vector3.new(-0.36, 0.42, 0.02), true }, -- nervios de los lados
+	{ Vector3.new(0.14, 0.92, 1.5), Vector3.new(0.36, 0.42, 0.02), true },
+	{ Vector3.new(1.76, 0.2, 1.88), Vector3.new(0, 0.32, 0.02) }, -- ala
+	{ Vector3.new(1.3, 0.16, 0.9), Vector3.new(0, 0.32, -0.72) }, -- visera
+}
+Config.HelmetColor = Color3.fromRGB(255, 200, 40)
+
+-- Pinta el casco (los nervios, algo más claros)
+function Config.PaintHelmet(model: Model, color: Color3)
+	for _, part in ipairs(model:GetChildren()) do
 		if part:IsA("BasePart") and part.Name == "Casco" then
-			local welds = {}
-			for _, weld in ipairs(part:GetChildren()) do
-				if weld:IsA("WeldConstraint") and weld.Enabled then
-					weld.Enabled = false
-					table.insert(welds, weld)
-				end
-			end
-			if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
-				part.Size *= 0.93
-			end
-			part.CFrame += head.CFrame.UpVector * 0.42
-			for _, weld in ipairs(welds) do
-				weld.Enabled = true
-			end
+			part.Color = part:GetAttribute("Claro") and color:Lerp(Color3.new(1, 1, 1), 0.4) or color
 		end
 	end
+end
+
+function Config.FixHelmet(model: Model)
+	local head = model:FindFirstChild("Head")
+	if not head or model:GetAttribute("CascoNuevo") then
+		return
+	end
+	model:SetAttribute("CascoNuevo", true)
+	local had = false
+	for _, item in ipairs(model:GetDescendants()) do
+		if item.Name == "Casco" then
+			had = true
+			item:Destroy()
+		end
+	end
+	if not had then
+		return -- los peatones no llevan
+	end
+	for _, piece in ipairs(HELMET) do
+		local offset = HELMET_TILT * CFrame.new(piece[2])
+		local part = Instance.new("Part")
+		part.Name = "Casco"
+		part.Size = piece[1]
+		part.Material = Enum.Material.SmoothPlastic
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CFrame = head.CFrame * offset
+		part:SetAttribute("Claro", piece[3])
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere -- ovalada, del tamaño de la pieza
+		mesh.Parent = part
+		local weld = Instance.new("Weld")
+		weld.Part0 = head
+		weld.Part1 = part
+		weld.C0 = offset
+		weld.Parent = part
+		part.Parent = model
+	end
+	Config.PaintHelmet(model, Config.HelmetColor)
 end
 
 -- Precio de un obrero (tier) para alguien que ya tiene estos (lista de rangos)
