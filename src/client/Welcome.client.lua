@@ -50,6 +50,15 @@ task.spawn(function()
 	end
 end)
 
+-- Primero, el regalo del día (Progress lo abre al entrar)
+local limit = os.clock() + 15
+while not player:GetAttribute("RegaloVisto") and (Ui.windowOpen() or os.clock() < limit) do
+	task.wait(0.1)
+end
+if not Config.IsNewcomer(player) then
+	return -- ya ha empezado a romper
+end
+
 -- Aviso arriba, sin tapar nada: se va solo o al ganar el primer dinero
 local gui = Instance.new("ScreenGui")
 gui.Name = "DemoledoresBienvenida"

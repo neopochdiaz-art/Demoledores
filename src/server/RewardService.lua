@@ -32,7 +32,11 @@ end
 local function give(player: Player, prize, moneyScale: number): string
 	local parts = {}
 	if prize.money then
-		local added = DataService.AddMoney(player, math.floor(prize.money * moneyScale))
+		-- Quien aún no ha roto nada sigue contando como nuevo (Earned = 0) aunque coja un regalo:
+		-- si no, perdería la bienvenida, la flecha a su obra y el primer golpe a lo grande
+		local profile = DataService.Get(player)
+		local fresh = profile ~= nil and profile.earned == 0 and profile.rebirths == 0
+		local added = DataService.AddMoney(player, math.floor(prize.money * moneyScale), nil, fresh)
 		table.insert(parts, "+" .. Config.FormatMoney(added) .. " $")
 	end
 	if prize.items then
@@ -96,7 +100,7 @@ function RewardService.Sync(player: Player)
 	end
 	player:SetAttribute("RegalosCobrados", table.concat(claimed, ","))
 	player:SetAttribute("PackInicio", profile.codes["#Inicio"] == true) -- ya ha comprado el pack de inicio
-	player:SetAttribute("OfertaVista", profile.codes["#OfertaVista"] == true)
+	player:SetAttribute("OfertaVista", profile.codes["#Oferta:" .. day] == true) -- la oferta de hoy
 	if not watching[player] then
 		watching[player] = true
 		task.spawn(announceHammer, player)
@@ -339,13 +343,19 @@ function RewardService.Start(refresh: (Player) -> ())
 	claim.Name = "ClaimGift"
 	claim.OnServerInvoke = claimGift
 	claim.Parent = Remotes
-	-- La oferta de bienvenida se enseña una sola vez por cuenta
+	-- La oferta de bienvenida se enseña una vez al día
 	local offerSeen = Instance.new("RemoteEvent")
 	offerSeen.Name = "OfertaVista"
 	offerSeen.OnServerEvent:Connect(function(player: Player)
 		local profile = DataService.Get(player)
-		if profile and not profile.codes["#OfertaVista"] then
-			profile.codes["#OfertaVista"] = true
+		local mark = "#Oferta:" .. today()
+		if profile and not profile.codes[mark] then
+			for code in pairs(profile.codes) do
+				if string.sub(code, 1, 7) == "#Oferta" then
+					profile.codes[code] = nil -- la de otro día ya no hace falta
+				end
+			end
+			profile.codes[mark] = true
 			player:SetAttribute("OfertaVista", true)
 			DataService.MarkChanged(player)
 		end

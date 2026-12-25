@@ -337,8 +337,7 @@ end
 -- Los botones aparecen poco a poco, para no agobiar a quien empieza: contrato en el que sale
 -- cada uno (por su icono). Los que no están aquí salen siempre. Con un rebirth, todos.
 Config.ButtonLevel = {
-	-- Menú de la izquierda (INVENTARIO y AJUSTES, siempre)
-	regalo = 2,
+	-- Menú de la izquierda (INVENTARIO, REGALOS y AJUSTES, siempre)
 	mision = 2,
 	trofeo = 3,
 	amigos = 3,
@@ -858,7 +857,9 @@ Config.DevProducts = {
 	{ key = "Dinero2", id = 3750115386, price = 99, icon = "💰", name = "Caja de dinero", text = "x6 el saco, al momento", money = 150000, random = true },
 	{ key = "Dinero3", id = 3750115520, price = 299, icon = "🏦", name = "Cámara acorazada", text = "x20 el saco, al momento", money = 500000, random = true },
 }
-Config.StarterOfferLevel = 6 -- el pack de inicio se ofrece al llegar a este contrato
+-- El pack de inicio se ofrece solo (Shop.client): una vez al día, hasta comprarlo o hacer un rebirth
+Config.StarterOfferMinutes = 4 -- minutos desde que entras
+Config.StarterOfferLevel = 2 -- y con al menos un edificio derribado
 
 -- INSIGNIAS de Roblox de cada logro (los ids de Config.Achievements). 0 = apagada.
 Config.Badges = {

@@ -1190,6 +1190,14 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			collapseCinematic(center)
 		end
 	elseif kind == "newcontract" then
+		-- Al entrar, si hay regalo del día sale su ventana (Progress) y no la presentación
+		local limit = os.clock() + 3
+		while player:GetAttribute("DailyReady") == nil and os.clock() < limit do
+			task.wait(0.1)
+		end
+		if player:GetAttribute("DailyReady") and not player:GetAttribute("RegaloVisto") then
+			return
+		end
 		-- Ni en la bienvenida, ni lejos de la obra, ni con una ventana abierta
 		if not Config.IsNewcomer(player) and nearPlot((...)) and not shopOpen() then
 			newContractCinematic(...)

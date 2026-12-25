@@ -480,14 +480,16 @@ end
 
 -- Suma dinero ganado jugando. Lo multiplican los rebirths, los amigos y la hora dorada.
 -- Con exact = true no se multiplica (dinero ya calculado). Devuelve lo que se ha sumado.
-function DataService.AddMoney(player: Player, amount: number, exact: boolean?): number
+function DataService.AddMoney(player: Player, amount: number, exact: boolean?, uncounted: boolean?): number
 	local profile = profiles[player]
 	if not profile then
 		return 0
 	end
 	if amount > 0 then
 		amount = math.floor(amount * (exact and 1 or DataService.GetMoneyMultiplier(player) * moneyBoost) + 0.5)
-		profile.earned += amount
+		if not uncounted then
+			profile.earned += amount
+		end
 		emit(player, "money", amount)
 	end
 	profile.money = math.max(0, profile.money + amount)

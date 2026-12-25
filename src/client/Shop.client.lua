@@ -333,12 +333,10 @@ player.AttributeChanged:Connect(function(name)
 		refresh()
 	end
 end)
--- OFERTA DE BIENVENIDA (pack de inicio): una sola vez por cuenta, con calma. Sale al
--- acabar un contrato (cuando no estás golpeando), a partir de Config.StarterOfferLevel y
--- tras unos minutos jugando, nunca en una cinemática ni con una ventana abierta.
--- Se cierra con la X y luego sigue en la tienda ROBUX. Sin cuentas atrás ni precios inventados.
-local offered = false
-local sessionStart = os.clock()
+-- OFERTA DE BIENVENIDA (pack de inicio), para principiantes: sale sola a los
+-- Config.StarterOfferMinutes de entrar, una vez al día, hasta comprarla o hacer un rebirth.
+-- Nunca en una cinemática ni con una ventana abierta. Se cierra con la X y sigue en la tienda
+-- ROBUX. Sin cuentas atrás ni precios inventados.
 local function starterProduct()
 	for _, product in ipairs(Config.DevProducts) do
 		if product.key == "Inicio" then
@@ -390,39 +388,47 @@ local function showStarterOffer(product)
 		end
 	end)
 end
-local function offerStarter()
-	local product = starterProduct()
-	if offered or not product or player:GetAttribute("PackInicio") or player:GetAttribute("OfertaVista") or player:GetAttribute("SinAzar") or player:GetAttribute("ModoPruebas") then
-		return
-	end
-	if (player:GetAttribute("Level") or 1) < Config.StarterOfferLevel or os.clock() - sessionStart < (RunService:IsStudio() and 20 or 240) then
-		return
-	end
-	if product.id == 0 and not RunService:IsStudio() then
-		return -- sin producto en Roblox, ni se enseña
-	end
-	offered = true
-	task.spawn(function()
-		-- Espera a que acabe la cinemática del contrato nuevo y no haya ventanas abiertas
-		repeat
-			task.wait(1)
-		until not player:GetAttribute("Cine") and not Ui.windowOpen()
-		task.wait(2)
-		if player:GetAttribute("PackInicio") or player:GetAttribute("Cine") then
-			return
-		end
-		if (player:GetAttribute("Level") or 1) < Config.StarterOfferLevel then
-			offered = false -- mientras esperaba ha hecho un rebirth: no encima de la fiesta, más adelante
-			return
-		end
-		local mark = Remotes:FindFirstChild("OfertaVista")
-		if mark then
-			mark:FireServer() -- no vuelve a salir nunca
-		end
-		showStarterOffer(product)
-	end)
+-- ¿Se le puede ofrecer? (no si ya lo tiene, ya la ha visto hoy, ha hecho un rebirth o donde no se
+-- pueden vender premios al azar)
+local function canOffer(product): boolean
+	return not (player:GetAttribute("PackInicio") or player:GetAttribute("OfertaVista") or player:GetAttribute("SinAzar") or player:GetAttribute("ModoPruebas"))
+		and (player:GetAttribute("Rebirths") or 0) == 0
+		and (player:GetAttribute("Level") or 1) >= Config.StarterOfferLevel
+		and (product.id ~= 0 or RunService:IsStudio()) -- sin producto en Roblox, ni se enseña
 end
-player:GetAttributeChangedSignal("Level"):Connect(offerStarter)
+local lastSwing = 0
+Remotes:WaitForChild("Effects").OnClientEvent:Connect(function(kind, _, _, _, hitter)
+	if kind == "hit" and hitter == player.UserId then
+		lastSwing = os.clock()
+	end
+end)
+task.spawn(function()
+	local product = starterProduct()
+	if not product then
+		return
+	end
+	task.wait(RunService:IsStudio() and 60 or Config.StarterOfferMinutes * 60)
+	local calm, waited = 0, 0
+	while true do
+		task.wait(0.5)
+		local hatching = player.PlayerGui:FindFirstChild("DemoledoresHuevo")
+		local free = canOffer(product)
+			and player:GetAttribute("RegaloVisto")
+			and not player:GetAttribute("Cine")
+			and not player:GetAttribute("Cartel")
+			and not player:GetAttribute("Aviso")
+			and not Ui.windowOpen()
+			and not (hatching and hatching.Enabled)
+		waited = free and waited + 0.5 or waited
+		-- Mejor cuando no está golpeando; si no para (AUTO), al medio minuto sale igual
+		calm = free and (os.clock() - lastSwing > 2 or waited > 30) and calm + 1 or 0
+		if calm >= 4 then
+			Remotes:WaitForChild("OfertaVista"):FireServer() -- hoy ya no vuelve a salir
+			showStarterOffer(product)
+			return
+		end
+	end
+end)
 
 -- Barrera del piso de rebirth: sólida (solo en tu pantalla) hasta tu primer rebirth.
 -- Al conseguirlo se abre con un destello.

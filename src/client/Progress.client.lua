@@ -432,10 +432,10 @@ player.AttributeChanged:Connect(function(name)
 	end
 end)
 
--- El regalo del día se abre solo al entrar (una vez por día). Espera a que no haya ninguna
--- cinemática, cartel ni ventana. En su primera partida, después de 3 edificios (hasta entonces,
--- solo la bolita roja): antes taparía la pantalla justo cuando aprende a jugar.
--- Tampoco justo cuando se derrumba tu edificio o sale el nuevo contrato (sin cinemática
+-- El regalo del día se abre solo NADA MÁS ENTRAR, también la primera vez. La bienvenida, el
+-- dinero de los obreros y la presentación del contrato esperan al atributo RegaloVisto.
+-- Si el día cambia mientras juegas, espera a que no haya ninguna cinemática, cartel ni ventana,
+-- y tampoco sale justo cuando se derrumba tu edificio o sale el nuevo contrato (sin cinemática
 -- desde el segundo edificio): se vería la ventana encima del derrumbe
 local lastCollapse = 0
 local almostDown = false -- la barra ya está casi llena: el derrumbe está a punto de llegar
@@ -451,12 +451,34 @@ Remotes:WaitForChild("BuildingProgress").OnClientEvent:Connect(function(_, perce
 		almostAt = os.clock()
 	end
 end)
+-- Abre REGALOS y espera a que lo coja o la cierre
+local function presentGift()
+	giftWindow.open()
+	while giftWindow.gui.Enabled and player:GetAttribute("DailyReady") do
+		task.wait(0.1)
+	end
+	-- Cogido: un momento para verlo y se cierra (si no hay más regalos por coger)
+	if giftWindow.gui.Enabled and giftState() == 0 then
+		task.wait(1.6)
+		giftWindow.close()
+	end
+	while giftWindow.gui.Enabled do
+		task.wait(0.1)
+	end
+end
 task.spawn(function()
 	local calm = 0
 	while player:GetAttribute("DailyReady") == nil do
-		task.wait(0.5) -- aún no han llegado sus datos
+		task.wait(0.1) -- aún no han llegado sus datos
 	end
-	local firstGame = Config.IsNewcomer(player)
+	if player:GetAttribute("DailyReady") then
+		presentGift()
+	end
+	player:SetAttribute("RegaloVisto", true)
+	-- Si lo cierra sin cogerlo no insiste: queda la bolita roja en REGALOS
+	while player:GetAttribute("DailyReady") do
+		task.wait(5)
+	end
 	while true do
 		task.wait(0.5)
 		local hatching = player.PlayerGui:FindFirstChild("DemoledoresHuevo") -- abriendo un huevo
@@ -464,7 +486,6 @@ task.spawn(function()
 			and os.clock() - lastCollapse > 5
 			and not (almostDown and os.clock() - almostAt < 12)
 			and Config.ButtonOpen(player, "regalo")
-			and not (firstGame and (player:GetAttribute("Level") or 1) < 4)
 			and not Ui.windowOpen()
 			and not player:GetAttribute("Cine")
 			and not player:GetAttribute("AvisoFijo")
@@ -474,18 +495,7 @@ task.spawn(function()
 		calm = free and calm + 1 or 0
 		if calm >= 3 then
 			calm = 0
-			giftWindow.open()
-			while giftWindow.gui.Enabled and player:GetAttribute("DailyReady") do
-				task.wait(0.2)
-			end
-			-- Cogido: un momento para verlo y se cierra (si no hay más regalos por coger)
-			if giftWindow.gui.Enabled and giftState() == 0 then
-				task.wait(1.6)
-				if giftWindow.gui.Enabled then
-					giftWindow.close()
-				end
-			end
-			-- Si lo cierra sin cogerlo no insiste: queda la bolita roja en REGALOS
+			presentGift()
 			while player:GetAttribute("DailyReady") do
 				task.wait(5)
 			end

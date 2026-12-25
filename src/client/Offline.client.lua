@@ -85,9 +85,9 @@ local function check()
 		return
 	end
 	shown = true
-	-- Espera a que acaben la bienvenida y las cinemáticas
+	-- Espera a que acaben el regalo del día (Progress), la bienvenida y las cinemáticas
 	task.wait(1)
-	while player.PlayerGui:FindFirstChild("DemoledoresBienvenida") or player:GetAttribute("Cine") do
+	while player.PlayerGui:FindFirstChild("DemoledoresBienvenida") or player:GetAttribute("Cine") or not player:GetAttribute("RegaloVisto") do
 		task.wait(0.3)
 	end
 	task.wait(0.8)
