@@ -457,6 +457,18 @@ local function buildShop()
 	local topY = mountain.Base + mountain.Height
 	local core = mountain.Radius - mountain.Pitch * (mountain.Turns + 0.5) + 0.6 -- lo que deja libre la última vuelta
 	part("Cima", Vector3.new(topY, core * 2, core * 2), CFrame.new(c + Vector3.new(0, topY / 2, 0)) * up, Color3.fromRGB(116, 80, 176), { Shape = Enum.PartType.Cylinder })
+	-- La última vuelta no tiene otra encima: su pared se rellena hasta la cima. Sin esto quedaba
+	-- un foso entre el camino y la cima del que no se podía salir
+	for i = count + 1, count + STEPS do
+		local turn = (i - 0.5) / STEPS
+		local outside, inside = mountain.Radius - mountain.Pitch * (turn - 0.5), core - 0.6
+		if outside > core then
+			local angle = math.deg(turn * math.pi * 2)
+			local at = polar(angle, (outside + inside) / 2, (topY - 0.05) / 2)
+			local long = 2 * outside * math.tan(math.pi / STEPS) + 0.05
+			part("Cima", Vector3.new(long, topY - 0.05, outside - inside), CFrame.lookAt(at, Vector3.new(c.X, at.Y, c.Z)), Color3.fromRGB(116, 80, 176))
+		end
+	end
 	local STRAW = { Color3.fromRGB(214, 164, 84), Color3.fromRGB(184, 132, 64), Color3.fromRGB(226, 184, 108) }
 	part("Nido", Vector3.new(1.4, core * 1.7, core * 1.7), CFrame.new(c + Vector3.new(0, topY + 0.7, 0)) * up, STRAW[2], { Shape = Enum.PartType.Cylinder })
 	for ring = 0, 2 do
