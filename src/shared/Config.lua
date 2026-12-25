@@ -832,7 +832,7 @@ end
 
 -- PASES DE JUEGO (se pagan con Robux). Con id = 0 el pase está apagado: no sale en la tienda.
 -- Al publicar, crea el pase en create.roblox.com con este precio (price, en Robux) y pon aquí su número.
--- stand = en qué puesto se vende: "tienda" (al fondo de la tienda), "huevos" (al lado de Lola) o
+-- stand = en qué puesto se vende: "tienda" (junto a la escalera de la tienda), "huevos" (al lado de Lola) o
 -- "tienda huevos" (en los dos). Vale igual para los productos de abajo.
 Config.GamePasses = {
 	{ key = "Dinero", stand = "tienda", id = 2129337279, price = 399, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },

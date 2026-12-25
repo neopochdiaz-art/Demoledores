@@ -1,8 +1,8 @@
 --[[
 	ShopService: la tienda física. Es un edificio al que vas andando.
 	Dentro están los 40 mazos en las paredes (los de rebirth en la morada), los
-	mostradores de Paco y Rosa a los lados de la entrada y, al fondo, los explosivos y el
-	puesto VIP (lo que se compra con Robux). En el mostrador de Paco (o en cualquier mazo) se
+	mostradores de Paco y Rosa a los lados de la entrada y, a los lados del principio de la
+	escalera, el puesto VIP (lo que se compra con Robux) y los explosivos. En el mostrador de Paco (o en cualquier mazo) se
 	abre el catálogo (src/client/Shop.client.lua).
 	Los explosivos se compran en su pedestal, por unidades.
 ]]
@@ -600,38 +600,42 @@ function ShopService.Start()
 		display.Parent = previews
 	end
 	previews.Parent = ReplicatedStorage
-	-- AL FONDO, debajo del altillo, dos puestos que miran a la entrada. Cada uno con su panel
-	local backX = W / 2 - 3.5
-	local function backStand(z: number, title: string, subtitle: string, accent: Color3)
-		local at = CFrame.lookAlong(c + Vector3.new(W / 2 - 0.8, 1, z), -Vector3.xAxis)
-		part({ Name = "PanelFondo", Size = Vector3.new(17, 14, 0.4), CFrame = at * CFrame.new(0, 7.4, 0), Color = Color3.fromRGB(40, 46, 62), CastShadow = false })
-		part({ Name = "TarimaFondo", Size = Vector3.new(17, 0.3, 7), CFrame = at * CFrame.new(0, 0.15, -3.2), Color = accent })
+	-- A los dos lados del principio de la escalera, dos puestos que miran a la entrada, a la misma
+	-- altura: VIP a la izquierda y explosivos a la derecha. Sin panel detrás, para que se vean los
+	-- mazos de las paredes: solo una tarima y un cartel alto sobre dos postes
+	local standX = startX + 1.5
+	local function frontStand(z: number, width: number, title: string, subtitle: string, accent: Color3)
+		local at = CFrame.lookAlong(c + Vector3.new(standX, 1, z), -Vector3.xAxis)
+		part({ Name = "TarimaPuesto", Size = Vector3.new(width, 0.3, 4.6), CFrame = at * CFrame.new(0, 0.15, 0), Color = accent })
 		for _, side in ipairs({ -1, 1 }) do
-			part({ Name = "LuzFondo", Size = Vector3.new(0.3, 14, 0.5), CFrame = at * CFrame.new(side * 8.5, 7.4, -0.1), Color = accent, Material = Enum.Material.Neon, CastShadow = false })
+			part({ Name = "PostePuesto", Size = Vector3.new(0.4, 13, 0.4), CFrame = at * CFrame.new(side * (width / 2 - 0.2), 6.5, 2), Color = accent, Material = Enum.Material.Neon, CastShadow = false })
 		end
-		local board = part({ Name = "CartelFondo", Size = Vector3.new(16, 4, 0.4), CFrame = at * CFrame.new(0, 12, -0.5), Color = Color3.fromRGB(44, 30, 80), CastShadow = false })
+		local board = part({ Name = "CartelPuesto", Size = Vector3.new(width, width / 4, 0.4), CFrame = at * CFrame.new(0, 13 - width / 8, 1.7), Color = Color3.fromRGB(44, 30, 80), CastShadow = false })
 		local face = Instance.new("SurfaceGui")
 		face.Face = Enum.NormalId.Front
 		face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		face.PixelsPerStud = 40
+		face.PixelsPerStud = 50
 		face.LightInfluence = 0
 		face.Parent = board
 		textLabel(face, title, { Size = UDim2.fromScale(0.94, 0.6), Position = UDim2.fromScale(0.03, 0.06), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 215, 90) })
 		textLabel(face, subtitle, { Size = UDim2.fromScale(0.9, 0.24), Position = UDim2.fromScale(0.05, 0.7), Font = Enum.Font.FredokaOne })
+	end
+	-- Luz debajo del altillo, para que los mazos del fondo no queden a oscuras
+	for _, z in ipairs({ -17.5, 17.5 }) do
 		local light = Instance.new("PointLight")
 		light.Range = 18
 		light.Brightness = 0.8
 		light.Color = Color3.fromRGB(255, 235, 200)
-		light.Parent = part({ Name = "Foco", Size = Vector3.new(1, 0.3, 1), CFrame = at * CFrame.new(0, 15.6, -6), Color = Color3.fromRGB(255, 240, 205), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false })
+		light.Parent = part({ Name = "Foco", Size = Vector3.new(1, 0.3, 1), CFrame = CFrame.new(c + Vector3.new(W / 2 - 6.8, 16.6, z)), Color = Color3.fromRGB(255, 240, 205), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false })
 	end
 	-- Explosivos, a la derecha
-	backStand(17.5, "💣 EXPLOSIVOS", "Se compran por unidades", Color3.fromRGB(225, 70, 50))
+	frontStand(11.4, 10, "💣 EXPLOSIVOS", "Se compran por unidades", Color3.fromRGB(225, 70, 50))
 	for i, item in ipairs(Config.Consumables) do
-		pedestal(item, c + Vector3.new(backX - 0.5, 1.3, 17.5 + (i - 1.5) * 7))
+		pedestal(item, c + Vector3.new(standX, 1.3, 11.4 + (i - 1.5) * 4.8))
 	end
 	-- Lo que se compra con Robux, a la izquierda (Config: stand = "tienda"). Cada peana abre la
 	-- misma ventana (Shop.client.lua)
-	backStand(-17.5, "⭐ VIP Y PACKS ⭐", "Pases para siempre y dinero al momento", GOLD)
+	frontStand(-12.6, 12.4, "⭐ VIP Y PACKS ⭐", "Pases para siempre y dinero al momento", GOLD)
 	local coin = Color3.fromRGB(255, 205, 60)
 	local upright = CFrame.Angles(0, 0, math.rad(90))
 	local vipHammer = nil
@@ -666,9 +670,9 @@ function ShopService.Start()
 			end,
 		},
 	}) do
-		local at = c + Vector3.new(backX - 0.5, 1.3, -17.5 + (i - 2) * 5.2)
-		local base = part({ Name = "PeanaVip", Size = Vector3.new(3, 2.6, 4), CFrame = CFrame.new(at + Vector3.new(0, 1.3, 0)), Color = Color3.fromRGB(44, 52, 78) })
-		part({ Name = "LuzPeana", Size = Vector3.new(3.2, 0.2, 4.2), CFrame = CFrame.new(at + Vector3.new(0, 2.7, 0)), Color = GOLD, Material = Enum.Material.Neon, CastShadow = false })
+		local at = c + Vector3.new(standX, 1.3, -12.6 + (i - 2) * 4.1)
+		local base = part({ Name = "PeanaVip", Size = Vector3.new(3, 2.6, 3.6), CFrame = CFrame.new(at + Vector3.new(0, 1.3, 0)), Color = Color3.fromRGB(44, 52, 78) })
+		part({ Name = "LuzPeana", Size = Vector3.new(3.2, 0.2, 3.8), CFrame = CFrame.new(at + Vector3.new(0, 2.7, 0)), Color = GOLD, Material = Enum.Material.Neon, CastShadow = false })
 		item[2](at + Vector3.new(0, 2.8, 0))
 		local plateGui = Instance.new("SurfaceGui")
 		plateGui.Face = Enum.NormalId.Left
