@@ -191,7 +191,9 @@ local function refreshLevel()
 	local money = player:GetAttribute("Money") or 0
 	local rebirths = player:GetAttribute("Rebirths") or 0
 	local ok, eggs = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Huevos") or "{}")
-	if not contract and missing <= 0 then
+	if Config.IsNewcomer(player) then
+		return setGoal("mazo", "¡GOLPEA TU OBRA!") -- aunque el regalo del día ya le dé para un mazo
+	elseif not contract and missing <= 0 then
 		return setGoal("rebirth", "¡Ya puedes hacer REBIRTH!", 1)
 	elseif ok and type(eggs) == "table" and next(eggs) then
 		return setGoal("huevo", "¡Tienes huevos sin abrir! Mira tu INVENTARIO")

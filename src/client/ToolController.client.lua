@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Ui = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ui"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -87,6 +88,9 @@ local function setupTool(tool: Instance)
 	tool:SetAttribute("ClientReady", true)
 
 	tool.Activated:Connect(function()
+		if Ui.windowOpen() then
+			return -- un toque en una ventana no golpea el edificio de detrás
+		end
 		local cfg = Config.GetTool(tool:GetAttribute("ToolId"))
 		if cfg then
 			swingTool(tool, cfg, aimPoint())
