@@ -295,7 +295,7 @@ Config.Contracts = {
 	{ name = "Fortaleza", floors = 3, width = 6, depth = 6, reward = 6000, blockMoney = 23, toughness = 140, tnt = 3, style = "piedra" },
 	{ name = "Torre de la tele", floors = 6, width = 4, depth = 4, reward = 7700, blockMoney = 28, toughness = 196.7, tnt = 3, style = "acero" },
 	{ name = "Megatorre", floors = 5, width = 5, depth = 5, reward = 10000, blockMoney = 35, toughness = 280, tnt = 3, style = "acero" },
-	{ name = "Casino", floors = 3, width = 6, depth = 6, reward = 14000, blockMoney = 44, toughness = 360.6, tnt = 3, style = "oro" },
+	{ name = "Gran Teatro", floors = 3, width = 6, depth = 6, reward = 14000, blockMoney = 44, toughness = 360.6, tnt = 3, style = "oro" },
 	{ name = "Palacio dorado", floors = 3, width = 6, depth = 6, reward = 20000, blockMoney = 55, toughness = 360, tnt = 3, style = "oro" },
 }
 
