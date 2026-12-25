@@ -286,6 +286,11 @@ local function claimDaily()
 		end)
 	end
 end
+-- En el móvil el botón COGER queda pequeño para el dedo: vale tocar la tarjeta entera
+local function tapCard(card: Instance, onTap: () -> ())
+	local area = Ui.new("TextButton", card, { Name = "Tocar", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, Selectable = false })
+	area.Activated:Connect(onTap)
+end
 Ui.text(giftWindow.body, "ENTRA CADA DÍA", { Size = UDim2.new(0.4, 0, 0, 26), Position = UDim2.fromOffset(20, 8), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, TextXAlignment = LEFT })
 -- A la derecha: semana de la racha (premios mejores) y la racha de gimnasio
 local weekText = Ui.text(giftWindow.body, "", { Size = UDim2.new(0.6, -40, 0, 18), Position = UDim2.new(0.4, 20, 0, 2), TextColor3 = Color3.fromRGB(255, 225, 150), TextXAlignment = Enum.TextXAlignment.Right })
@@ -295,6 +300,7 @@ for i, prize in ipairs(Config.Daily) do
 	local big = i == #Config.Daily
 	local card = Ui.panel(giftWindow.body, big and Color3.fromRGB(255, 170, 40) or ROW, 12, { Size = UDim2.new(1 / #Config.Daily, -10, 0, 140), Position = UDim2.new((i - 1) / #Config.Daily, 5, 0, 38) })
 	local edge = Ui.outline(card, 3)
+	tapCard(card, claimDaily)
 	Ui.text(card, big and "Día 7 🎉" or "Día " .. i, { Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 4) })
 	Ui.icon(card, prize.eggs and "huevo" or prize.items and (prize.items.Dinamita and "dinamita" or "bola") or "moneda", { Size = UDim2.fromOffset(big and 52 or 46, big and 52 or 46), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22) })
 	local extra = {}
@@ -331,17 +337,19 @@ for i, gift in ipairs(Config.PlayGifts) do
 		text = "x" .. count .. " " .. Config.GetTool(id).name
 	end
 	local place = { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) }
+	local function claim()
+		pcall(function()
+			Remotes:WaitForChild("ClaimGift"):InvokeServer(i)
+		end)
+	end
+	tapCard(card, claim)
 	playGifts[i] = {
 		gift = gift,
 		icon = icon,
 		hammerIcon = gift.hammer and Ui.icon(card, "mazo", place),
 		gradient = gradient,
 		text = Ui.text(card, text, { Size = UDim2.new(1, -80, 0, 52), Position = UDim2.fromOffset(72, 12), TextWrapped = true }),
-		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 1, -45) }, function()
-			pcall(function()
-				Remotes:WaitForChild("ClaimGift"):InvokeServer(i)
-			end)
-		end),
+		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 1, -45) }, claim),
 	}
 end
 
