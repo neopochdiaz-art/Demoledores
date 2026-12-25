@@ -1076,4 +1076,29 @@ function PetModels.Photo(viewport: ViewportFrame, model: Model, secret: boolean?
 	return model
 end
 
+-- Foto de un premio de verdad, para que el icono sea lo que te dan: un huevo (de Pets.Eggs) o un
+-- mazo (de Config.Hammers). Solo se rehace si ha cambiado
+function PetModels.PrizePhoto(viewport: ViewportFrame, prize)
+	if viewport:GetAttribute("Premio") == prize.id then
+		return
+	end
+	if prize.kind ~= "hammer" then
+		PetModels.Photo(viewport, PetModels.BuildEgg(prize))
+	else
+		local previews = game:GetService("ReplicatedStorage"):FindFirstChild("MazosVista")
+		local source = previews and previews:FindFirstChild(prize.id)
+		if not source then
+			return -- aún no ha llegado: se prueba otra vez en el siguiente repaso
+		end
+		local model = source:Clone()
+		PetModels.Photo(viewport, model)
+		-- En diagonal y de lado, como en el catálogo
+		model:PivotTo(CFrame.Angles(0, 0, math.rad(-38)) * CFrame.Angles(0, math.rad(58), 0))
+		local center, size = model:GetBoundingBox()
+		local distance = math.max(size.X, size.Y, size.Z) * 2.1
+		viewport.CurrentCamera.CFrame = CFrame.lookAt(center.Position + V(0, 0.3, distance), center.Position)
+	end
+	viewport:SetAttribute("Premio", prize.id)
+end
+
 return PetModels

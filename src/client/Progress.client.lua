@@ -16,6 +16,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Ui = require(Shared:WaitForChild("Ui"))
+local Pets = require(Shared:WaitForChild("Pets"))
+local PetModels = require(Shared:WaitForChild("PetModels"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -295,6 +297,31 @@ Ui.text(giftWindow.body, "ENTRA CADA DÍA", { Size = UDim2.new(0.4, 0, 0, 26), P
 -- A la derecha: semana de la racha (premios mejores) y la racha de gimnasio
 local weekText = Ui.text(giftWindow.body, "", { Size = UDim2.new(0.6, -40, 0, 18), Position = UDim2.new(0.4, 20, 0, 2), TextColor3 = Color3.fromRGB(255, 225, 150), TextXAlignment = Enum.TextXAlignment.Right })
 local gymText = Ui.text(giftWindow.body, "", { Size = UDim2.new(0.6, -40, 0, 16), Position = UDim2.new(0.4, 20, 0, 20), TextColor3 = Color3.fromRGB(255, 190, 150), TextXAlignment = Enum.TextXAlignment.Right })
+-- El hueco para la foto del premio de verdad (PetModels.PrizePhoto)
+local function prizeView(card: Instance, place): ViewportFrame
+	local view = Ui.new("ViewportFrame", card, { BackgroundTransparency = 1 })
+	for name, value in pairs(place) do
+		view[name] = value
+	end
+	return view
+end
+-- Lo que hay además del dinero, con las cantidades de esta semana (igual que en RewardService)
+local function extrasOf(prize, bonus: number): string
+	local extra = {}
+	if prize.eggs then
+		table.insert(extra, "🥚" .. math.floor(prize.eggs * bonus + 0.5))
+	end
+	for _, item in ipairs(Config.Consumables) do
+		local count = prize.items and prize.items[item.id]
+		if count then
+			table.insert(extra, item.emoji .. math.floor(count * bonus + 0.5))
+		end
+	end
+	if prize.luck then
+		table.insert(extra, "🍀" .. math.floor(prize.luck * bonus) .. "m")
+	end
+	return table.concat(extra, " ")
+end
 local days = {}
 for i, prize in ipairs(Config.Daily) do
 	local big = i == #Config.Daily
@@ -302,26 +329,19 @@ for i, prize in ipairs(Config.Daily) do
 	local edge = Ui.outline(card, 3)
 	tapCard(card, claimDaily)
 	Ui.text(card, big and "Día 7 🎉" or "Día " .. i, { Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 4) })
-	Ui.icon(card, prize.eggs and "huevo" or prize.items and (prize.items.Dinamita and "dinamita" or "bola") or "moneda", { Size = UDim2.fromOffset(big and 52 or 46, big and 52 or 46), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22) })
-	local extra = {}
+	local place = { Size = UDim2.fromOffset(big and 52 or 46, big and 52 or 46), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22) }
+	local photo = nil
 	if prize.eggs then
-		table.insert(extra, "🥚" .. prize.eggs)
-	end
-	local bombs = 0
-	for _, count in pairs(prize.items or {}) do
-		bombs += count
-	end
-	if bombs > 0 then
-		table.insert(extra, "💣" .. bombs)
-	end
-	if prize.luck then
-		table.insert(extra, "🍀" .. prize.luck .. "m")
+		photo = prizeView(card, place)
+	else
+		Ui.icon(card, prize.items and (prize.items.Dinamita and "dinamita" or "bola") or "moneda", place)
 	end
 	days[i] = {
 		prize = prize,
+		photo = photo,
 		edge = edge,
 		amount = Ui.text(card, "", { Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 72), TextColor3 = GREEN_TEXT }),
-		extra = Ui.text(card, table.concat(extra, " "), { Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 90), TextColor3 = Color3.fromRGB(255, 235, 170) }),
+		extra = Ui.text(card, "", { Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 90), TextColor3 = Color3.fromRGB(255, 235, 170) }),
 		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -10, 0, 28), Position = UDim2.new(0, 5, 1, -33) }, claimDaily),
 	}
 end
@@ -331,12 +351,12 @@ local playGifts = {}
 for i, gift in ipairs(Config.PlayGifts) do
 	local card, gradient = Ui.panel(giftWindow.body, Color3.fromRGB(255, 130, 190), 12, { Size = UDim2.new(0.25, -12, 0, 118), Position = UDim2.new((i - 1) % 4 * 0.25, 6, 0, 220 + math.floor((i - 1) / 4) * 126) })
 	Ui.outline(card, 3)
-	local icon = Ui.icon(card, gift.eggs and "huevo" or gift.items and (gift.items.Dinamita and "dinamita" or "bola") or "moneda", { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) })
-	local text = gift.eggs and "x" .. gift.eggs .. (gift.luck and " + 🍀" or "") or ""
+	local place = { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) }
+	local icon = gift.eggs and prizeView(card, place) or Ui.icon(card, gift.items and (gift.items.Dinamita and "dinamita" or "bola") or "moneda", place)
+	local text = ""
 	for id, count in pairs(gift.items or {}) do
 		text = "x" .. count .. " " .. Config.GetTool(id).name
 	end
-	local place = { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) }
 	local function claim()
 		pcall(function()
 			Remotes:WaitForChild("ClaimGift"):InvokeServer(i)
@@ -346,7 +366,7 @@ for i, gift in ipairs(Config.PlayGifts) do
 	playGifts[i] = {
 		gift = gift,
 		icon = icon,
-		hammerIcon = gift.hammer and Ui.icon(card, "mazo", place),
+		hammerIcon = gift.hammer and prizeView(card, place),
 		gradient = gradient,
 		text = Ui.text(card, text, { Size = UDim2.new(1, -80, 0, 52), Position = UDim2.fromOffset(72, 12), TextWrapped = true }),
 		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 1, -45) }, claim),
@@ -393,6 +413,10 @@ local function refreshGifts()
 	local gymStreak = player:GetAttribute("GymStreak") or 0
 	gymText.Text = "🏋️ Racha de gimnasio: " .. gymStreak .. (gymStreak == 1 and " día" or " días") .. " · hoy " .. (player:GetAttribute("GymDone") and "¡hecho!" or math.min(player:GetAttribute("GymReps") or 0, S.Reps) .. "/" .. S.Reps .. " repeticiones")
 	for i, day in ipairs(days) do
+		day.extra.Text = extrasOf(day.prize, bonus)
+		if day.photo then
+			PetModels.PrizePhoto(day.photo, Pets.GiftEgg(contractNow.reward * (day.prize.eggPower or 1)))
+		end
 		day.amount.Text = "+" .. Ui.short(day.prize.share * contractNow.reward * multiplier * bonus) .. " $"
 		local isToday = i == today
 		local isTomorrow = not ready and i == today % #Config.Daily + 1
@@ -416,7 +440,13 @@ local function refreshGifts()
 		if item.hammerIcon then
 			item.hammerIcon.Visible, item.icon.Visible = hammer, not hammer
 		end
+		if item.gift.eggs then
+			local egg = Pets.GiftEgg(contract.reward)
+			PetModels.PrizePhoto(item.icon, egg)
+			item.text.Text = "x" .. item.gift.eggs .. " " .. egg.name .. (item.gift.luck and " + 🍀 " .. item.gift.luck .. " min" or "")
+		end
 		if hammer then
+			PetModels.PrizePhoto(item.hammerIcon, Config.GetTool(item.gift.hammer))
 			item.text.Text = Config.GetTool(item.gift.hammer).name
 		elseif item.gift.hammer and claimed[i] then
 			item.text.Text = "" -- ya cogido: hoy pudo ser el mazo o el dinero

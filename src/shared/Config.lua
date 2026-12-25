@@ -349,7 +349,6 @@ Config.ButtonLevel = {
 	huevo = 3,
 	-- Otros
 	eventos = 3, -- cuenta atrás de la hora dorada y la de la suerte
-	robux = 3,
 }
 function Config.ButtonOpen(player: Player, key: string): boolean
 	return (player:GetAttribute("Level") or 1) >= (Config.ButtonLevel[key] or 1)
@@ -833,12 +832,13 @@ end
 
 -- PASES DE JUEGO (se pagan con Robux). Con id = 0 el pase está apagado: no sale en la tienda.
 -- Al publicar, crea el pase en create.roblox.com con este precio (price, en Robux) y pon aquí su número.
+-- stand = en qué puesto se vende: "tienda" (al fondo de la tienda), "huevos" (al lado de Lola) o
+-- "tienda huevos" (en los dos). Vale igual para los productos de abajo.
 Config.GamePasses = {
-	{ key = "Dinero", id = 2129337279, price = 399, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
-	{ key = "VIP", id = 2129325232, price = 299, icon = "⭐", name = "VIP", text = "Mazo VIP exclusivo, +10 % de dinero y etiqueta VIP dorada" },
-	{ key = "Huevos", id = 2132466714, price = 249, icon = "🥚", name = "Abrir x8", text = "Abre 8 huevos de golpe en vez de 3" },
-	{ key = "Mascotas", id = 2132316830, price = 199, icon = "🐾", name = "+2 mascotas", text = "Lleva 2 mascotas más contigo, siempre" },
-	{ key = "Obrero", id = 2132592567, price = 149, icon = "👷", name = "Un obrero más", text = "Tu equipo puede tener un obrero más, siempre" },
+	{ key = "Dinero", stand = "tienda", id = 2129337279, price = 399, icon = "💰", name = "Doble dinero", text = "Ganas el doble de dinero con todo, siempre" },
+	{ key = "VIP", stand = "tienda", id = 2129325232, price = 299, icon = "⭐", name = "VIP", text = "Mazo VIP exclusivo, +10 % de dinero y etiqueta VIP dorada" },
+	{ key = "Mascotas", stand = "huevos", id = 2132316830, price = 199, icon = "🐾", name = "+2 mascotas", text = "Lleva 2 mascotas más contigo, siempre" },
+	{ key = "Obrero", stand = "tienda", id = 2132592567, price = 149, icon = "👷", name = "Un obrero más", text = "Tu equipo puede tener un obrero más, siempre" },
 }
 Config.PassMoney = 2 -- por cuánto multiplica el dinero el pase Dinero
 Config.VipMoney = 1.1 -- y el pase VIP
@@ -851,11 +851,11 @@ Config.VipMoney = 1.1 -- y el pase VIP
 --   comprar (PolicyService), ni se enseña ni se da (RewardService y Shop.client.lua). El dinero
 --   también lo lleva: con él se compran huevos, y para Roblox eso cuenta como pagar por azar
 Config.DevProducts = {
-	{ key = "Inicio", id = 3750115207, price = 49, icon = "🎁", name = "Pack de inicio", text = "20.000 $, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, money = 20000, eggs = 3, eggPower = 3, luck = 15, random = true },
-	{ key = "Suerte", id = 3750115374, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 min: el DOBLE de probabilidad de mascota Legendaria, Mítica y Secreta", luck = 15, random = true },
-	{ key = "Dinero1", id = 3750115381, price = 25, icon = "💵", name = "Saco de dinero", text = "Dinero al momento", money = 25000, random = true },
-	{ key = "Dinero2", id = 3750115386, price = 99, icon = "💰", name = "Caja de dinero", text = "x6 el saco, al momento", money = 150000, random = true },
-	{ key = "Dinero3", id = 3750115520, price = 299, icon = "🏦", name = "Cámara acorazada", text = "x20 el saco, al momento", money = 500000, random = true },
+	{ key = "Inicio", stand = "tienda huevos", id = 3750115207, price = 49, icon = "🎁", name = "Pack de inicio", text = "20.000 $, 3 huevos buenos y 15 min de suerte. ¡Solo una vez!", once = true, money = 20000, eggs = 3, eggPower = 3, luck = 15, random = true },
+	{ key = "Suerte", stand = "huevos", id = 3750115374, price = 39, icon = "🍀", name = "Poción de suerte", text = "15 min: el DOBLE de probabilidad de mascota Legendaria, Mítica y Secreta", luck = 15, random = true },
+	{ key = "Dinero1", stand = "tienda", id = 3750115381, price = 25, icon = "💵", name = "Saco de dinero", text = "Dinero al momento", money = 25000, random = true },
+	{ key = "Dinero2", stand = "tienda", id = 3750115386, price = 99, icon = "💰", name = "Caja de dinero", text = "x6 el saco, al momento", money = 150000, random = true },
+	{ key = "Dinero3", stand = "tienda", id = 3750115520, price = 299, icon = "🏦", name = "Cámara acorazada", text = "x20 el saco, al momento", money = 500000, random = true },
 }
 -- El pack de inicio se ofrece solo (Shop.client): una vez al día, hasta comprarlo o hacer un rebirth
 Config.StarterOfferMinutes = 4 -- minutos desde que entras

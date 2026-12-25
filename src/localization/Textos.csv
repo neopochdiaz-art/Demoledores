@@ -350,3 +350,18 @@ Vá para a MONTANHA DE OVOS, no centro do mapa!"
 ,⭐ ¡BLOQUE DORADO! +{money} $,,,⭐ GOLDEN BLOCK! +{money} $,⭐ BLOCO DOURADO! +{money} $
 ,Gran Teatro,,,Grand Theater,Grande Teatro
 ,🎭 TEATRO,,,🎭 THEATER,🎭 TEATRO
+,⭐ VIP Y PACKS ⭐,,,⭐ VIP & PACKS ⭐,⭐ VIP E PACOTES ⭐
+,⭐ VIP Y PACKS,,,⭐ VIP & PACKS,⭐ VIP E PACOTES
+,🍀 SUERTE Y MASCOTAS,,,🍀 LUCK & PETS,🍀 SORTE E PETS
+,¡Más suerte con los huevos!,,,More luck with your eggs!,Mais sorte com os ovos!
+,💣 EXPLOSIVOS,,,💣 EXPLOSIVES,💣 EXPLOSIVOS
+,Se compran por unidades,,,Sold one by one,Vendidos por unidade
+,Pases para siempre y dinero al momento,,,Forever passes and instant money,Passes para sempre e dinheiro na hora
+,DINERO x2,,,MONEY x2,DINHEIRO x2
+,PACKS DE DINERO,,,MONEY PACKS,PACOTES DE DINHEIRO
+,Ver VIP y packs,,,See VIP & packs,Ver VIP e pacotes
+,Puesto VIP,,,VIP stand,Banca VIP
+,Ver suerte y mascotas,,,See luck & pets,Ver sorte e pets
+,Puesto de la suerte,,,Lucky stand,Banca da sorte
+,x{n} {h:translate},,,x{n} {h:translate},x{n} {h:translate}
+,x{n} {h:translate} + 🍀 {m} min,,,x{n} {h:translate} + 🍀 {m} min,x{n} {h:translate} + 🍀 {m} min

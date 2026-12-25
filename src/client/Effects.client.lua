@@ -754,7 +754,7 @@ local SHOP_STEP = 2.8
 local SHOP_TOUR = {
 	{ Vector3.new(-27, 20, 16), Vector3.new(-24, 16, -14), Vector3.new(14, 12, 0), "¡LA TIENDA!", "Aquí compras mazos más fuertes" },
 	{ Vector3.new(-6, 10, -12), Vector3.new(0, 9, -15), Vector3.new(-6, 7, -32), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
-	{ Vector3.new(-17, 7.4, -20), Vector3.new(-18, 6.6, -22), Vector3.new(-25, 4.4, -28.5), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
+	{ Vector3.new(-17, 7.4, -2), Vector3.new(-18, 6.6, -5), Vector3.new(-19, 4.4, -18), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
 }
 
 local function shopTour()

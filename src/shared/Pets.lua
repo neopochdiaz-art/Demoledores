@@ -24,7 +24,6 @@ Pets.MaxInventory = 250 -- mascotas guardadas como máximo
 Pets.MaxEggs = 99 -- huevos guardados de cada clase
 Pets.Bundles = { 1, 3, 10 } -- de cuántos en cuántos se compran
 Pets.OpenAtOnce = 3 -- huevos que se pueden abrir a la vez
-Pets.OpenWithPass = 8 -- y con el pase Huevos
 Pets.FuseCount = 5 -- mascotas iguales que hacen falta para fusionar
 Pets.IndexBonus = 0.02 -- +2 % de dinero para siempre por cada huevo completado
 Pets.Luck = { Potion = 2, PotionSeconds = 5 * 60, PotionShare = 1.5 } -- poción de suerte: x2 durante 5 min

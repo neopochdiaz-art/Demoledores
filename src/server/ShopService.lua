@@ -1,7 +1,8 @@
 --[[
 	ShopService: la tienda física. Es un edificio al que vas andando.
 	Dentro están los 40 mazos en las paredes (los de rebirth en la morada), los
-	explosivos y el mostrador de Paco. En el mostrador (o en cualquier mazo) se
+	mostradores de Paco y Rosa a los lados de la entrada y, al fondo, los explosivos y el
+	puesto VIP (lo que se compra con Robux). En el mostrador de Paco (o en cualquier mazo) se
 	abre el catálogo (src/client/Shop.client.lua).
 	Los explosivos se compran en su pedestal, por unidades.
 ]]
@@ -503,12 +504,25 @@ function ShopService.Start()
 		part({ Name = "PasamanosEscalera", Size = Vector3.new(0.45, 0.45, (b - a).Magnitude), CFrame = CFrame.lookAt((a + b) / 2, b), Color = GOLD })
 		part({ Name = "Lateral", Size = Vector3.new((b - a).Magnitude, 1, 0.6), CFrame = CFrame.lookAt((a + b) / 2 - Vector3.new(0, 3, 0), b - Vector3.new(0, 3, 0)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(44, 52, 78) })
 	end
-	-- Barrera de luz al pie de la escalera: el piso de arriba se abre con el primer rebirth.
-	-- Aquí no choca con nadie: cada jugador la hace sólida en su pantalla si aún no tiene
-	-- rebirths (Shop.client.lua). Desde abajo se sigue viendo todo lo de arriba.
-	local barrier = part({ Name = "BarreraRebirth", Size = Vector3.new(0.4, 9, stairHalf * 2 + 1), CFrame = CFrame.new(c + Vector3.new(startX - 0.6, 5.5, 0)), Color = PURPLE, Material = Enum.Material.ForceField, Transparency = 0.1, CanCollide = false, CastShadow = false })
+	-- Debajo del altillo, la escalera sigue maciza hasta la pared: no se pasa por detrás
+	part({ Name = "TrasEscalera", Size = Vector3.new(mezz - 0.5, MY - 2, stairHalf * 2 + 1.2), CFrame = CFrame.new(c + Vector3.new(MX + mezz / 2 - 0.25, MY / 2, 0)), Color = Color3.fromRGB(44, 52, 78) })
+	-- Barrera de luz: el piso de arriba se abre con el primer rebirth. Aquí no choca con nadie:
+	-- cada jugador la hace sólida en su pantalla si aún no tiene rebirths (Shop.client.lua; las
+	-- piezas con el atributo Cierra). Encierra la escalera por delante y por los dos lados, hasta
+	-- el altillo; de ahí al techo, y en el borde del altillo, el muro es invisible.
+	local frontX, wallZ, topY = startX - 0.6, stairHalf + 0.9, MY - 1
+	local barrier = part({ Name = "BarreraRebirth", Size = Vector3.new(0.4, topY - 1, wallZ * 2), CFrame = CFrame.new(c + Vector3.new(frontX, (topY + 1) / 2, 0)), Color = PURPLE, Material = Enum.Material.ForceField, Transparency = 0.3, CanCollide = false, CastShadow = false })
+	barrier:SetAttribute("Cierra", true)
+	local function wall(size: Vector3, at: Vector3, transparency: number)
+		part({ Name = "MuroBarrera", Size = size, CFrame = CFrame.new(c + at), Color = PURPLE, Material = Enum.Material.ForceField, Transparency = transparency, CanCollide = false, CanQuery = false, CastShadow = false, Parent = barrier }):SetAttribute("Cierra", true)
+	end
+	wall(Vector3.new(0.4, H - topY, wallZ * 2), Vector3.new(frontX, (H + topY) / 2, 0), 1)
 	for _, side in ipairs({ -1, 1 }) do
-		part({ Name = "PosteBarrera", Size = Vector3.new(0.8, 10, 0.8), CFrame = CFrame.new(c + Vector3.new(startX - 0.6, 6, side * (stairHalf + 0.9))), Color = PURPLE, Material = Enum.Material.Neon, CastShadow = false })
+		local long, midX = MX + 0.5 - frontX, (MX + 0.5 + frontX) / 2
+		wall(Vector3.new(long, topY - 1, 0.4), Vector3.new(midX, (topY + 1) / 2, side * wallZ), 0.6)
+		wall(Vector3.new(long, H - topY, 0.4), Vector3.new(midX, (H + topY) / 2, side * wallZ), 1)
+		wall(Vector3.new(0.4, H - MY + 1, D / 2 - stairHalf), Vector3.new(MX + 0.3, (H + MY - 1) / 2, side * (D / 2 + stairHalf) / 2), 1)
+		part({ Name = "PosteBarrera", Size = Vector3.new(0.8, topY - 1, 0.8), CFrame = CFrame.new(c + Vector3.new(frontX, (topY + 1) / 2, side * wallZ)), Color = PURPLE, Material = Enum.Material.Neon, CastShadow = false, Parent = barrier })
 	end
 	local lockSign = part({ Name = "CartelBarrera", Size = Vector3.new(0.3, 2.4, 7), CFrame = CFrame.new(c + Vector3.new(startX - 1, 4.2, 0)), Color = Color3.fromRGB(44, 30, 80), CanCollide = false })
 	lockSign.Parent = barrier
@@ -520,16 +534,18 @@ function ShopService.Start()
 	lockGui.Parent = lockSign
 	textLabel(lockGui, "🔒 Necesitas 1 REBIRTH", { Size = UDim2.fromScale(0.94, 0.56), Position = UDim2.fromScale(0.03, 0.06), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 215, 90) })
 	textLabel(lockGui, "Haz tu primer rebirth para subir", { Size = UDim2.fromScale(0.9, 0.3), Position = UDim2.fromScale(0.05, 0.64), Font = Enum.Font.FredokaOne })
-	-- Si alguien sube sin rebirth (saltando por fuera), vuelve abajo
+	-- Y si aun así alguien aparece dentro o arriba sin rebirth, vuelve abajo
 	task.spawn(function()
 		local down = c + Vector3.new(startX - 5, 3, 0)
 		while true do
-			task.wait(1)
+			task.wait(0.25)
 			for _, player in ipairs(Players:GetPlayers()) do
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if root and (player:GetAttribute("Rebirths") or 0) < 1 then
+				if root and player:GetAttribute("Rebirths") ~= nil and player:GetAttribute("Rebirths") < 1 then
 					local p = root.Position - c
-					if p.Y > MY - 1 and p.Y < H and math.abs(p.Z) < D / 2 and p.X > startX + steps * tread * 0.6 and p.X < W / 2 then
+					local inside = p.Y < H and math.abs(p.Z) < D / 2 and p.X < W / 2
+					local onStairs = p.X > startX + 1 and math.abs(p.Z) < stairHalf
+					if inside and (onStairs or p.X > MX and p.Y > MY) then
 						root.CFrame = CFrame.new(down) * root.CFrame.Rotation
 					end
 				end
@@ -550,23 +566,20 @@ function ShopService.Start()
 	textLabel(upGui, "¡Sube! Mazos que no se pierden nunca", { Size = UDim2.fromScale(0.9, 0.26), Position = UDim2.fromScale(0.05, 0.68), Font = Enum.Font.FredokaOne })
 
 	showcase(c, W, D)
-	-- Mostrador de Paco: aquí se abre el catálogo con todos los mazos
-	local counter = part({
-		Name = "Mostrador",
-		Size = Vector3.new(3, 3.4, 6),
-		CFrame = CFrame.new(c + Vector3.new(-W / 2 + 5, 2.2, -D / 2 + 3.5)),
-		Material = Enum.Material.WoodPlanks,
-		Color = Color3.fromRGB(120, 80, 50),
-	})
-	part({
-		Name = "Encimera",
-		Size = Vector3.new(3.4, 0.3, 6.4),
-		CFrame = CFrame.new(c + Vector3.new(-W / 2 + 5, 4.05, -D / 2 + 3.5)),
-		Material = Enum.Material.Marble,
-		Color = Color3.fromRGB(235, 230, 220),
-	})
+	-- Paco (a la izquierda) y Rosa (a la derecha) miran al que entra. Cada uno con su mostrador
+	-- delante. Devuelve el mostrador, y dónde está y hacia dónde mira el tendero
+	local function counterFor(side: number, name: string, material: Enum.Material, color: Color3, topColor: Color3): (Part, Vector3, Vector3)
+		local spot = c + Vector3.new(-19, 1, side * 19)
+		local entrance = c + Vector3.new(-W / 2 + 6, 1, 0)
+		local at = CFrame.lookAt(spot, entrance) * CFrame.new(0, 0, -3) * CFrame.Angles(0, math.rad(-90), 0) -- su -X, hacia la entrada
+		local desk = part({ Name = name, Size = Vector3.new(3, 3.4, 6), CFrame = at * CFrame.new(0, 1.2, 0), Material = material, Color = color })
+		part({ Name = "Encimera", Size = Vector3.new(3.4, 0.3, 6.4), CFrame = at * CFrame.new(0, 3.05, 0), Color = topColor })
+		return desk, spot, entrance - spot
+	end
+	-- En el de Paco se abre el catálogo con todos los mazos
+	local counter, pacoAt, pacoLook = counterFor(-1, "Mostrador", Enum.Material.WoodPlanks, Color3.fromRGB(120, 80, 50), Color3.fromRGB(235, 230, 220))
 	deskSign(counter, "📖 CATÁLOGO", "¡Los " .. #Config.Hammers .. " mazos!")
-	local register = CFrame.new(c + Vector3.new(-W / 2 + 5, 4.2, -D / 2 + 1.7)) * CFrame.Angles(0, math.rad(90), 0)
+	local register = counter.CFrame * CFrame.new(0, 2, -1.8) * CFrame.Angles(0, math.rad(90), 0)
 	part({ Name = "Caja", Size = Vector3.new(1.5, 0.7, 1.3), CFrame = register * CFrame.new(0, 0.35, 0), Color = Color3.fromRGB(60, 64, 76) })
 	part({ Name = "Pantalla", Size = Vector3.new(1.1, 0.7, 0.12), CFrame = register * CFrame.new(0, 1.05, 0.2) * CFrame.Angles(math.rad(-15), 0, 0), Color = Color3.fromRGB(90, 200, 150), Material = Enum.Material.Neon })
 	local catalogPrompt = Instance.new("ProximityPrompt")
@@ -587,13 +600,94 @@ function ShopService.Start()
 		display.Parent = previews
 	end
 	previews.Parent = ReplicatedStorage
-	-- Explosivos a la derecha de la entrada, delante de los mazos (en el centro está la escalera)
+	-- AL FONDO, debajo del altillo, dos puestos que miran a la entrada. Cada uno con su panel
+	local backX = W / 2 - 3.5
+	local function backStand(z: number, title: string, subtitle: string, accent: Color3)
+		local at = CFrame.lookAlong(c + Vector3.new(W / 2 - 0.8, 1, z), -Vector3.xAxis)
+		part({ Name = "PanelFondo", Size = Vector3.new(17, 14, 0.4), CFrame = at * CFrame.new(0, 7.4, 0), Color = Color3.fromRGB(40, 46, 62), CastShadow = false })
+		part({ Name = "TarimaFondo", Size = Vector3.new(17, 0.3, 7), CFrame = at * CFrame.new(0, 0.15, -3.2), Color = accent })
+		for _, side in ipairs({ -1, 1 }) do
+			part({ Name = "LuzFondo", Size = Vector3.new(0.3, 14, 0.5), CFrame = at * CFrame.new(side * 8.5, 7.4, -0.1), Color = accent, Material = Enum.Material.Neon, CastShadow = false })
+		end
+		local board = part({ Name = "CartelFondo", Size = Vector3.new(16, 4, 0.4), CFrame = at * CFrame.new(0, 12, -0.5), Color = Color3.fromRGB(44, 30, 80), CastShadow = false })
+		local face = Instance.new("SurfaceGui")
+		face.Face = Enum.NormalId.Front
+		face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		face.PixelsPerStud = 40
+		face.LightInfluence = 0
+		face.Parent = board
+		textLabel(face, title, { Size = UDim2.fromScale(0.94, 0.6), Position = UDim2.fromScale(0.03, 0.06), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 215, 90) })
+		textLabel(face, subtitle, { Size = UDim2.fromScale(0.9, 0.24), Position = UDim2.fromScale(0.05, 0.7), Font = Enum.Font.FredokaOne })
+		local light = Instance.new("PointLight")
+		light.Range = 18
+		light.Brightness = 0.8
+		light.Color = Color3.fromRGB(255, 235, 200)
+		light.Parent = part({ Name = "Foco", Size = Vector3.new(1, 0.3, 1), CFrame = at * CFrame.new(0, 15.6, -6), Color = Color3.fromRGB(255, 240, 205), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false })
+	end
+	-- Explosivos, a la derecha
+	backStand(17.5, "💣 EXPLOSIVOS", "Se compran por unidades", Color3.fromRGB(225, 70, 50))
 	for i, item in ipairs(Config.Consumables) do
-		pedestal(item, c + Vector3.new(-15, 1, 9 + (i - 1) * 6.5))
+		pedestal(item, c + Vector3.new(backX - 0.5, 1.3, 17.5 + (i - 1.5) * 7))
+	end
+	-- Lo que se compra con Robux, a la izquierda (Config: stand = "tienda"). Cada peana abre la
+	-- misma ventana (Shop.client.lua)
+	backStand(-17.5, "⭐ VIP Y PACKS ⭐", "Pases para siempre y dinero al momento", GOLD)
+	local coin = Color3.fromRGB(255, 205, 60)
+	local upright = CFrame.Angles(0, 0, math.rad(90))
+	local vipHammer = nil
+	for _, cfg in ipairs(Config.Hammers) do
+		vipHammer = cfg.vip and cfg or vipHammer
+	end
+	for i, item in ipairs({
+		{
+			"⭐ VIP",
+			function(at: Vector3)
+				if vipHammer then
+					exhibit(vipHammer, at, 3.4, 3)
+				end
+			end,
+		},
+		{
+			"DINERO x" .. Config.PassMoney,
+			function(at: Vector3)
+				for k = 0, 9 do
+					local column = k < 6 and -0.65 or 0.75
+					local level = k < 6 and k or k - 6
+					part({ Name = "Moneda", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.34, 1.3, 1.3), CFrame = CFrame.new(at + Vector3.new(0, 0.17 + level * 0.36, column)) * upright, Color = level % 2 == 0 and coin or Color3.fromRGB(240, 175, 40), CastShadow = false })
+				end
+			end,
+		},
+		{
+			"PACKS DE DINERO",
+			function(at: Vector3)
+				part({ Name = "CajaFuerte", Size = Vector3.new(2.2, 2.6, 2.6), CFrame = CFrame.new(at + Vector3.new(0.2, 1.3, 0)), Color = Color3.fromRGB(96, 108, 140), Material = Enum.Material.Metal })
+				part({ Name = "CajaFuerte", Size = Vector3.new(0.2, 2.1, 2.1), CFrame = CFrame.new(at + Vector3.new(-0.95, 1.3, 0)), Color = Color3.fromRGB(150, 164, 200) })
+				part({ Name = "CajaFuerte", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.1, 1.1), CFrame = CFrame.new(at + Vector3.new(-1.1, 1.3, 0)), Color = coin })
+			end,
+		},
+	}) do
+		local at = c + Vector3.new(backX - 0.5, 1.3, -17.5 + (i - 2) * 5.2)
+		local base = part({ Name = "PeanaVip", Size = Vector3.new(3, 2.6, 4), CFrame = CFrame.new(at + Vector3.new(0, 1.3, 0)), Color = Color3.fromRGB(44, 52, 78) })
+		part({ Name = "LuzPeana", Size = Vector3.new(3.2, 0.2, 4.2), CFrame = CFrame.new(at + Vector3.new(0, 2.7, 0)), Color = GOLD, Material = Enum.Material.Neon, CastShadow = false })
+		item[2](at + Vector3.new(0, 2.8, 0))
+		local plateGui = Instance.new("SurfaceGui")
+		plateGui.Face = Enum.NormalId.Left
+		plateGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		plateGui.PixelsPerStud = 50
+		plateGui.LightInfluence = 0
+		plateGui.Parent = base
+		textLabel(plateGui, item[1], { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.25), Font = Enum.Font.LuckiestGuy, TextColor3 = Color3.fromRGB(255, 225, 110) })
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Ver VIP y packs"
+		prompt.ObjectText = "Puesto VIP"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 9
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("OpenRobux", "tienda")
+		prompt.Parent = base
 	end
 
-	-- Paco, detrás del mostrador, mirando a la puerta
-	ShopService.Shopkeeper("Paco", "Paco", c + Vector3.new(-W / 2 + 8, 1, -D / 2 + 2.5), Vector3.new(-1, 0, 0.3), {
+	ShopService.Shopkeeper("Paco", "Paco", pacoAt, pacoLook, {
 		"¡Bienvenido, demoledor!",
 		"¡Tengo 40 mazos! Mira el catálogo",
 		"La dinamita se compra por unidades",
@@ -601,10 +695,8 @@ function ShopService.Start()
 		"Cuanto mejor el mazo, más dinero",
 	})
 
-	-- Puesto de obreros, en la esquina de la derecha (Paco está en la de la izquierda)
-	local deskAt = c + Vector3.new(-W / 2 + 5, 0, D / 2 - 6)
-	local desk = part({ Name = "PuestoObreros", Size = Vector3.new(3, 3.4, 6), CFrame = CFrame.new(deskAt + Vector3.new(0, 2.2, 0)), Color = Color3.fromRGB(235, 170, 40) })
-	part({ Name = "Encimera", Size = Vector3.new(3.4, 0.3, 6.4), CFrame = CFrame.new(deskAt + Vector3.new(0, 4.05, 0)), Color = Color3.fromRGB(40, 44, 56) })
+	-- Puesto de obreros
+	local desk, rosaAt, rosaLook = counterFor(1, "PuestoObreros", Enum.Material.SmoothPlastic, Color3.fromRGB(235, 170, 40), Color3.fromRGB(40, 44, 56))
 	deskSign(desk, "👷 OBREROS", "Trabajan para ti")
 	local hirePrompt = Instance.new("ProximityPrompt")
 	hirePrompt.ActionText = "Contratar obreros"
@@ -614,7 +706,7 @@ function ShopService.Start()
 	hirePrompt.RequiresLineOfSight = false
 	hirePrompt:SetAttribute("OpenWorkers", true)
 	hirePrompt.Parent = desk
-	ShopService.Shopkeeper("Rosa", "Rosa", c + Vector3.new(-W / 2 + 8, 1, D / 2 - 5.5), Vector3.new(-1, 0, -0.3), {
+	ShopService.Shopkeeper("Rosa", "Rosa", rosaAt, rosaLook, {
 		"¿Te echamos una mano?",
 		"Contrata hasta 3 obreros",
 		"¡Siguen picando aunque te vayas!",

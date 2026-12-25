@@ -1,6 +1,6 @@
 --[[
 	Inventory (cliente): la ventana del INVENTARIO, con cuatro pestañas:
-	- HUEVOS: los que has comprado. Ves lo que puede salir y los abres (x1, x3, x8 o AUTO).
+	- HUEVOS: los que has comprado. Ves lo que puede salir y los abres (x1, x3 o AUTO).
 	- MASCOTAS: ponértelas, fusionarlas (5 iguales = una dorada o arcoíris) y borrarlas.
 	- COLECCIÓN: las que te han salido de cada huevo. Completar uno da dinero para siempre.
 	- MAZOS: los tuyos, y cuál llevas.
@@ -8,7 +8,6 @@
 ]]
 
 local HttpService = game:GetService("HttpService")
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -109,7 +108,7 @@ end
 local NORMAL, SPECIAL = Color3.fromRGB(96, 150, 235), Color3.fromRGB(140, 84, 220)
 
 ------------------------------------------------------------------
--- Huevos: abrir x1, x3, x8 (con el pase) o sin parar
+-- Huevos: abrir x1, x3 o sin parar
 ------------------------------------------------------------------
 
 local selectedEgg = nil
@@ -145,30 +144,17 @@ do
 		-- sin esto seguía enseñando el huevo que ya no tienes)
 		refresh()
 	end
-	local function bestCount(): number
-		return Config.HasPass(player, "Huevos") and Pets.OpenWithPass or Pets.OpenAtOnce
-	end
 
-	-- El botón x8 solo sale si el pase existe o ya lo tienes
-	local pass = nil
-	for _, entry in ipairs(Config.GamePasses) do
-		pass = entry.key == "Huevos" and entry or pass
-	end
-	local withPass = pass.id ~= 0 or Config.HasPass(player, "Huevos")
 	local openButtons = {}
-	local choices = withPass and { 1, Pets.OpenAtOnce, Pets.OpenWithPass } or { 1, Pets.OpenAtOnce }
+	local choices = { 1, Pets.OpenAtOnce }
 	local wide = 346 / (#choices + 1)
 	for i, count in ipairs(choices) do
 		openButtons[count] = Ui.button(panel.frame, i == 1 and "ABRIR" or "x" .. count, Ui.Colors.green, { Size = UDim2.new(0, wide - 8, 0, 48), Position = UDim2.new(0, 14 + (i - 1) * wide, 1, -54) }, function()
-			if count == Pets.OpenWithPass and not Config.HasPass(player, "Huevos") then
-				MarketplaceService:PromptGamePassPurchase(player, pass.id)
-			else
-				open(count)
-			end
+			open(count)
 		end)
 	end
 	Ui.button(panel.frame, "AUTO", Ui.Colors.blue, { Size = UDim2.new(0, wide - 8, 0, 48), Position = UDim2.new(0, 14 + #choices * wide, 1, -54) }, function()
-		open(bestCount(), true)
+		open(Pets.OpenAtOnce, true)
 	end)
 
 	-- Borrar solas las rarezas que elijas

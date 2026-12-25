@@ -77,7 +77,7 @@ function window.onOpen()
 	end
 end
 
--- Botón para abrirlo (al lado del de Robux) y cartel arriba mientras estás probando
+-- Botón para abrirlo y cartel arriba mientras estás probando
 local gui = Ui.new("ScreenGui", nil, { Name = "DemoledoresBotonPruebas", ResetOnSpawn = false, DisplayOrder = 3 })
 Ui.fit(gui)
 Ui.button(gui, "🧪 PRUEBAS", Color3.fromRGB(150, 90, 230), Ui.isTouch and { Size = UDim2.fromOffset(96, 34), Position = UDim2.new(0.4, -84, 0, -4) } or { Size = UDim2.fromOffset(170, 46), Position = UDim2.new(0, 22, 0.5, -240) }, window.toggle)

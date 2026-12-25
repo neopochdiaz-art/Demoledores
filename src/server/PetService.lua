@@ -120,12 +120,12 @@ function PetService.BuyEggs(player: Player, eggId, count): (boolean, string)
 	return true, "🥚 +" .. count .. " " .. egg.name .. ". ¡Ábrelo!"
 end
 
--- Abre huevos del inventario (1, 3 u 8 con el pase). Si quedan menos, abre los que haya.
+-- Abre huevos del inventario (1 o 3). Si quedan menos, abre los que haya.
 -- Devuelve: éxito y lista de { id, borrada } o mensaje de error
 function PetService.Hatch(player: Player, eggId, count): (boolean, any)
 	local profile = DataService.Get(player)
 	local egg = type(eggId) == "string" and Pets.GetEgg(eggId)
-	local allowed = count == 1 or count == Pets.OpenAtOnce or count == Pets.OpenWithPass and Config.HasPass(player, "Huevos")
+	local allowed = count == 1 or count == Pets.OpenAtOnce
 	if not profile or not egg or not allowed then
 		return false, "Huevo no encontrado"
 	end
@@ -508,6 +508,33 @@ local function buildShop()
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("OpenEggs", true)
 	prompt.Parent = counter
+	-- Puesto de suerte y mascotas, al lado de Lola: lo que se compra con Robux y va de huevos
+	-- (Config: stand = "huevos"). La ventana la abre Shop.client.lua
+	local GREEN = Color3.fromRGB(70, 190, 100)
+	local stand = CFrame.lookAlong(polar(-42, R - 5, 0.4), Vector3.xAxis)
+	local desk = part("PuestoSuerte", Vector3.new(6, 3, 2), stand * CFrame.new(0, 1.5, 0), GREEN)
+	part("Encimera", Vector3.new(6.6, 0.35, 2.6), stand * CFrame.new(0, 3.15, 0), CREAM)
+	for _, side in ipairs({ -1, 1 }) do
+		part("PosteSuerte", Vector3.new(0.5, 9, 0.5), stand * CFrame.new(side * 3.4, 4.5, 0.9), CREAM)
+	end
+	part("MarcoSuerte", Vector3.new(8.6, 3, 0.4), stand * CFrame.new(0, 9.4, 1), Color3.fromRGB(255, 205, 70))
+	write(part("CartelSuerte", Vector3.new(8.2, 2.6, 0.6), stand * CFrame.new(0, 9.4, 1), NAVY), Enum.NormalId.Front, { { "🍀 SUERTE Y MASCOTAS", 0.08, 0.56, Color3.fromRGB(150, 255, 150) }, { "¡Más suerte con los huevos!", 0.68, 0.24 } })
+	local sample = PetModels.BuildEgg(Pets.Eggs[9])
+	PetModels.Scale(sample, 0.55)
+	sample:PivotTo(stand * CFrame.new(1.6, 3.3 + 2.2 * 0.55, 0))
+	sample.Parent = model
+	-- La poción: frasco redondo, cuello y tapón
+	part("Pocion", Vector3.new(1.9, 1.9, 1.9), stand * CFrame.new(-1.6, 4.25, 0), Color3.fromRGB(90, 230, 110), { Shape = Enum.PartType.Ball, Material = Enum.Material.Neon })
+	part("Pocion", Vector3.new(1, 0.8, 0.8), stand * CFrame.new(-1.6, 5.4, 0) * up, Color3.fromRGB(215, 245, 255), { Shape = Enum.PartType.Cylinder })
+	part("Pocion", Vector3.new(0.4, 0.95, 0.95), stand * CFrame.new(-1.6, 6, 0) * up, Color3.fromRGB(150, 100, 60), { Shape = Enum.PartType.Cylinder })
+	local offer = Instance.new("ProximityPrompt")
+	offer.ActionText = "Ver suerte y mascotas"
+	offer.ObjectText = "Puesto de la suerte"
+	offer.HoldDuration = 0
+	offer.MaxActivationDistance = 9
+	offer.RequiresLineOfSight = false
+	offer:SetAttribute("OpenRobux", "huevos")
+	offer.Parent = desk
 	model.Parent = workspace
 	ShopService.Shopkeeper("Lola", "Vera", lola.Position + Vector3.new(0, 0.8, 0), Vector3.xAxis, {
 		"¡Hola! ¿Buscas un compañero?",
