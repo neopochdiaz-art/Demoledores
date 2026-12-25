@@ -18,6 +18,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetModels = require(ReplicatedStorage.Shared.PetModels)
 local DataService = require(script.Parent.DataService)
 local ShopService = require(script.Parent.ShopService)
+local Stands = require(script.Parent.Stands)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -512,21 +513,17 @@ local function buildShop()
 	-- (Config: stand = "huevos"). La ventana la abre Shop.client.lua
 	local GREEN = Color3.fromRGB(70, 190, 100)
 	local stand = CFrame.lookAlong(polar(-42, R - 5, 0.4), Vector3.xAxis)
-	local desk = part("PuestoSuerte", Vector3.new(6, 3, 2), stand * CFrame.new(0, 1.5, 0), GREEN)
-	part("Encimera", Vector3.new(6.6, 0.35, 2.6), stand * CFrame.new(0, 3.15, 0), CREAM)
-	for _, side in ipairs({ -1, 1 }) do
-		part("PosteSuerte", Vector3.new(0.5, 9, 0.5), stand * CFrame.new(side * 3.4, 4.5, 0.9), CREAM)
-	end
-	part("MarcoSuerte", Vector3.new(8.6, 3, 0.4), stand * CFrame.new(0, 9.4, 1), Color3.fromRGB(255, 205, 70))
-	write(part("CartelSuerte", Vector3.new(8.2, 2.6, 0.6), stand * CFrame.new(0, 9.4, 1), NAVY), Enum.NormalId.Front, { { "🍀 SUERTE Y MASCOTAS", 0.08, 0.56, Color3.fromRGB(150, 255, 150) }, { "¡Más suerte con los huevos!", 0.68, 0.24 } })
+	Stands.Build(model, stand, 8.4, { title = "🍀 SUERTE Y MASCOTAS", subtitle = "¡Más suerte con los huevos!", accent = GREEN, color = Color3.fromRGB(150, 255, 150), topper = "trebol" })
+	local desk = Stands.Plinth(model, stand * CFrame.new(-1.95, 0.3, 0), GREEN)
+	Stands.Plinth(model, stand * CFrame.new(1.95, 0.3, 0), GREEN)
 	local sample = PetModels.BuildEgg(Pets.Eggs[9])
 	PetModels.Scale(sample, 0.55)
-	sample:PivotTo(stand * CFrame.new(1.6, 3.3 + 2.2 * 0.55, 0))
+	sample:PivotTo(stand * CFrame.new(1.95, 3.2 + 2.2 * 0.55, 0))
 	sample.Parent = model
 	-- La poción: frasco redondo, cuello y tapón
-	part("Pocion", Vector3.new(1.9, 1.9, 1.9), stand * CFrame.new(-1.6, 4.25, 0), Color3.fromRGB(90, 230, 110), { Shape = Enum.PartType.Ball, Material = Enum.Material.Neon })
-	part("Pocion", Vector3.new(1, 0.8, 0.8), stand * CFrame.new(-1.6, 5.4, 0) * up, Color3.fromRGB(215, 245, 255), { Shape = Enum.PartType.Cylinder })
-	part("Pocion", Vector3.new(0.4, 0.95, 0.95), stand * CFrame.new(-1.6, 6, 0) * up, Color3.fromRGB(150, 100, 60), { Shape = Enum.PartType.Cylinder })
+	part("Pocion", Vector3.new(1.9, 1.9, 1.9), stand * CFrame.new(-1.95, 4.15, 0), Color3.fromRGB(90, 230, 110), { Shape = Enum.PartType.Ball, Material = Enum.Material.Neon })
+	part("Pocion", Vector3.new(1, 0.8, 0.8), stand * CFrame.new(-1.95, 5.3, 0) * up, Color3.fromRGB(215, 245, 255), { Shape = Enum.PartType.Cylinder })
+	part("Pocion", Vector3.new(0.4, 0.95, 0.95), stand * CFrame.new(-1.95, 5.9, 0) * up, Color3.fromRGB(150, 100, 60), { Shape = Enum.PartType.Cylinder })
 	local offer = Instance.new("ProximityPrompt")
 	offer.ActionText = "Ver suerte y mascotas"
 	offer.ObjectText = "Puesto de la suerte"
