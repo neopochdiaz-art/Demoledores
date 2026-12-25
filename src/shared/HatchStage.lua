@@ -1,8 +1,8 @@
 --[[
 	HatchStage (cliente): el escenario 3D para abrir de 1 a 3 huevos. Una obra de noche,
-	con grúa, luna y barriles con luz. La rareza sube por pasos (blanco, azul, morado,
-	dorado...): cambian la luz del suelo, las grietas y los círculos de alrededor. Al final,
-	TU mazo en gigante rompe el huevo y sale la mascota.
+	con grúa, luna y barriles con luz. Se abre a toques: cada golpe agrieta el huevo y puede
+	subir la rareza (blanco, azul, morado, dorado...): cambian la luz del suelo, las grietas y
+	los círculos de alrededor. Con el último toque, TU mazo en gigante lo rompe y sale la mascota.
 	Lo usa Hatch.lua. Está muy por encima del mapa y solo existe mientras se abre un huevo.
 ]]
 
@@ -22,6 +22,7 @@ local player = Players.LocalPlayer
 local ORIGIN = CFrame.new(0, 1400, 0) -- la cámara está en -Z y mira hacia +Z
 local EGG_Y = 5 -- altura del centro del huevo
 local WHITE = Color3.new(1, 1, 1)
+local HITS = 4 -- toques para romperlo: con el último sale la mascota
 local M = Enum.Material
 
 local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, props): Part
@@ -167,7 +168,7 @@ local function stepColor(order: number): Color3
 end
 
 -- items = { { cfg = mascota, rarity, result } } (1 a 3). ctx = { root = marco de la interfaz,
--- shade = fondo de color, hurried = () -> boolean, calm = () -> () (olvida el toque) }
+-- shade = fondo de color, waitTap = () -> () (espera el siguiente golpe) }
 function HatchStage.play(egg, items, best, ctx)
 	local s = set or buildSet()
 	local camera = workspace.CurrentCamera
@@ -194,6 +195,7 @@ function HatchStage.play(egg, items, best, ctx)
 		local color = stepColor(1)
 		local grow = 0 -- 0..1: cómo de abiertos están los círculos
 		local tremble, quake = 0, 0
+		local kick, side = 0, 1 -- sacudida de cada golpe, y hacia qué lado
 		local broken = false
 		local clock = 0
 		-- Cámara: ángulo, distancia, altura y a qué altura mira; va suave hacia "goal"
@@ -270,6 +272,8 @@ function HatchStage.play(egg, items, best, ctx)
 				view[key] += (value - view[key]) * ease
 			end
 			quake = math.max(0, quake - dt * 2.2)
+			kick *= math.exp(-7 * dt)
+			grow += (1 - grow) * (1 - math.exp(-9 * dt)) -- los círculos se abren
 			local shake = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * quake
 			local a = math.rad(view.angle + math.sin(clock * 0.5) * 3)
 			local eye = Vector3.new(math.sin(a) * view.distance, view.height, -math.cos(a) * view.distance)
@@ -281,7 +285,8 @@ function HatchStage.play(egg, items, best, ctx)
 			if not broken then
 				for i, item in ipairs(items) do
 					local float = math.sin(clock * 2.4 + i) * 0.12 + math.min(tier, 4) * 0.08
-					item.model:PivotTo(item.at * CFrame.new(math.sin(clock * 61) * 0.05 * tremble, float, 0) * CFrame.Angles(0, math.sin(clock * 1.2 + i) * 0.35, math.sin(clock * 47 + i) * 0.1 * tremble))
+					local shiver = tremble + kick
+					item.model:PivotTo(item.at * CFrame.new(math.sin(clock * 61) * 0.05 * shiver - side * kick * 0.25, float, kick * 0.35) * CFrame.Angles(-kick * 0.12, math.sin(clock * 1.2 + i) * 0.35, side * kick * 0.22 + math.sin(clock * 47 + i) * 0.07 * shiver))
 				end
 			end
 			-- Los círculos, en vertical detrás del huevo
@@ -329,13 +334,6 @@ function HatchStage.play(egg, items, best, ctx)
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = 50
 
-		-- Espera, pero si tocan la pantalla se acaba ya
-		local function pause(time: number)
-			local till = os.clock() + time
-			while os.clock() < till and not ctx.hurried() do
-				task.wait()
-			end
-		end
 		local function flash(tint: Color3, strength: number, time: number)
 			ctx.shade.BackgroundColor3 = tint
 			ctx.shade.BackgroundTransparency = 1 - strength
@@ -344,6 +342,16 @@ function HatchStage.play(egg, items, best, ctx)
 		local function wave(size: number)
 			s.wave.Color, s.wave.Size, s.wave.Transparency = color, Vector3.one * 3, 0.75 -- más fuerte tapaba toda la pantalla de color
 			TweenService:Create(s.wave, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * size, Transparency = 1 }):Play()
+		end
+
+		-- Trozos de cáscara que saltan de un huevo
+		local function chips(item, amount: number, speed: number)
+			for k = 1, amount do
+				local size = Vector3.new(0.3 + math.random() * 0.6, 0.3 + math.random() * 0.6, 0.14)
+				local out = Vector3.new(math.random() - 0.65, math.random() - 0.1, math.random() - 0.5).Unit
+				local piece = part(actors, size, CFrame.identity, k % 3 == 0 and egg.accent or egg.color)
+				table.insert(shards, { part = piece, cf = item.at + out, speed = out * (speed + math.random() * 9), turn = CFrame.Angles(math.random() * 0.4, math.random() * 0.4, math.random() * 0.4) })
+			end
 		end
 
 		-- El escenario sube a la rareza "order"
@@ -371,29 +379,12 @@ function HatchStage.play(egg, items, best, ctx)
 					piece.part.Transparency = 0
 				end
 			end
-			-- Cada huevo solo se agrieta hasta donde llega el suyo
-			for _, item in ipairs(items) do
-				if item.rarity.order >= order then
-					for _, crack in ipairs(item.model:GetChildren()) do
-						if crack.Name == "Grieta" then
-							crack.Color = color
-						end
-					end
-					if order <= 5 then
-						PetModels.Crack(item.model, order, color)
-					end
-				end
-			end
 			if order > 1 then
 				wave(10 + order * 3)
 				quake = 0.08 * order
 				grow = 0.55
 				goal.distance = far - math.min(order, 4) * 0.35 + (order >= 4 and 2.6 or 0) -- los círculos grandes necesitan sitio
 				goal.angle = (order % 2 == 0 and 7 or -7)
-			end
-			Ui.sound(Config.Sounds.Hit, 0.55, 0.7 + order * 0.12)
-			if order >= 2 then
-				Ui.sound(Config.Sounds.Glass, 0.25, 1.2 + order * 0.12)
 			end
 			if order >= 4 then
 				Ui.sound(Config.Sounds.Sparkle, 0.6, 0.8 + order * 0.08)
@@ -410,33 +401,67 @@ function HatchStage.play(egg, items, best, ctx)
 				end
 			end
 		end)
-		pause(0.55)
-		-- 2) La rareza va subiendo, paso a paso, hasta la mejor que ha salido
-		for order = 1, best.order do
-			climb(order)
-			for k = 1, 10 do -- los círculos se abren con un rebote
-				grow += (1.06 - grow) * 0.35
-				tremble = 1.4 - k * 0.1
-				pause(0.025)
-			end
-			grow = 1
-			tremble = 0.12 * order
-			pause(order == best.order and 0.3 or 0.32 + order * 0.07)
+		climb(1)
+		task.wait(0.4)
+		-- 2) Un golpe por toque. Los pasos hasta la mejor rareza que ha salido se reparten al azar
+		-- entre los golpes: no siempre sube, y nunca pasa de la que toca de verdad
+		local rise = {}
+		for k = 1, HITS - 1 do
+			rise[k] = 0
 		end
+		for step = 1, best.order - 1 do
+			local free = {}
+			for k, steps in ipairs(rise) do
+				if steps <= (step - 1) // (HITS - 1) then
+					table.insert(free, k)
+				end
+			end
+			rise[free[math.random(#free)]] += 1
+		end
+		for hit = 1, HITS - 1 do
+			ctx.waitTap()
+			side = -side
+			kick = 1 + hit * 0.25
+			quake = 0.1 * hit
+			tremble = 0.15 * hit
+			if rise[hit] > 0 then
+				climb(tier + rise[hit])
+			else
+				s.sparks:Emit(8)
+			end
+			for _, item in ipairs(items) do
+				-- Las grietas de cada huevo solo llegan al color del suyo
+				local glow = stepColor(math.min(tier, item.rarity.order))
+				PetModels.Crack(item.model, hit * 2 - 1, glow)
+				if hit < HITS - 1 or count == 1 then
+					PetModels.Crack(item.model, hit * 2, glow)
+				end
+				for _, crack in ipairs(item.model:GetChildren()) do
+					if crack.Name == "Grieta" then
+						crack.Color = glow
+					end
+				end
+				chips(item, count == 1 and 5 or 3, 5)
+			end
+			Ui.sound(Config.Sounds.Hit, 0.7, 0.75 + hit * 0.15)
+			Ui.sound(Config.Sounds.Glass, 0.3, 1.1 + hit * 0.12)
+			task.wait(0.16) -- que se vea el golpe
+		end
+		ctx.waitTap()
 		-- 3) Tu mazo coge impulso y... ¡CRAC!
 		goal.angle, goal.height = -12, 4.2
 		if hammer then
 			hammer.Parent = actors
 			swing = -10
 			Ui.sound(Config.Sounds.Swing, 0.6, 0.7)
-			local windup = best.order >= 4 and 0.6 or 0.22
+			local windup = best.order >= 4 and 0.6 or 0.12
 			local began = os.clock()
 			repeat
 				local k = math.min(1, (os.clock() - began) / windup)
 				swing = -10 - 38 * (1 - (1 - k) ^ 3)
 				tremble = 0.3 + k
 				task.wait()
-			until k >= 1 or ctx.hurried()
+			until k >= 1
 			Ui.sound(Config.Sounds.Swing, 0.9, 1)
 			began = os.clock()
 			repeat
@@ -467,12 +492,7 @@ function HatchStage.play(egg, items, best, ctx)
 		end
 		for _, item in ipairs(items) do
 			item.model:Destroy()
-			for k = 1, count == 1 and 22 or 10 do
-				local size = Vector3.new(0.3 + math.random() * 0.6, 0.3 + math.random() * 0.6, 0.14)
-				local out = Vector3.new(math.random() - 0.65, math.random() - 0.1, math.random() - 0.5).Unit
-				local piece = part(actors, size, CFrame.identity, k % 3 == 0 and egg.accent or egg.color)
-				table.insert(shards, { part = piece, cf = item.at + out, speed = out * (7 + math.random() * 9), turn = CFrame.Angles(math.random() * 0.4, math.random() * 0.4, math.random() * 0.4) })
-			end
+			chips(item, count == 1 and 22 or 10, 7)
 			local pet = PetModels.BuildPet(item.cfg)
 			PetModels.Scale(pet, count == 1 and 1.35 or 1.1)
 			pet:PivotTo(item.at)
@@ -492,7 +512,6 @@ function HatchStage.play(egg, items, best, ctx)
 				hammer = nil
 			end
 		end)
-		ctx.calm()
 		-- El suspense de las raras: un momento solo con la silueta de luz
 		if best.order >= 4 then
 			task.wait(0.8)

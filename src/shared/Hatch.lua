@@ -1,8 +1,9 @@
 --[[
 	Hatch (cliente): la animación de abrir huevos (de 1 a 8 a la vez). Caen del cielo,
-	tiemblan y se agrietan con luz (el color da pistas), revientan en trozos y sale la
-	mascota girando. Las Legendarias, Míticas y Secretas tienen suspense y silueta.
-	Tocar la pantalla adelanta el final.
+	se abren A TOQUES: cada toque es un golpe que los agrieta más y puede subir el color de
+	la rareza; con el último revientan y sale la mascota girando. Si nadie toca, los golpes
+	se dan solos. Las Legendarias, Míticas y Secretas tienen suspense y silueta.
+	El premio ya lo ha decidido el servidor: los toques son solo la animación.
 	De 1 a 3 huevos se abren en el escenario 3D (HatchStage). Esta versión, más corta y
 	ligera, es para abrir muchos, en automático o en modo ligero.
 	En modo automático va más rápida y sale el botón PARAR.
@@ -32,11 +33,14 @@ local function setOpen(on: boolean)
 		player:SetAttribute("Cine", nil)
 	end
 end
--- El fondo ocupa toda la pantalla; al tocarlo se adelanta el final
+-- El fondo ocupa toda la pantalla: cada toque es un golpe al huevo y, con la mascota ya
+-- fuera, sirve para pasarla antes
 local hurry = false
+local taps, used = 0, 0 -- toques dados y toques que ya han sido un golpe
 local shade = Ui.new("TextButton", gui, { Size = UDim2.fromScale(1.1, 1.1), Position = UDim2.fromScale(-0.05, -0.05), Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0 })
-shade.Activated:Connect(function()
+shade.MouseButton1Down:Connect(function() -- también vale para el dedo
 	hurry = true
+	taps += 1
 end)
 -- Todo lo demás va aquí dentro: es lo que tiembla
 local stage = Ui.new("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 })
@@ -45,6 +49,27 @@ local stopButton = Ui.button(gui, "PARAR", Ui.Colors.red, { Size = UDim2.fromOff
 	stopped = true
 end)
 gui.Parent = player:WaitForChild("PlayerGui")
+
+local hint = Ui.text(stage, "👆 ¡TOCA PARA ROMPERLO!", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.13), Size = UDim2.fromScale(0.6, 0.09), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, Visible = false, ZIndex = 7 })
+local hintScale = Ui.new("UIScale", hint)
+
+-- Espera el siguiente golpe. Si no tocan, se da solo: el primero tarda un poco y los demás
+-- van seguidos. Tocando muy deprisa se guarda un toque, no más: así se ve cada golpe
+local idle = false
+local function waitTap(auto: boolean?)
+	local limit = auto and 0.3 or idle and 0.55 or 2.6
+	local began = os.clock()
+	while taps <= used and os.clock() - began < limit do
+		hint.Visible = not auto and not idle and (used == 0 or os.clock() - began > 0.8)
+		hintScale.Scale = 1 + math.abs(math.sin(os.clock() * 5)) * 0.1
+		task.wait()
+	end
+	hint.Visible = false
+	idle = taps <= used
+	if not idle then
+		used = math.max(used + 1, taps - 1)
+	end
+end
 
 local busy = false
 function Hatch.isBusy(): boolean
@@ -162,11 +187,13 @@ end
 
 -- Deja ver lo que ha salido. Tocando la pantalla se pasa antes (pero siempre da tiempo a verlo)
 local function waitSeen(time: number)
-	hurry = false
 	local shownAt = os.clock()
-	while os.clock() - shownAt < time and not (hurry and os.clock() - shownAt > 0.5) do
+	repeat
+		if os.clock() - shownAt < 0.7 then
+			hurry = false -- los toques que sobran de romper el huevo no se saltan la mascota
+		end
 		task.wait()
-	end
+	until os.clock() - shownAt >= time or hurry
 end
 
 -- Foto en una vista más grande que su hueco: así los saltos y los trozos no salen cortados
@@ -190,6 +217,7 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 	end
 	busy = true
 	stopped, hurry = false, false
+	taps, used, idle = 0, 0, false
 	player:SetAttribute("Ventana", "huevo") -- cierra las ventanas
 	setOpen(true)
 	stopButton.button.Visible = auto == true
@@ -217,11 +245,8 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 		local called, ok, finish = pcall(HatchStage.play, egg, items, best, {
 			root = stage,
 			shade = shade,
-			hurried = function()
-				return hurry
-			end,
-			calm = function()
-				hurry = false
+			waitTap = function()
+				waitTap(auto)
 			end,
 		})
 		if ok then
@@ -233,6 +258,7 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 			end
 			waitSeen(epic and 3 or 1.8)
 		end
+		hint.Visible = false
 		if called then
 			finish()
 		end
@@ -284,7 +310,7 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 	end
 	task.wait(auto and 0.27 or 0.6 + count * 0.05)
 
-	-- 2) Tiemblan cada vez más y se agrietan. La luz de las grietas va dando pistas:
+	-- 2) Tiemblan cada vez más y se agrietan, un golpe por toque. La luz de las grietas va dando pistas:
 	-- blanca, luego azul si es Rara o mejor, y al final su color de verdad
 	local function shake(i: number, steps: number, power: number)
 		for step = 1, steps do
@@ -297,6 +323,9 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 		end
 	end
 	for i = auto and not epic and 3 or 1, 3 do
+		if not auto then
+			waitTap()
+		end
 		Ui.sound(Config.Sounds.Hit, 0.5, 0.8 + i * 0.2)
 		for _, s in ipairs(slots) do
 			local tease = i == 1 and WHITE or i == 2 and (s.rarity.order >= 2 and Pets.Rarities.Raro.color or WHITE) or s.rarity.color
@@ -309,8 +338,13 @@ function Hatch.play(egg, results, auto: boolean?): boolean
 		if i > 1 then
 			Ui.sound(Config.Sounds.Glass, 0.25, 1.5 + i * 0.1)
 		end
-		shake(i, 8, 4 + i * 5)
-		task.wait(0.2 - i * 0.05)
+		shake(i, auto and 8 or 5, 4 + i * 5) -- a toques, más corto: el siguiente golpe no espera
+		if auto then
+			task.wait(0.2 - i * 0.05)
+		end
+	end
+	if not auto then
+		waitTap() -- el último golpe
 	end
 
 	-- 3) Suspense: todo se oscurece, late y se llena de rayos
