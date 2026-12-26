@@ -548,9 +548,10 @@ function ShopService.Start()
 		end
 	end)
 
-	-- Cartel encima de donde llega la escalera
-	local upSign = part({ Name = "CartelRebirth", Size = Vector3.new(0.5, 3.6, 14), CFrame = CFrame.new(c + Vector3.new(MX + 0.5, MY + 6.4, 0)), Color = Color3.fromRGB(44, 30, 80) })
-	part({ Name = "MarcoCartelRebirth", Size = Vector3.new(0.4, 4.2, 14.6), CFrame = CFrame.new(c + Vector3.new(MX + 0.6, MY + 6.4, 0)), Color = PURPLE, Material = Enum.Material.Neon })
+	-- Cartel encima de donde llega la escalera. Alto y sin choque: más bajo, los avatares altos
+	-- se daban con la cabeza y no podían pasar al altillo
+	local upSign = part({ Name = "CartelRebirth", Size = Vector3.new(0.5, 3.6, 14), CFrame = CFrame.new(c + Vector3.new(MX + 0.5, MY + 8.6, 0)), CanCollide = false, Color = Color3.fromRGB(44, 30, 80) })
+	part({ Name = "MarcoCartelRebirth", Size = Vector3.new(0.4, 4.2, 14.6), CFrame = CFrame.new(c + Vector3.new(MX + 0.6, MY + 8.6, 0)), CanCollide = false, Color = PURPLE, Material = Enum.Material.Neon })
 	local upGui = Instance.new("SurfaceGui")
 	upGui.Face = Enum.NormalId.Left
 	upGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
