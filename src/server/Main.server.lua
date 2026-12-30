@@ -118,50 +118,6 @@ local function chooseSpawn(player: Player)
 	end
 end
 
--- Ambiente: atardecer con colores cálidos, brillo y rayos de sol
-local function setupLighting()
-	local Lighting = game:GetService("Lighting")
-	Lighting.ClockTime = 16.9
-	Lighting.Brightness = 3
-	Lighting.ExposureCompensation = 0.3
-	Lighting.Ambient = Color3.fromRGB(110, 90, 85)
-	Lighting.OutdoorAmbient = Color3.fromRGB(170, 140, 125)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 190, 130)
-	Lighting.EnvironmentDiffuseScale = 0.5
-	Lighting.EnvironmentSpecularScale = 0.5
-
-	local function ensure(className: string, name: string)
-		-- Reutiliza el que ya traiga el sitio: dos atmósferas a la vez se anulan
-		local existing = Lighting:FindFirstChildOfClass(className)
-		if existing then
-			return existing
-		end
-		local effect = Instance.new(className)
-		effect.Name = name
-		effect.Parent = Lighting
-		return effect
-	end
-
-	local atmosphere = ensure("Atmosphere", "DemoAtmosfera")
-	atmosphere.Density = 0.32
-	atmosphere.Haze = 1.5
-	atmosphere.Color = Color3.fromRGB(255, 200, 160)
-	atmosphere.Decay = Color3.fromRGB(150, 100, 90)
-
-	local bloom = ensure("BloomEffect", "DemoBrillo")
-	bloom.Intensity = 0.6
-	bloom.Size = 30
-	bloom.Threshold = 1.5
-
-	local color = ensure("ColorCorrectionEffect", "DemoColor")
-	color.Saturation = 0.15
-	color.Contrast = 0.08
-
-	local rays = ensure("SunRaysEffect", "DemoRayos")
-	rays.Intensity = 0.08
-	rays.Spread = 0.6
-end
-
 local function setupLeaderstats(player: Player, profile)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
@@ -229,7 +185,8 @@ local function inFrontOfBuilding(player: Player): CFrame?
 		if toward.Magnitude > 1 then
 			local back = -toward.Unit -- de la obra hacia la entrada
 			local front = 0 -- hasta dónde llega la fachada, desde el centro
-			for _, part in ipairs(BuildingService.GetFolder():GetDescendants()) do
+			local building = BuildingService.GetModel(player)
+			for _, part in ipairs(building and building:GetDescendants() or {}) do
 				local away = part:IsA("BasePart") and part.Position - center
 				if away and math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize then
 					local c, s = part.CFrame, part.Size / 2
@@ -313,7 +270,6 @@ local function onPlayerAdded(player: Player)
 end
 
 setupWorld()
-setupLighting()
 WorldService.Start()
 DataService.Start()
 DataService.OnChanged(syncPlayer)

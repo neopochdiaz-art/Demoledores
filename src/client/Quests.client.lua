@@ -4,7 +4,6 @@
 	Cuando una misión avanza, el botón da un saltito.
 ]]
 
-local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -26,30 +25,25 @@ local window = Ui.window({
 local button = Ui.menuTile(4, "mision", "MISIONES", Ui.Colors.yellow, function()
 	window.toggle()
 end)
-local resetLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 22), Position = UDim2.new(0, 20, 1, -32), TextColor3 = Color3.fromRGB(200, 208, 255) })
+local resetLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 22), Position = UDim2.new(0, 20, 1, -32), TextColor3 = Ui.Ink.soft })
 
 local rows = {}
 for i = 1, 3 do
-	local row = Ui.panel(window.body, Color3.fromRGB(88, 98, 184), 14, { Size = UDim2.new(1, -24, 0, 96), Position = UDim2.fromOffset(12, 12 + (i - 1) * 106) })
+	local row = Ui.panel(window.body, Ui.Card.row, 14, { Size = UDim2.new(1, -24, 0, 96), Position = UDim2.fromOffset(12, 12 + (i - 1) * 106) })
 	Ui.outline(row, 3)
 	rows[i] = {
 		frame = row,
 		text = Ui.text(row, "", { Size = UDim2.new(1, -200, 0, 28), Position = UDim2.fromOffset(16, 12), TextXAlignment = Enum.TextXAlignment.Left }),
 		reward = Ui.pill(row, "moneda", { Size = UDim2.fromOffset(152, 32), Position = UDim2.new(1, -164, 0, 10) }),
-		bar = Ui.bar(row, Ui.Colors.yellow, { Size = UDim2.new(1, -32, 0, 30), Position = UDim2.fromOffset(16, 52) }),
+		bar = Ui.bar(row, Ui.Role.goal, { Size = UDim2.new(1, -32, 0, 30), Position = UDim2.fromOffset(16, 52) }),
 	}
-	rows[i].reward.TextColor3 = Color3.fromRGB(150, 255, 130)
+	rows[i].reward.TextColor3 = Ui.Ink.good
 end
 
 local lastDone = -1
 local lastTotal = -1
 local function refresh()
-	local ok, quests = pcall(function()
-		return HttpService:JSONDecode(player:GetAttribute("Quests") or "[]")
-	end)
-	if not ok or type(quests) ~= "table" then
-		return
-	end
+	local quests = Ui.readJson("Quests")
 	local done, total = 0, 0
 	for i, row in ipairs(rows) do
 		local q = quests[i]
@@ -59,7 +53,7 @@ local function refresh()
 			row.text.Text = (q.done and "✅ " or "") .. q.text
 			row.reward.Text = "+" .. Ui.short(q.reward) .. " $"
 			local nextIn = q.next and math.max(0, q.next - os.time())
-			row.bar.set(q.progress / q.goal, nextIn and string.format("¡HECHA! Otra en %d:%02d", math.floor(nextIn / 60), nextIn % 60) or q.done and "¡HECHA!" or q.progress .. " / " .. q.goal, q.done and Ui.Colors.green or Ui.Colors.yellow)
+			row.bar.set(q.progress / q.goal, nextIn and string.format("¡HECHA! Otra en %d:%02d", math.floor(nextIn / 60), nextIn % 60) or q.done and "¡HECHA!" or q.progress .. " / " .. q.goal, q.done and Ui.Role.done or Ui.Role.goal)
 			if q.done then
 				done += 1
 			end

@@ -58,10 +58,15 @@ default.project.json   Le dice a Rojo dónde va cada carpeta dentro de Roblox
 rokit.toml             Versión de Rojo que usa el proyecto
 src/
   shared/Config.lua    TODOS los números del juego (precios, daño, recompensas...)
+  shared/ (solo cliente) Ui.lua (piezas y PAPELES DE COLOR de la interfaz), Particulas.lua,
+                         Rotulos.lua y Cine.lua (las usa Effects.client.lua)
   server/              Scripts del servidor (ServerScriptService)
     Main.server.lua      Arranca todo y prepara a cada jugador
     DataService.lua      Guardar y cargar datos
-    BuildingService.lua  Edificios: construir, romper, apoyos, pagar, limpiar
+    BuildingService.lua  Edificios: romper, pagar y limpiar
+    Construccion.lua     Levanta cada edificio y su parcela
+    Derrumbe.lua         Qué bloques se quedan sin apoyo y cómo desaparecen los escombros
+    Estilos.lua          Aspecto de cada contrato, estilos de rebirth y edificios raros
     Furniture.lua        Muebles del interior
     ToolService.lua      Mazos, explosivos, golpes y compras
     ShopService.lua      La tienda física
@@ -81,6 +86,7 @@ src/
     Hud.client.lua             Dinero, barra de progreso, avisos y tienda
     Effects.client.lua         Partículas, sonidos, temblor, combos y celebración
     World.client.lua           Lo que se mueve en el paisaje (coches, gente, barcos...)
+    Vida.client.lua            Lo que reacciona a ti (árboles, arbustos, palomas...) y la META
     Shop.client.lua            Catálogo de mazos de la tienda
     Progress.client.lua        Stamina, estadísticas, rebirth, regalo y códigos
     Quests.client.lua          Ventana de misiones
@@ -89,6 +95,13 @@ src/
     Sound.client.lua           Música y clics de los botones
     Welcome.client.lua         Bienvenida para jugadores nuevos
 ```
+
+## Color: a dónde va el ojo
+
+- **Dorado que se mueve = "ve aquí ahora"**, y solo una cosa a la vez (la META y su botón).
+- Interfaz (`Ui.Role`): verde = hazlo, azul = información, rojo = cerrar o borrar, apagado = aún no.
+- Ciudad: los edificios pierden color cuanto más lejos están (`CITY_FADE` en WorldService).
+- Golpes: chispas blancas; las doradas son para críticos, bloque dorado y cofres.
 
 ¿Quieres cambiar algo del juego, como el precio de un mazo o la recompensa de un
 edificio? Empieza por `src/shared/Config.lua`. Para añadir un código nuevo, copia

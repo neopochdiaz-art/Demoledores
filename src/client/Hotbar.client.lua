@@ -1,6 +1,6 @@
 --!strict
 -- Barra de herramientas propia (sustituye a la mochila de Roblox): casillas grandes con el modelo
--- 3D real de cada herramienta girando, su número en la esquina y borde iluminado en la que llevas.
+-- 3D real de cada herramienta (gira la que llevas), su número en la esquina y borde iluminado en la que llevas.
 -- Teclas 1-9 o toque para coger / soltar.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +23,7 @@ local KEYS = {
 	[Enum.KeyCode.Four] = 4, [Enum.KeyCode.Five] = 5, [Enum.KeyCode.Six] = 6,
 	[Enum.KeyCode.Seven] = 7, [Enum.KeyCode.Eight] = 8, [Enum.KeyCode.Nine] = 9,
 }
-local GLOW = Ui.Colors.yellow
+local GLOW = Ui.Role.selected
 
 -- La mochila de Roblox, siempre escondida (a veces tarda en dejarse)
 task.spawn(function()
@@ -60,7 +60,7 @@ Ui.new("UIListLayout", bar, {
 })
 gui.Parent = playerGui
 
-type Slot = { tool: Tool, button: TextButton, stroke: UIStroke, scale: UIScale, model: Model?, center: CFrame, spin: number }
+type Slot = { tool: Tool, button: TextButton, stroke: UIStroke, scale: UIScale, model: Model?, center: CFrame, spin: number, pieces: number, renamed: RBXScriptConnection }
 local slots: { Slot } = {}
 
 local function kindOf(tool: Tool): string
@@ -118,6 +118,12 @@ local function preview(tool: Tool, viewport: ViewportFrame): (Model?, CFrame)
 	return model, model:GetPivot()
 end
 
+local function pose(slot: Slot)
+	if slot.model then
+		slot.model:PivotTo(CFrame.Angles(0, slot.spin, 0) * CFrame.Angles(0, 0, math.rad(-25)) * slot.center)
+	end
+end
+
 local function paint()
 	local character = player.Character
 	for _, slot in ipairs(slots) do
@@ -129,11 +135,29 @@ local function paint()
 	end
 end
 
-local function rebuild()
-	for _, slot in ipairs(slots) do
-		slot.button:Destroy()
+-- Cuántas piezas tiene: si cambia, es que aún estaba llegando del servidor y hay que rehacer su foto
+local function pieces(tool: Tool): number
+	local count = 0
+	for _, item in ipairs(tool:GetDescendants()) do
+		count += item:IsA("BasePart") and 1 or 0
 	end
-	table.clear(slots)
+	return count
+end
+
+-- ¿La barra ya tiene justo estas herramientas, en este orden?
+local function same(tools: { Tool }): boolean
+	if #slots ~= math.min(#tools, 9) then
+		return false
+	end
+	for index, slot in ipairs(slots) do
+		if slot.tool ~= tools[index] or slot.pieces ~= pieces(slot.tool) then
+			return false
+		end
+	end
+	return true
+end
+
+local function rebuild()
 	local tools: { Tool } = {}
 	for _, holder in ipairs({ player:FindFirstChild("Backpack"), player.Character }) do
 		for _, child in ipairs(holder and holder:GetChildren() or {}) do
@@ -149,6 +173,16 @@ local function rebuild()
 		end
 		return a.Name < b.Name
 	end)
+	-- Coger o soltar una herramienta la cambia de sitio pero son las mismas: basta con pintar el borde
+	if same(tools) then
+		paint()
+		return
+	end
+	for _, slot in ipairs(slots) do
+		slot.renamed:Disconnect()
+		slot.button:Destroy()
+	end
+	table.clear(slots)
 	for index, tool in ipairs(tools) do
 		if index > 9 then
 			break
@@ -179,12 +213,15 @@ local function rebuild()
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = 3,
 		})
-		Ui.text(button, tool.Name, {
+		local name = Ui.text(button, tool.Name, {
 			Size = UDim2.new(1, -8, 0, 15),
 			Position = UDim2.new(0, 4, 1, -17),
 			ZIndex = 3,
 		})
-		local slot: Slot = { tool = tool, button = button, stroke = stroke, scale = scale, model = model, center = center, spin = index * 1.3 }
+		local slot: Slot = { tool = tool, button = button, stroke = stroke, scale = scale, model = model, center = center, spin = index * 1.3, pieces = pieces(tool), renamed = tool:GetPropertyChangedSignal("Name"):Connect(function()
+			name.Text = tool.Name -- al gastar un explosivo: "x3" → "x2"
+		end) }
+		pose(slot)
 		table.insert(slots, slot)
 		button.Activated:Connect(function()
 			toggle(index)
@@ -241,17 +278,16 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
--- Giro lento de los modelos (el de la mano, un poco más rápido)
+-- Solo gira la que llevas en la mano: se ve cuál es, y las demás no se redibujan en cada fotograma
 RunService.RenderStepped:Connect(function(dt)
 	if not gui.Enabled then
 		return
 	end
 	local character = player.Character
 	for _, slot in ipairs(slots) do
-		if slot.model then
-			local on = character ~= nil and slot.tool.Parent == character
-			slot.spin += dt * (on and 1.6 or 0.5)
-			slot.model:PivotTo(CFrame.Angles(0, slot.spin, 0) * CFrame.Angles(0, 0, math.rad(-25)) * slot.center)
+		if slot.model and character and slot.tool.Parent == character then
+			slot.spin += dt * 1.6
+			pose(slot)
 		end
 	end
 end)

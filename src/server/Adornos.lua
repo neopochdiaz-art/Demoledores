@@ -16,6 +16,9 @@ local Adornos = {}
 
 local templates = {}
 
+-- Van pegados a la fachada: su sombra no se nota y hay decenas en cada edificio
+local FLAT = { MarcoBajo = true, MarcoAlto = true, MarcoTienda = true, MarcoCortina = true, Jardinera = true, AirePared = true }
+
 local M = Enum.Material
 local WHITE = Color3.fromRGB(240, 238, 230)
 local IRON = Color3.fromRGB(42, 44, 48)
@@ -68,6 +71,9 @@ local function create(name: string, pieces: { Part }, holes: { Part }?, paint: b
 	result.Name = name
 	result.Anchored = false
 	result.CanTouch = false
+	if FLAT[name] then
+		result.CastShadow = false
+	end
 	templates[name] = { part = result, offset = result.CFrame }
 end
 

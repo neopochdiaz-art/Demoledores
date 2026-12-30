@@ -23,8 +23,8 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
 local LEFT = Enum.TextXAlignment.Left
-local GREEN_TEXT = Color3.fromRGB(150, 255, 130)
-local ROW = Color3.fromRGB(88, 98, 184)
+local GREEN_TEXT = Ui.Ink.good
+local ROW = Ui.Card.row
 
 local gui = Ui.new("ScreenGui", nil, { Name = "DemoledoresProgreso", DisplayOrder = 1, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 Ui.fit(gui)
@@ -41,7 +41,7 @@ local function refreshStamina()
 	local now = player:GetAttribute("Stamina") or 100
 	local max = player:GetAttribute("MaxStamina") or 100
 	local ratio = math.clamp(now / math.max(1, max), 0, 1)
-	stamina.set(ratio, math.floor(now) .. " / " .. max, ratio < 0.2 and Ui.Colors.red or Ui.Colors.green)
+	stamina.set(ratio, math.floor(now) .. " / " .. max, ratio < 0.2 and Ui.Role.danger or Ui.Colors.green)
 	-- Llena y sin correr: no hace falta verla
 	stamina.frame.Visible = ratio < 1 or player:GetAttribute("Sprinting") == true
 end
@@ -108,7 +108,7 @@ end)
 -- Estadísticas
 ------------------------------------------------------------------
 
-local STAT_ICONS = { Fuerza = { "pesa", Ui.Colors.red }, Resistencia = { "corazon", Ui.Colors.pink } }
+local STAT_ICONS = { Fuerza = "pesa", Resistencia = "corazon" }
 
 local statsWindow = Ui.window({
 	id = "stats",
@@ -122,14 +122,14 @@ local statRows = {}
 for i, name in ipairs(Config.Stats.Order) do
 	local row = Ui.panel(statsWindow.body, ROW, 14, { Size = UDim2.new(1, -24, 0, 106), Position = UDim2.fromOffset(12, 10 + (i - 1) * 116) })
 	Ui.outline(row, 3)
-	Ui.icon(row, STAT_ICONS[name][1], { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(12, 11) }, true)
+	Ui.icon(row, STAT_ICONS[name], { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(12, 11) }, true)
 	statRows[name] = {
 		-- (el título acaba antes de la mitad: así no pisa el texto del efecto)
 		title = Ui.text(row, "", { Size = UDim2.new(0.5, -118, 0, 28), Position = UDim2.fromOffset(112, 8), Font = Ui.TITLE, TextXAlignment = LEFT }),
 		effect = Ui.text(row, "", { Size = UDim2.new(0.5, -20, 0, 24), Position = UDim2.new(0.5, 0, 0, 10), TextColor3 = GREEN_TEXT, TextXAlignment = Enum.TextXAlignment.Right }),
-		bar = Ui.bar(row, STAT_ICONS[name][2], { Size = UDim2.new(1, -134, 0, 26), Position = UDim2.fromOffset(114, 42) }),
+		bar = Ui.bar(row, Ui.Role.info, { Size = UDim2.new(1, -134, 0, 26), Position = UDim2.fromOffset(114, 42) }),
 	}
-	Ui.text(row, "Cómo entrenar: " .. Config.Stats.Info[name].how, { Size = UDim2.new(1, -134, 0, 18), Position = UDim2.fromOffset(114, 78), TextXAlignment = LEFT, TextColor3 = Color3.fromRGB(214, 220, 255) })
+	Ui.text(row, "Cómo entrenar: " .. Config.Stats.Info[name].how, { Size = UDim2.new(1, -134, 0, 18), Position = UDim2.fromOffset(114, 78), TextXAlignment = LEFT, TextColor3 = Ui.Ink.soft })
 end
 
 local function refreshStats()
@@ -150,7 +150,7 @@ local function refreshStats()
 end
 -- Abajo: recordatorio y el viaje al gimnasio
 Ui.text(statsWindow.body, "💪 La Fuerza solo sube en el GIMNASIO", { Size = UDim2.new(0.5, -30, 0, 26), Position = UDim2.new(0, 20, 1, -58), TextXAlignment = LEFT, TextColor3 = Ui.Colors.yellow })
-Ui.button(statsWindow.body, "IR AL GIMNASIO", Ui.Colors.red, { Size = UDim2.new(0.5, -30, 0, 56), Position = UDim2.new(0.5, 10, 1, -70) }, function()
+Ui.button(statsWindow.body, "IR AL GIMNASIO", Ui.Role.action, { Size = UDim2.new(0.5, -30, 0, 56), Position = UDim2.new(0.5, 10, 1, -70) }, function()
 	statsWindow.close()
 	Remotes.Teleport:FireServer("gym")
 end)
@@ -192,8 +192,8 @@ for i, icon in ipairs({ "rayo", "mazo", "casco", "mascota" }) do
 	benefits[i] = Ui.text(card, "", { Size = UDim2.new(1, -70, 0, 42), Position = UDim2.fromOffset(60, 8), TextWrapped = true, TextXAlignment = LEFT })
 end
 local warning = Ui.text(body, "", { Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 248), TextColor3 = Color3.fromRGB(255, 170, 160) })
-local contractBar = Ui.bar(body, Ui.Colors.orange, { Size = UDim2.new(1, -40, 0, 32), Position = UDim2.fromOffset(20, 280) })
-local costBar = Ui.bar(body, Ui.Colors.yellow, { Size = UDim2.new(1, -40, 0, 32), Position = UDim2.fromOffset(20, 322) })
+local contractBar = Ui.bar(body, Ui.Role.info, { Size = UDim2.new(1, -40, 0, 32), Position = UDim2.fromOffset(20, 280) })
+local costBar = Ui.bar(body, Ui.Role.goal, { Size = UDim2.new(1, -40, 0, 32), Position = UDim2.fromOffset(20, 322) })
 
 local rebirthButton
 local function refreshRebirth()
@@ -216,16 +216,16 @@ local function refreshRebirth()
 	benefits[4].Text = "Premio: " .. math.min(10, 3 + rebirths) .. " huevos y 10 min de suerte"
 	local total = #Config.Contracts
 	local done = math.min(level - 1, total)
-	contractBar.set(done / total, done >= total and "¡" .. Config.Contracts[total].name .. " demolido!" or "Contratos: " .. done .. " / " .. total, done >= total and Ui.Colors.green or Ui.Colors.orange)
-	costBar.set(money / cost, Ui.short(math.min(money, cost)) .. " / " .. Ui.short(cost) .. " $", money >= cost and Ui.Colors.green or Ui.Colors.yellow)
+	contractBar.set(done / total, done >= total and "¡" .. Config.Contracts[total].name .. " demolido!" or "Contratos: " .. done .. " / " .. total, done >= total and Ui.Role.done or Ui.Role.info)
+	costBar.set(money / cost, Ui.short(math.min(money, cost)) .. " / " .. Ui.short(cost) .. " $", money >= cost and Ui.Role.done or Ui.Role.goal)
 	local ready = done >= total and money >= cost
-	rebirthButton.set(ready and "¡HACER REBIRTH!" or "🔒 REBIRTH " .. (rebirths + 1), ready and Ui.Colors.blue or Ui.Colors.grey)
+	rebirthButton.set(ready and "¡HACER REBIRTH!" or "🔒 REBIRTH " .. (rebirths + 1), Ui.buyColor(ready))
 end
 
 -- Hay que pulsar dos veces: la primera pide confirmación
 local confirmUntil = 0
 local busy = false
-rebirthButton = Ui.button(body, "", Ui.Colors.blue, { Size = UDim2.new(1, -160, 0, 70), Position = UDim2.new(0, 80, 1, -82) }, function()
+rebirthButton = Ui.button(body, "", Ui.Role.action, { Size = UDim2.new(1, -160, 0, 70), Position = UDim2.new(0, 80, 1, -82) }, function()
 	if busy then
 		return
 	end
@@ -248,24 +248,17 @@ rebirthButton = Ui.button(body, "", Ui.Colors.blue, { Size = UDim2.new(1, -160, 
 	end
 end)
 rebirthWindow.onOpen = refreshRebirth
-player.AttributeChanged:Connect(function(name)
-	if rebirthWindow.gui.Enabled and (name == "Money" or name == "Level" or name == "Rebirths") and os.clock() > confirmUntil then
+local refreshRebirthSoon = Ui.throttle(0.15, function()
+	if rebirthWindow.gui.Enabled and os.clock() > confirmUntil then
 		refreshRebirth()
 	end
 end)
-local rebirthTile = Ui.menuTile(2, "rebirth", "REBIRTH", Ui.Colors.purple, rebirthWindow.toggle)
-
--- Un icono que late y brilla cuando hay algo esperando
-local function pulse(tile, ready: boolean)
-	local stroke = tile.button:FindFirstChildOfClass("UIStroke")
-	stroke.Color = ready and Ui.Colors.yellow or Ui.OUTLINE
-	stroke.Thickness = ready and 5 + math.sin(os.clock() * 6) * 2 or 3
-	if ready then
-		tile.icon.Rotation = math.sin(os.clock() * 7) * 9
-	else
-		tile.icon.Rotation = 0
+player.AttributeChanged:Connect(function(name)
+	if name == "Money" or name == "Level" or name == "Rebirths" then
+		refreshRebirthSoon()
 	end
-end
+end)
+local rebirthTile = Ui.menuTile(2, "rebirth", "REBIRTH", Ui.Colors.purple, rebirthWindow.toggle)
 
 ------------------------------------------------------------------
 -- Regalos: el de cada día y los que se desbloquean jugando
@@ -279,7 +272,6 @@ local giftWindow = Ui.window({
 	icon = "regalo",
 	color = Ui.Colors.pink,
 })
-local CLAIMED = Color3.fromRGB(70, 150, 90)
 
 local function claimDaily()
 	if player:GetAttribute("DailyReady") then
@@ -293,7 +285,7 @@ local function tapCard(card: Instance, onTap: () -> ())
 	local area = Ui.new("TextButton", card, { Name = "Tocar", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, Selectable = false })
 	area.Activated:Connect(onTap)
 end
-Ui.text(giftWindow.body, "ENTRA CADA DÍA", { Size = UDim2.new(0.4, 0, 0, 26), Position = UDim2.fromOffset(20, 8), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, TextXAlignment = LEFT })
+Ui.text(giftWindow.body, "ENTRA CADA DÍA", { Size = UDim2.new(0.4, 0, 0, 26), Position = UDim2.fromOffset(20, 8), Font = Ui.TITLE, TextXAlignment = LEFT })
 -- A la derecha: semana de la racha (premios mejores) y la racha de gimnasio
 local weekText = Ui.text(giftWindow.body, "", { Size = UDim2.new(0.6, -40, 0, 18), Position = UDim2.new(0.4, 20, 0, 2), TextColor3 = Color3.fromRGB(255, 225, 150), TextXAlignment = Enum.TextXAlignment.Right })
 local gymText = Ui.text(giftWindow.body, "", { Size = UDim2.new(0.6, -40, 0, 16), Position = UDim2.new(0.4, 20, 0, 20), TextColor3 = Color3.fromRGB(255, 190, 150), TextXAlignment = Enum.TextXAlignment.Right })
@@ -325,7 +317,7 @@ end
 local days = {}
 for i, prize in ipairs(Config.Daily) do
 	local big = i == #Config.Daily
-	local card = Ui.panel(giftWindow.body, big and Color3.fromRGB(255, 170, 40) or ROW, 12, { Size = UDim2.new(1 / #Config.Daily, -10, 0, 140), Position = UDim2.new((i - 1) / #Config.Daily, 5, 0, 38) })
+	local card = Ui.panel(giftWindow.body, big and Ui.calm(Color3.fromRGB(255, 170, 40)) or ROW, 12, { Size = UDim2.new(1 / #Config.Daily, -10, 0, 140), Position = UDim2.new((i - 1) / #Config.Daily, 5, 0, 38) })
 	local edge = Ui.outline(card, 3)
 	tapCard(card, claimDaily)
 	Ui.text(card, big and "Día 7 🎉" or "Día " .. i, { Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 4) })
@@ -346,10 +338,10 @@ for i, prize in ipairs(Config.Daily) do
 	}
 end
 
-Ui.text(giftWindow.body, "JUEGA Y GANA", { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 188), Font = Ui.TITLE, TextColor3 = Ui.Colors.yellow, TextXAlignment = LEFT })
+Ui.text(giftWindow.body, "JUEGA Y GANA", { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 188), Font = Ui.TITLE, TextXAlignment = LEFT })
 local playGifts = {}
 for i, gift in ipairs(Config.PlayGifts) do
-	local card, gradient = Ui.panel(giftWindow.body, Color3.fromRGB(255, 130, 190), 12, { Size = UDim2.new(0.25, -12, 0, 118), Position = UDim2.new((i - 1) % 4 * 0.25, 6, 0, 220 + math.floor((i - 1) / 4) * 126) })
+	local card, gradient = Ui.panel(giftWindow.body, ROW, 12, { Size = UDim2.new(0.25, -12, 0, 118), Position = UDim2.new((i - 1) % 4 * 0.25, 6, 0, 220 + math.floor((i - 1) / 4) * 126) })
 	Ui.outline(card, 3)
 	local place = { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(6, 6) }
 	local icon = gift.eggs and prizeView(card, place) or Ui.icon(card, gift.items and (gift.items.Dinamita and "dinamita" or "bola") or "moneda", place)
@@ -367,7 +359,7 @@ for i, gift in ipairs(Config.PlayGifts) do
 		gift = gift,
 		icon = icon,
 		hammerIcon = gift.hammer and prizeView(card, place),
-		gradient = gradient,
+		gradient = gradient, -- rosa solo cuando ya se puede coger
 		text = Ui.text(card, text, { Size = UDim2.new(1, -80, 0, 52), Position = UDim2.fromOffset(72, 12), TextWrapped = true }),
 		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 1, -45) }, claim),
 	}
@@ -395,7 +387,7 @@ end
 
 local function clock(seconds: number): string
 	seconds = math.max(0, math.ceil(seconds))
-	return seconds >= 3600 and string.format("%d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60) or string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+	return seconds >= 3600 and string.format("%d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60) or Ui.clock(seconds)
 end
 
 local function refreshGifts()
@@ -420,16 +412,16 @@ local function refreshGifts()
 		day.amount.Text = "+" .. Ui.short(day.prize.share * contractNow.reward * multiplier * bonus) .. " $"
 		local isToday = i == today
 		local isTomorrow = not ready and i == today % #Config.Daily + 1
-		day.edge.Color = isToday and ready and Ui.Colors.yellow or isTomorrow and Color3.fromRGB(90, 220, 255) or Ui.OUTLINE
-		day.edge.Thickness = (isToday and ready or isTomorrow) and 5 or 3
+		day.edge.Color = isToday and ready and Ui.Role.goal or isTomorrow and Ui.Role.info or Ui.OUTLINE
+		day.edge.Thickness = isToday and ready and 5 or 3
 		if isToday and ready then
-			day.button.set("COGER", Ui.Colors.green)
+			day.button.set("COGER", Ui.Role.action)
 		elseif isTomorrow then
-			day.button.set(clock((player:GetAttribute("DailyNext") or 0) - os.time()), Ui.Colors.dark)
+			day.button.set(clock((player:GetAttribute("DailyNext") or 0) - os.time()), Ui.Role.quiet)
 		elseif i <= today and streak > 0 then
-			day.button.set("COGIDO", CLAIMED)
+			day.button.set("COGIDO", Ui.Role.done)
 		else
-			day.button.set("PRONTO", Ui.Colors.dark)
+			day.button.set("PRONTO", Ui.Role.quiet)
 		end
 	end
 	local contract = Config.Contracts[math.clamp(level, 1, #Config.Contracts)]
@@ -454,12 +446,17 @@ local function refreshGifts()
 			item.text.Text = "+" .. Ui.short(item.gift.share * contract.reward * multiplier) .. " $"
 		end
 		local left = item.gift.minutes * 60 - played
+		local color = left <= 0 and not claimed[i] and Color3.fromRGB(255, 130, 190) or ROW
+		if color ~= item.color then
+			item.color = color
+			Ui.paint(item.gradient, color)
+		end
 		if claimed[i] then
-			item.button.set("COGIDO", CLAIMED)
+			item.button.set("COGIDO", Ui.Role.done)
 		elseif left <= 0 then
-			item.button.set("COGER", Ui.Colors.green)
+			item.button.set("COGER", Ui.Role.action)
 		else
-			item.button.set(clock(left), Ui.Colors.dark)
+			item.button.set(clock(left), Ui.Role.quiet)
 		end
 	end
 end
@@ -550,8 +547,8 @@ task.spawn(function()
 		local canRebirth = (player:GetAttribute("Level") or 1) > #Config.Contracts
 			and (player:GetAttribute("Money") or 0) >= (player:GetAttribute("RebirthCost") or Config.RebirthCost(rebirths))
 		local ready, left = giftState()
-		pulse(rebirthTile, canRebirth)
-		pulse(giftTile, ready > 0)
+		Ui.focus("rebirth", rebirthTile, canRebirth)
+		Ui.focus("regalo", giftTile, ready > 0)
 		if os.clock() - second >= 1 then
 			second = os.clock()
 			giftBadge.set(ready > 0 and tostring(ready) or nil)
@@ -560,7 +557,7 @@ task.spawn(function()
 				refreshGifts()
 			end
 		end
-		task.wait((canRebirth or ready > 0) and 0.05 or 0.5)
+		task.wait(0.5)
 	end
 end)
 ------------------------------------------------------------------
@@ -625,7 +622,7 @@ local function settingRow(order: number, title: string, options: { string }, onP
 	local buttons = {}
 	local function select(index: number)
 		for i, b in ipairs(buttons) do
-			b.set(nil, i == index and Ui.Colors.green or Ui.Colors.dark)
+			b.set(nil, i == index and Ui.Role.action or Ui.Role.quiet)
 		end
 		onPick(index)
 	end
@@ -673,5 +670,5 @@ settingRow(3, "🍃 Ligero", { "NO", "SÍ" }, function(i)
 		table.clear(savedEffects)
 	end
 end)(1)
-Ui.text(settingsWindow.body, "Si el juego te va lento, pon Ligero en SÍ", { Size = UDim2.new(1, -40, 0, 22), Position = UDim2.new(0, 20, 1, -38), TextColor3 = Color3.fromRGB(214, 220, 255) })
+Ui.text(settingsWindow.body, "Si el juego te va lento, pon Ligero en SÍ", { Size = UDim2.new(1, -40, 0, 22), Position = UDim2.new(0, 20, 1, -38), TextColor3 = Ui.Ink.soft })
 Ui.menuTile(8, "engranaje", "AJUSTES", Ui.Colors.grey, settingsWindow.toggle)

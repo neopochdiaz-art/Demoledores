@@ -401,6 +401,7 @@ local function moveWorker(worker, slot: number, center: Vector3, now: number, dt
 	end
 end
 
+local nextIgnore = 0
 local seenKeys = {} -- lo último visto de cada equipo, para saber si alguien es nuevo
 RunService.Heartbeat:Connect(function(dt: number)
 	local camera = workspace.CurrentCamera
@@ -408,15 +409,20 @@ RunService.Heartbeat:Connect(function(dt: number)
 		return
 	end
 	local now = os.clock()
-	local ignore = { folder } -- si no, se subían encima de sí mismos
-	for _, owner in ipairs(Players:GetPlayers()) do
-		if owner.Character then
-			table.insert(ignore, owner.Character)
+	local owners = Players:GetPlayers()
+	-- Lo que el rayo del suelo no mira: dos veces por segundo basta
+	if now >= nextIgnore then
+		nextIgnore = now + 0.5
+		local ignore = { folder } -- si no, se subían encima de sí mismos
+		for _, owner in ipairs(owners) do
+			if owner.Character then
+				table.insert(ignore, owner.Character)
+			end
 		end
+		table.insert(ignore, workspace:FindFirstChild("Obras"))
+		groundParams.FilterDescendantsInstances = ignore
 	end
-	table.insert(ignore, workspace:FindFirstChild("Obras"))
-	groundParams.FilterDescendantsInstances = ignore
-	for _, owner in ipairs(Players:GetPlayers()) do
+	for _, owner in ipairs(owners) do
 		local key = owner:GetAttribute("Workers") or ""
 		if key == "" and owner == player then
 			seenKeys[owner] = ""
@@ -447,8 +453,17 @@ RunService.Heartbeat:Connect(function(dt: number)
 				task.defer(arrival, newest)
 			end
 		end
-		for slot, worker in ipairs(crews[owner]) do
-			moveWorker(worker, slot, center, now, dt)
+		-- Los de otras obras, vistos de lejos, se mueven uno de cada 3 fotogramas (con el tiempo
+		-- junto, así van igual de rápido)
+		local crew = crews[owner]
+		crew.waited = (crew.waited or 0) + dt
+		crew.skipped = (crew.skipped or 0) + 1
+		local far = (center - camera.CFrame.Position).Magnitude > 80
+		if not far or crew.skipped >= 3 then
+			for slot, worker in ipairs(crew) do
+				moveWorker(worker, slot, center, now, crew.waited)
+			end
+			crew.waited, crew.skipped = 0, 0
 		end
 	end
 end)
@@ -558,7 +573,7 @@ local function refresh()
 		elseif full then
 			card.button.set("EQUIPO LLENO", Ui.Colors.grey)
 		else
-			card.button.set(Ui.short(price) .. " $", money < price and Ui.Colors.red or Ui.Colors.green)
+			card.button.set(Ui.short(price) .. " $", Ui.buyColor(money >= price))
 		end
 	end
 end

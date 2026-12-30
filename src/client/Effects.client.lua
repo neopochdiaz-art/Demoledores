@@ -5,19 +5,22 @@
 	- Temblor de cámara (más fuerte cuanto más cerca estás)
 	- Combos y dinero flotando
 	- Celebración con confeti al completar un contrato
+	Las piezas están en src/shared: Particulas (polvo, chispas, sonidos), Rotulos (letras)
+	y Cine (cinemáticas).
 
 	El servidor manda los eventos por Remotes.Effects; aquí solo se dibujan.
 ]]
 
 local Debris = game:GetService("Debris")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Cine = require(ReplicatedStorage.Shared:WaitForChild("Cine"))
+local Particulas = require(ReplicatedStorage.Shared:WaitForChild("Particulas"))
+local Rotulos = require(ReplicatedStorage.Shared:WaitForChild("Rotulos"))
 local Pets = require(ReplicatedStorage.Shared:WaitForChild("Pets"))
 local PetModels = require(ReplicatedStorage.Shared:WaitForChild("PetModels"))
 local Ui = require(ReplicatedStorage.Shared:WaitForChild("Ui"))
@@ -28,119 +31,11 @@ local player = Players.LocalPlayer
 -- pequeña arriba (la misma de los avisos de Hud), de uno en uno
 local isTouch = Ui.isTouch
 
-local YELLOW = Color3.fromRGB(255, 200, 40)
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
-local FIRE = "rbxasset://textures/particles/fire_main.dds"
-
-------------------------------------------------------------------
--- Utilidades
-------------------------------------------------------------------
-
--- Un punto invisible en el mundo donde poner partículas y sonidos
-local function anchorAt(position: Vector3, lifetime: number)
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Transparency = 1
-	p.Size = Vector3.new(0.2, 0.2, 0.2)
-	p.CFrame = CFrame.new(position)
-	p.Parent = workspace
-	Debris:AddItem(p, lifetime)
-	local attachment = Instance.new("Attachment")
-	attachment.Parent = p
-	return p, attachment
-end
-
-local function burst(parent: Instance, props, count: number)
-	local e = Instance.new("ParticleEmitter")
-	e.Rate = 0
-	for k, v in pairs(props) do
-		e[k] = v
-	end
-	e.Parent = parent
-	-- Modo ligero (Ajustes): un tercio de las partículas
-	e:Emit(player:GetAttribute("Ligero") and math.ceil(count / 3) or count)
-	return e
-end
-
--- ¿En qué parcela está este punto? (nil = fuera de las parcelas)
-local PLOT_MARGIN = Config.Building.PlotHalfSize + 8
-local function plotAt(position: Vector3): number?
-	for i, center in ipairs(Config.Building.PlotPositions) do
-		if math.abs(position.X - center.X) <= PLOT_MARGIN and math.abs(position.Z - center.Z) <= PLOT_MARGIN then
-			return i
-		end
-	end
-	return nil
-end
-
--- Solo se oye (y tiembla) lo que pasa en la parcela donde estás tú
-local function inMyArea(position: Vector3): boolean
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root then
-		return false
-	end
-	return plotAt(position) == plotAt(root.Position)
-end
-
-local function playSound(parent: Instance, soundId: string, volume: number, speed: number?)
-	if parent:IsA("BasePart") and not inMyArea(parent.Position) then
-		return
-	end
-	if player:GetAttribute("Volumen") == 0 then
-		return
-	end
-	local s = Instance.new("Sound")
-	s.SoundId = soundId
-	-- "Volumen" lo pone el menú de ajustes (Progress.client.lua), solo en este jugador
-	s.Volume = volume * Config.SoundVolume * (player:GetAttribute("Volumen") or 1)
-	s.PlaybackSpeed = speed or (0.9 + math.random() * 0.2)
-	s.RollOffMaxDistance = 250
-	s.Parent = parent
-	s:Play()
-	-- Se borra al acabar: los que suenan en tu personaje se iban acumulando
-	Debris:AddItem(s, 8)
-end
-
-local function dust(attachment: Attachment, size: number, count: number)
-	burst(attachment, {
-		Texture = SMOKE,
-		Color = ColorSequence.new(Color3.fromRGB(200, 185, 165)),
-		Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, size),
-			NumberSequenceKeypoint.new(1, size * 3),
-		}),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.3),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-		Lifetime = NumberRange.new(1, 2),
-		Speed = NumberRange.new(3, 9),
-		SpreadAngle = Vector2.new(180, 180),
-		Drag = 3,
-		Acceleration = Vector3.new(0, 2, 0),
-		RotSpeed = NumberRange.new(-40, 40),
-		Rotation = NumberRange.new(0, 360),
-	}, count)
-end
-
-local function chunks(attachment: Attachment, color: Color3, count: number)
-	burst(attachment, {
-		Texture = "rbxasset://textures/particles/explosion01_core_main.dds",
-		Color = ColorSequence.new(color),
-		Size = NumberSequence.new(0.35),
-		Lifetime = NumberRange.new(0.6, 1.2),
-		Speed = NumberRange.new(12, 22),
-		SpreadAngle = Vector2.new(70, 70),
-		Acceleration = Vector3.new(0, -60, 0),
-		RotSpeed = NumberRange.new(-300, 300),
-		Rotation = NumberRange.new(0, 360),
-	}, count)
-end
+local YELLOW = Rotulos.YELLOW
+local SMOKE, SPARK, FIRE = Particulas.SMOKE, Particulas.SPARK, Particulas.FIRE
+local anchorAt, burst, dust, chunks = Particulas.anchorAt, Particulas.burst, Particulas.dust, Particulas.chunks
+local playSound, inMyArea = Particulas.playSound, Particulas.inMyArea
+local fit, band = Rotulos.fit, Rotulos.band
 
 ------------------------------------------------------------------
 -- Temblor de cámara
@@ -192,34 +87,7 @@ gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function makeLabel(props)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.LuckiestGuy
-	l.TextScaled = true
-	l.TextColor3 = YELLOW
-	l.TextStrokeTransparency = 0
-	l.AnchorPoint = Vector2.new(0.5, 0.5)
-	for k, v in pairs(props) do
-		l[k] = v
-	end
-	l.Parent = gui
-	return l
-end
-
--- En pantallas pequeñas (móvil) los carteles grandes se encogen
-local function fit(): number
-	local camera = workspace.CurrentCamera
-	return camera and math.clamp(camera.ViewportSize.Y / 620, 0.6, 1) or 1
-end
-
--- Dónde va la tira de arriba en el móvil (px): centro, ancho y altura. La mide Hud
-local function band(): (number, number, number)
-	local place = player:GetAttribute("AvisosPx")
-	if typeof(place) == "Vector3" then
-		return place.X, place.Y, place.Z
-	end
-	local size = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 360)
-	return size.X / 2, math.min(320, size.X * 0.4), size.Y * 0.15
+	return Rotulos.label(gui, props)
 end
 
 local comboLabel = makeLabel({
@@ -303,9 +171,13 @@ end
 
 -- Monedas que vuelan desde el último bloque roto hasta el contador de dinero
 local lastHit: Vector3? = nil
+local moneyTarget: GuiObject? = nil -- el contador (Hud): se busca una vez
 
 local function flyCoins(multiplier: number)
-	local target = player.PlayerGui:FindFirstChild("Dinero", true)
+	if not moneyTarget or not moneyTarget:IsDescendantOf(player.PlayerGui) then
+		moneyTarget = player.PlayerGui:FindFirstChild("Dinero", true) :: GuiObject?
+	end
+	local target = moneyTarget
 	if not lastHit or not target then
 		return
 	end
@@ -597,144 +469,6 @@ local function celebrate(center: Vector3, name: string, reward: number, far: boo
 	end)
 end
 
-------------------------------------------------------------------
--- Cinemáticas: la cámara se mueve sola un momento, con franjas negras de cine
-------------------------------------------------------------------
-
-local cinemaGui = Instance.new("ScreenGui")
-cinemaGui.Name = "DemoledoresCine"
-cinemaGui.ScreenInsets = Enum.ScreenInsets.None -- de borde a borde, también en móviles con muesca
-local HIDDEN_IN_CINEMA = { "DemoledoresProgreso", "DemoledoresMenu" }
-cinemaGui.DisplayOrder = -1 -- por detrás de la interfaz, para no taparla
-cinemaGui.ResetOnSpawn = false
-cinemaGui.Parent = player:WaitForChild("PlayerGui")
-
-local bars = {}
-for i, anchor in ipairs({ 0, 1 }) do
-	local f = Instance.new("Frame")
-	f.BackgroundColor3 = Color3.new(0, 0, 0)
-	f.BorderSizePixel = 0
-	f.AnchorPoint = Vector2.new(0, anchor)
-	f.Position = UDim2.fromScale(0, anchor)
-	f.Size = UDim2.fromScale(1, 0)
-	f.Parent = cinemaGui
-	bars[i] = f
-end
-local cinemaTitle = makeLabel({
-	Size = UDim2.fromOffset(700, 80),
-	Position = UDim2.fromScale(0.5, 0.82),
-	Text = "",
-	Visible = false,
-})
-cinemaTitle.Parent = cinemaGui
-local cinemaSub = makeLabel({
-	Size = UDim2.fromOffset(600, 36),
-	Position = UDim2.new(0.5, 0, 0.82, 55),
-	Text = "",
-	TextColor3 = Color3.new(1, 1, 1),
-	Visible = false,
-})
-cinemaSub.Parent = cinemaGui
-
--- Botón para saltarse la cinemática de la tienda
-local skipButton = Ui.button(cinemaGui, "SALTAR", Ui.Colors.red, { Size = UDim2.fromOffset(128, 48), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5), Visible = false }).button
-
-local function caption(title: string, subtitle: string?)
-	local size = fit()
-	cinemaTitle.Size = UDim2.fromOffset(700 * size, 80 * size)
-	cinemaSub.Size = UDim2.fromOffset(600 * size, 36 * size)
-	cinemaSub.Position = UDim2.new(0.5, 0, 0.82, 55 * size)
-	cinemaTitle.Text = title
-	cinemaSub.Text = subtitle or ""
-	for _, l in ipairs({ cinemaTitle, cinemaSub }) do
-		l.Visible = true
-		l.TextTransparency = 1
-		TweenService:Create(l, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
-	end
-end
-
-local cinemaToken = 0
-local cinemaSkip = false
-
--- Mueve la cámara siguiendo path(t) (t de 0 a 1) durante duration segundos.
--- path recibe el tiempo suavizado y, detrás, el tiempo tal cual.
-local function playCinematic(duration: number, path: (number, number) -> CFrame, title: string?, subtitle: string?)
-	local camera = workspace.CurrentCamera
-	if not camera then
-		return
-	end
-	cinemaToken += 1
-	local myToken = cinemaToken
-	cinemaSkip = false
-	camera.CameraType = Enum.CameraType.Scriptable
-	player:SetAttribute("Cine", true) -- Hud esconde sus botones
-	GuiService.TouchControlsEnabled = false -- en el móvil, sin joystick encima del título
-	-- Sin la barra de stamina ni los botones, para que no pisen el título
-	for _, name in ipairs(HIDDEN_IN_CINEMA) do
-		local hidden = player.PlayerGui:FindFirstChild(name)
-		if hidden then
-			hidden.Enabled = false
-		end
-	end
-	for _, b in ipairs(bars) do
-		TweenService:Create(b, TweenInfo.new(0.4), { Size = UDim2.fromScale(1, 0.1) }):Play()
-	end
-	if title then
-		caption(title, subtitle)
-	else
-		cinemaTitle.Visible = false
-		cinemaSub.Visible = false
-	end
-	local start = os.clock()
-	local connection
-	connection = RunService.RenderStepped:Connect(function()
-		if cinemaToken ~= myToken then
-			connection:Disconnect()
-			return
-		end
-		local t = cinemaSkip and 1 or math.clamp((os.clock() - start) / duration, 0, 1)
-		-- Suavizado: arranca y frena despacio
-		local eased = t * t * (3 - 2 * t)
-		camera.CFrame = path(eased, t)
-		-- Con la calidad gráfica baja solo se dibuja lo que está cerca del Focus
-		camera.Focus = camera.CFrame * CFrame.new(0, 0, -30)
-		if t >= 1 then
-			connection:Disconnect()
-			camera.CameraType = Enum.CameraType.Custom
-			-- Si ha reaparecido a mitad, la cámara seguía mirando al personaje viejo
-			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-			if humanoid then
-				camera.CameraSubject = humanoid
-			end
-			for _, name in ipairs(HIDDEN_IN_CINEMA) do
-				local hidden = player.PlayerGui:FindFirstChild(name)
-				if hidden then
-					hidden.Enabled = true
-				end
-			end
-			player:SetAttribute("Cine", nil)
-			GuiService.TouchControlsEnabled = true
-			cinemaTitle.Visible = false
-			cinemaSub.Visible = false
-			for _, b in ipairs(bars) do
-				TweenService:Create(b, TweenInfo.new(0.4), { Size = UDim2.fromScale(1, 0) }):Play()
-			end
-		end
-	end)
-end
-
--- Al derrumbarse: la cámara gira alrededor del edificio que se cae
-local function collapseCinematic(center: Vector3)
-	local startAngle = math.random() * math.pi * 2
-	playCinematic(4, function(t)
-		local angle = startAngle + t * math.rad(120)
-		local radius = 58 - t * 12
-		-- Desde arriba: más abajo, los árboles tapan el derrumbe
-		local eye = center + Vector3.new(math.cos(angle) * radius, 44 - t * 8, math.sin(angle) * radius)
-		return CFrame.lookAt(eye, center + Vector3.new(0, 8, 0))
-	end) -- sin título: ya sale el cartel "¡DEMOLIDO!"
-end
-
 local function shopOpen(): boolean
 	local egg = player.PlayerGui:FindFirstChild("DemoledoresHuevo") -- abriendo huevos
 	return Ui.windowOpen() or egg ~= nil and egg.Enabled
@@ -744,86 +478,6 @@ end
 local function nearPlot(center: Vector3): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return root ~= nil and ((root.Position - center) * Vector3.new(1, 0, 1)).Magnitude < 60
-end
-
--- La primera vez que entras en la tienda: lo justo para comprar tu primer mazo, y a jugar.
--- (Explosivos, obreros y el piso de rebirth tienen su cartel, y del piso se avisa al abrirse.)
--- Cada plano: de dónde a dónde va la cámara, qué mira, título y explicación
--- (posiciones desde el centro de la tienda; la puerta está en -X)
-local SHOP_STEP = 2.8
-local SHOP_TOUR = {
-	{ Vector3.new(-27, 20, 16), Vector3.new(-24, 16, -14), Vector3.new(14, 12, 0), "¡LA TIENDA!", "Aquí compras mazos más fuertes" },
-	{ Vector3.new(-6, 10, -12), Vector3.new(0, 9, -15), Vector3.new(-6, 7, -32), "MAZOS", "Cuanto mejor es el mazo, más rápido demueles" },
-	{ Vector3.new(-17, 7.4, -2), Vector3.new(-18, 6.6, -5), Vector3.new(-19, 4.4, -18), "EL CATÁLOGO DE PACO", "Habla con Paco para ver y comprar los " .. #Config.Hammers .. " mazos" },
-}
-
-local function shopTour()
-	-- Si hay otra cinemática o la bienvenida, espera a que acabe
-	local limit = os.clock() + 20
-	while player:GetAttribute("Cine") or workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable do
-		if os.clock() > limit then
-			return
-		end
-		task.wait(0.2)
-	end
-	player:SetAttribute("Ventana", "cine") -- cierra las ventanas abiertas
-	local controls
-	pcall(function()
-		controls = require(player.PlayerScripts.PlayerModule):GetControls()
-		controls:Disable()
-	end)
-	ProximityPromptService.Enabled = false
-	skipButton.Visible = true
-	local center = Config.Shop.Position
-	local shown = 0
-	playCinematic(SHOP_STEP * #SHOP_TOUR, function(_, t)
-		local at = math.min(t * #SHOP_TOUR, #SHOP_TOUR - 0.001)
-		local i = math.floor(at) + 1
-		local shot = SHOP_TOUR[i]
-		if i ~= shown then
-			shown = i
-			caption(shot[4], shot[5])
-		end
-		-- Tu personaje no sale: taparía la cámara
-		for _, item in ipairs(player.Character and player.Character:GetDescendants() or {}) do
-			if item:IsA("BasePart") then
-				item.LocalTransparencyModifier = 1
-			end
-		end
-		return CFrame.lookAt(center + shot[1]:Lerp(shot[2], at % 1), center + shot[3])
-	end)
-	player:SetAttribute("Cine", "tienda") -- Hud esconde también el dinero y el contrato
-	local myToken = cinemaToken
-	while player:GetAttribute("Cine") and cinemaToken == myToken do
-		task.wait(0.1)
-	end
-	for _, item in ipairs(player.Character and player.Character:GetDescendants() or {}) do
-		if item:IsA("BasePart") then
-			item.LocalTransparencyModifier = 0
-		end
-	end
-	skipButton.Visible = false
-	ProximityPromptService.Enabled = true
-	if controls then
-		controls:Enable()
-	end
-end
-skipButton.Activated:Connect(function()
-	cinemaSkip = true
-end)
--- Nuevo contrato: la cámara baja desde el cielo hasta el edificio nuevo
-local function newContractCinematic(center: Vector3, name: string, reward: number, height: number, rebirths: number?)
-	playSound(game:GetService("SoundService"), Config.Sounds.LevelUp, 0.45, 1.15)
-	local theme = Config.RebirthTheme(rebirths or 0)
-	local style = theme and Config.RebirthStars(rebirths) .. " ESTILO " .. theme.name .. "  ·  " or ""
-	playCinematic(3.5, function(t)
-		-- Empieza lejos y alto, y acaba de frente, cerca y a media altura
-		local angle = math.rad(35) * t
-		local radius = 100 - t * 45
-		local eyeHeight = height + 60 - t * (height * 0.5 + 50)
-		local eye = center + Vector3.new(math.sin(angle) * radius, eyeHeight, math.cos(angle) * radius)
-		return CFrame.lookAt(eye, center + Vector3.new(0, height * 0.45, 0))
-	end, "NUEVO CONTRATO: " .. string.upper(name), style .. "Recompensa: " .. Config.FormatMoney(reward) .. " $")
 end
 
 -- Número de daño que salta del punto del golpe (solo los tuyos)
@@ -877,101 +531,13 @@ local function damageNumber(position: Vector3, damage: number, broke: boolean, c
 end
 
 ------------------------------------------------------------------
--- Efecto propio de cada mazo bueno al golpear (Config: look.hit)
-------------------------------------------------------------------
-
-local RAINBOW_HIT = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
-	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 220, 60)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 255, 120)),
-	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 160, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
-})
-
-local function effectPart(color: Color3): Part
-	local p = Instance.new("Part")
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Material = Enum.Material.Neon
-	p.Color = color
-	return p
-end
-
--- Anillo de onda que se abre donde golpeas
-local function shockRing(position: Vector3, color: Color3, size: number)
-	local ring = effectPart(color)
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Transparency = 0.25
-	ring.Size = Vector3.new(0.15, 1, 1)
-	ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Parent = workspace
-	TweenService:Create(ring, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = Vector3.new(0.15, size, size), Transparency = 1 }):Play()
-	Debris:AddItem(ring, 0.4)
-end
-
--- Rayo que cae del cielo en zigzag
-local function lightning(position: Vector3, color: Color3)
-	local from = position + Vector3.new(math.random(-4, 4), 28, math.random(-4, 4))
-	local last = from
-	for k = 1, 6 do
-		local point = k == 6 and position or from:Lerp(position, k / 6) + Vector3.new(math.random(-15, 15) / 10, 0, math.random(-15, 15) / 10)
-		local bolt = effectPart(color)
-		bolt.Size = Vector3.new(0.3, 0.3, (point - last).Magnitude)
-		bolt.CFrame = CFrame.lookAt((last + point) / 2, point)
-		bolt.Parent = workspace
-		TweenService:Create(bolt, TweenInfo.new(0.25), { Transparency = 1 }):Play()
-		Debris:AddItem(bolt, 0.3)
-		last = point
-	end
-end
-
-local function hammerHit(position: Vector3, hammerId: string, mine: boolean)
-	local cfg = Config.GetTool(hammerId)
-	local look = cfg and cfg.look
-	if not look or not look.hit then
-		return
-	end
-	local color = look.glow or look.head
-	local colors = look.rainbow and RAINBOW_HIT or ColorSequence.new(color)
-	local p, attachment = anchorAt(position, 2)
-	local kind = look.hit
-	if kind == "fuego" then
-		burst(attachment, { Texture = FIRE, Color = ColorSequence.new(Color3.fromRGB(255, 210, 90), Color3.fromRGB(255, 60, 20)), LightEmission = 1, Size = NumberSequence.new(2.2, 0), Lifetime = NumberRange.new(0.3, 0.6), Speed = NumberRange.new(6, 14), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, 12, 0) }, 16)
-		burst(attachment, { Texture = SPARK, Color = ColorSequence.new(Color3.fromRGB(255, 170, 60)), LightEmission = 1, Size = NumberSequence.new(0.35, 0), Lifetime = NumberRange.new(0.5, 1), Speed = NumberRange.new(10, 22), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -20, 0) }, 14)
-	elseif kind == "rayo" then
-		lightning(position, color)
-		burst(attachment, { Texture = SPARK, Color = colors, LightEmission = 1, Size = NumberSequence.new(0.6, 0), Lifetime = NumberRange.new(0.15, 0.35), Speed = NumberRange.new(20, 35), SpreadAngle = Vector2.new(180, 180) }, 18)
-		if mine then
-			playSound(p, Config.Sounds.Explosion, 0.15, 2.2)
-		end
-	elseif kind == "hielo" then
-		chunks(attachment, Color3.fromRGB(190, 230, 255), 10)
-		burst(attachment, { Texture = SPARK, Color = ColorSequence.new(Color3.fromRGB(220, 245, 255)), LightEmission = 0.6, Size = NumberSequence.new(0.5, 0.2), Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(4, 10), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -6, 0) }, 20)
-		if mine then
-			playSound(p, Config.Sounds.Glass, 0.35, 1.4)
-		end
-	elseif kind == "agua" then
-		burst(attachment, { Texture = SMOKE, Color = ColorSequence.new(Color3.fromRGB(120, 200, 255)), Transparency = NumberSequence.new(0.3, 1), Size = NumberSequence.new(0.8, 2.4), Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(10, 18), SpreadAngle = Vector2.new(60, 60), Acceleration = Vector3.new(0, -40, 0), EmissionDirection = Enum.NormalId.Top }, 16)
-		burst(attachment, { Texture = SPARK, Color = colors, LightEmission = 1, Size = NumberSequence.new(0.3, 0), Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(12, 20), SpreadAngle = Vector2.new(70, 70), Acceleration = Vector3.new(0, -45, 0), EmissionDirection = Enum.NormalId.Top }, 14)
-	elseif kind == "oscuro" then
-		burst(attachment, { Texture = SMOKE, Color = ColorSequence.new(Color3.fromRGB(40, 0, 60), Color3.fromRGB(10, 0, 20)), Transparency = NumberSequence.new(0.2, 1), Size = NumberSequence.new(1, 4), Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(3, 8), SpreadAngle = Vector2.new(180, 180) }, 12)
-		burst(attachment, { Texture = SPARK, Color = colors, LightEmission = 1, Size = NumberSequence.new(0.7, 0), Lifetime = NumberRange.new(0.3, 0.6), Speed = NumberRange.new(14, 26), SpreadAngle = Vector2.new(180, 180) }, 18)
-	else -- estrellas y arcoíris
-		burst(attachment, { Texture = SPARK, Color = kind == "arcoiris" and RAINBOW_HIT or colors, LightEmission = 1, Size = NumberSequence.new(0.9, 0), Lifetime = NumberRange.new(0.4, 0.9), Speed = NumberRange.new(12, 26), SpreadAngle = Vector2.new(180, 180), Rotation = NumberRange.new(0, 360) }, 24)
-	end
-	-- Los mazos de rebirth además abren una onda de su color
-	if cfg.rebirths > 0 then
-		shockRing(position, color, 6 + math.min(cfg.rebirths, 20) * 0.4)
-	end
-end
-
-------------------------------------------------------------------
 -- Eventos del servidor
 ------------------------------------------------------------------
 
 -- El PRIMER bloque que rompe un jugador nuevo: a lo grande, para que se le quede.
 -- Una sola vez: golpe de cámara, confeti dorado, "¡CRAAAC!" y campanita.
 local firstDone = false
-local function firstBreak(position: Vector3, part: BasePart, attachment: Attachment)
+local function firstBreak(position: Vector3)
 	if firstDone then
 		return
 	end
@@ -979,6 +545,7 @@ local function firstBreak(position: Vector3, part: BasePart, attachment: Attachm
 	if (player:GetAttribute("Level") or 1) > 1 or (player:GetAttribute("Rebirths") or 0) > 0 or (player:GetAttribute("Earned") or 0) > 60 then
 		return -- ya ha jugado antes
 	end
+	local part, attachment = anchorAt(position, 3)
 	local camera = workspace.CurrentCamera
 	local fov = camera.FieldOfView
 	camera.FieldOfView = fov - 9
@@ -1015,49 +582,39 @@ end
 Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 	if kind == "hit" then
 		local position: Vector3, broken: number, glass: boolean, hitter: number?, damage: number?, crit: boolean?, hammerId: string? = ...
-		if hitter == player.UserId and damage then
+		local mine = hitter == player.UserId
+		if mine and damage then
 			damageNumber(position, damage, broken > 0, crit)
 			lastHit = position
 		end
-		local p, attachment = anchorAt(position, 3)
-		dust(attachment, 0.8, 6 + broken * 4)
-		chunks(attachment, glass and Color3.fromRGB(180, 220, 240) or Color3.fromRGB(150, 110, 90), 6 + broken * 3)
-		burst(attachment, {
-			Texture = SPARK,
-			Color = ColorSequence.new(YELLOW),
-			Size = NumberSequence.new(0.3, 0),
-			Lifetime = NumberRange.new(0.15, 0.3),
-			Speed = NumberRange.new(15, 25),
-			SpreadAngle = Vector2.new(60, 60),
-		}, 8)
-		playSound(p, Config.Sounds.Hit, 0.8)
+		-- El temblor y el sonido ya miran si estás en esa parcela
+		Particulas.soundAt(position, Config.Sounds.Hit, 0.8)
 		if glass then
-			playSound(p, Config.Sounds.Glass, 0.7)
+			Particulas.soundAt(position, Config.Sounds.Glass, 0.7)
 		end
 		if broken > 0 then
-			playSound(p, Config.Sounds.Break, 0.6 + 0.1 * broken)
+			Particulas.soundAt(position, Config.Sounds.Break, 0.6 + 0.1 * broken)
 		end
 		addShake(0.25 + broken * 0.12, position)
-		if broken > 0 and hitter == player.UserId then
-			firstBreak(position, p, attachment)
+		if not Particulas.worthDrawing(position, mine) then
+			return
+		end
+		local spot = Particulas.spot(position)
+		Particulas.emit(spot, "dust", 6 + broken * 4, nil, 0.8)
+		Particulas.emit(spot, "chunks", 6 + broken * 3, glass and Color3.fromRGB(180, 220, 240) or Color3.fromRGB(150, 110, 90))
+		Particulas.emit(spot, "sparks", 8)
+		if broken > 0 and mine then
+			firstBreak(position)
 		end
 		if crit then
-			burst(attachment, {
-				Texture = SPARK,
-				Color = ColorSequence.new(Color3.fromRGB(255, 220, 80)),
-				LightEmission = 1,
-				Size = NumberSequence.new(0.9, 0),
-				Lifetime = NumberRange.new(0.3, 0.6),
-				Speed = NumberRange.new(18, 32),
-				SpreadAngle = Vector2.new(180, 180),
-			}, 24)
-			if hitter == player.UserId then
-				playSound(p, Config.Sounds.Sparkle, 0.5, 1.5)
+			Particulas.emit(spot, "crit", 24)
+			if mine then
+				Particulas.soundAt(position, Config.Sounds.Sparkle, 0.5, 1.5)
 				addShake(0.9, position)
 			end
 		end
-		if hammerId and (hitter == player.UserId or not player:GetAttribute("Ligero")) then
-			hammerHit(position, hammerId, hitter == player.UserId)
+		if hammerId and (mine or not player:GetAttribute("Ligero")) then
+			Particulas.hammerHit(position, hammerId, mine)
 		end
 	elseif kind == "worker" then
 		-- Golpe de un obrero: más flojo y bajito que el tuyo
@@ -1066,16 +623,19 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 			return
 		end
 		task.wait(Config.WorkerRules.SwingDelay)
-		local p, attachment = anchorAt(target, 2)
-		dust(attachment, 0.5, 4)
-		chunks(attachment, Color3.fromRGB(150, 110, 90), 4)
-		playSound(p, Config.Sounds.Hit, 0.3)
+		Particulas.soundAt(target, Config.Sounds.Hit, 0.3)
+		if Particulas.worthDrawing(target) then
+			local spot = Particulas.spot(target)
+			Particulas.emit(spot, "dust", 4, nil, 0.5)
+			Particulas.emit(spot, "chunks", 4, Color3.fromRGB(150, 110, 90))
+		end
 	elseif kind == "dust" then
 		local position: Vector3, size: number = ...
-		local p, attachment = anchorAt(position, 3)
-		dust(attachment, size, 8)
 		if math.random() < 0.5 then
-			playSound(p, Config.Sounds.Debris, 0.5)
+			Particulas.soundAt(position, Config.Sounds.Debris, 0.5)
+		end
+		if Particulas.worthDrawing(position) then
+			Particulas.emit(Particulas.spot(position), "dust", 8, nil, size)
 		end
 	elseif kind == "explosion" then
 		local position: Vector3, radius: number = ...
@@ -1186,8 +746,10 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		local center: Vector3 = ...
 		local _, name: string, reward: number = ...
 		celebrate(center, name, reward, not nearPlot(center))
+		player:SetAttribute("Derribado", nil)
+		player:SetAttribute("Derribado", center) -- la gente de la calle lo celebra (World.client.lua)
 		if nearPlot(center) and not shopOpen() then
-			collapseCinematic(center)
+			Cine.collapse(center)
 		end
 	elseif kind == "newcontract" then
 		-- Al entrar, si hay regalo del día sale su ventana (Progress) y no la presentación
@@ -1200,10 +762,10 @@ Remotes.Effects.OnClientEvent:Connect(function(kind: string, ...)
 		end
 		-- Ni en la bienvenida, ni lejos de la obra, ni con una ventana abierta
 		if not Config.IsNewcomer(player) and nearPlot((...)) and not shopOpen() then
-			newContractCinematic(...)
+			Cine.newContract(...)
 		end
 	elseif kind == "shoptour" then
-		shopTour()
+		Cine.shopTour()
 	elseif kind == "buy" then
 		local toolId = ...
 		local cfg = toolId and Config.GetTool(toolId)

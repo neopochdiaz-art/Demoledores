@@ -24,9 +24,9 @@ local window = Ui.window({
 	order = 8,
 })
 Ui.text(window.body, "Mientras no estabas, tus obreros ganaron", { Size = UDim2.new(1, -40, 0, 28), Position = UDim2.fromOffset(20, 22) })
-local amountLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 82), Position = UDim2.fromOffset(20, 58), Font = Ui.TITLE, TextColor3 = Color3.fromRGB(140, 255, 110) })
+local amountLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 82), Position = UDim2.fromOffset(20, 58), Font = Ui.TITLE, TextColor3 = Ui.Ink.good })
 amountLabel:FindFirstChildOfClass("UIStroke").Thickness = 4
-local timeLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 22), Position = UDim2.fromOffset(20, 146), TextColor3 = Color3.fromRGB(215, 222, 255) })
+local timeLabel = Ui.text(window.body, "", { Size = UDim2.new(1, -40, 0, 22), Position = UDim2.fromOffset(20, 146), TextColor3 = Ui.Ink.soft })
 
 -- Monedas que saltan del botón y vuelan hasta el contador de dinero
 local function coins(from: GuiObject)
@@ -59,7 +59,7 @@ end
 
 local claiming = false
 local claim
-claim = Ui.button(window.body, "¡COBRAR!", Ui.Colors.green, { Size = UDim2.fromOffset(300, 76), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20) }, function()
+claim = Ui.button(window.body, "¡COBRAR!", Ui.Role.action, { Size = UDim2.fromOffset(300, 76), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20) }, function()
 	if claiming then
 		return
 	end

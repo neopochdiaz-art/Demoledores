@@ -43,6 +43,12 @@ local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- pone de pie un cilindro
 
 local random = Random.new(7) -- semilla fija: la ciudad es siempre la misma
 
+-- Color como en Pixar: lo que importa (tu obra, la tienda, los huevos) lleva los colores vivos,
+-- y el fondo se apaga cuanto más lejos está, hacia el azul claro del aire. Así el ojo va solo.
+local AIR = Color3.fromRGB(196, 214, 232)
+local CITY_FADE = { near = 0.22, middle = 0.42, far = 0.62 } -- 0 = color entero, 1 = solo aire
+local CRANE_COLOR = Color3.fromRGB(226, 142, 74) -- naranja de obra: el dorado es para la META
+
 local AWNINGS = {
 	Color3.fromRGB(220, 60, 60),
 	Color3.fromRGB(50, 140, 210),
@@ -125,10 +131,12 @@ local WINDOW = Color3.fromRGB(150, 205, 255)
 
 --[[ Edificio de bloques: cuerpo de un color, ventanas en filas con marcos blancos, cornisa
 	y algo en la azotea. base = punto del suelo, mirando hacia la obra (la fachada es -Z).
-	sides = también ventanas en los lados; shop = planta baja con tienda y toldo. ]]
-local function toyBuilding(parent, base: CFrame, width: number, depth: number, height: number, sides: boolean, shop: boolean)
+	sides = también ventanas en los lados; shop = planta baja con tienda y toldo.
+	fade = cuánto se apagan sus colores (CITY_FADE). ]]
+local function toyBuilding(parent, base: CFrame, width: number, depth: number, height: number, sides: boolean, shop: boolean, fade: number)
 	local m = group(parent, "Edificio")
-	local wall = TOY_WALLS[random:NextInteger(1, #TOY_WALLS)]
+	local wall = TOY_WALLS[random:NextInteger(1, #TOY_WALLS)]:Lerp(AIR, fade)
+	local glass = WINDOW:Lerp(AIR, fade)
 	local trim = wall:Lerp(WHITE, 0.6)
 	block(m, Vector3.new(width, height, depth), base * CFrame.new(0, height / 2, 0), wall, nil, true, true)
 	block(m, Vector3.new(width + 1.2, 1.4, depth + 1.2), base * CFrame.new(0, height + 0.7, 0), trim)
@@ -138,15 +146,16 @@ local function toyBuilding(parent, base: CFrame, width: number, depth: number, h
 	local floors = math.max(1, math.floor((height - first - 1) / floorHeight))
 	local function facade(face: CFrame, span: number)
 		for f = 0, floors - 1 do
-			block(m, Vector3.new(span - 3, floorHeight * 0.5, 0.3), face * CFrame.new(0, first + f * floorHeight + floorHeight * 0.4, 0), WINDOW)
+			block(m, Vector3.new(span - 3, floorHeight * 0.5, 0.3), face * CFrame.new(0, first + f * floorHeight + floorHeight * 0.4, 0), glass)
 		end
-		local columns = math.max(2, math.floor(span / 5))
+		local columns = math.max(2, math.floor(span / (sides and 5 or 10)))
 		local top = first + floors * floorHeight - floorHeight * 0.1
 		for c = 0, columns do
 			local x = -(span - 3) / 2 + c * (span - 3) / columns
 			block(m, Vector3.new(0.6, top - first + 0.4, 0.45), face * CFrame.new(x, (first + top) / 2, -0.05), trim)
 		end
-		for f = 0, floors do -- repisas
+		-- Repisas, solo en la primera fila: detrás no se distinguen y eran miles de piezas
+		for f = 0, shop and floors or -1 do
 			block(m, Vector3.new(span - 2.4, 0.5, 0.6), face * CFrame.new(0, first + f * floorHeight - floorHeight * 0.1, -0.1), trim)
 		end
 	end
@@ -157,7 +166,7 @@ local function toyBuilding(parent, base: CFrame, width: number, depth: number, h
 	end
 	if shop then
 		local front = base * CFrame.new(0, 0, -depth / 2)
-		local awning = AWNINGS[random:NextInteger(1, #AWNINGS)]
+		local awning = AWNINGS[random:NextInteger(1, #AWNINGS)]:Lerp(AIR, fade)
 		block(m, Vector3.new(width - 4, 4.5, 0.3), front * CFrame.new(0, 3, -0.15), WINDOW, M.Glass)
 		block(m, Vector3.new(4, 6, 0.4), front * CFrame.new(0, 3, -0.3), Color3.fromRGB(90, 60, 45))
 		block(m, Vector3.new(width - 2, 0.8, 4), front * CFrame.new(0, 7, -2) * CFrame.Angles(math.rad(-15), 0, 0), awning)
@@ -322,19 +331,14 @@ local function path(parent, x1: number, x2: number, z1: number, z2: number, top:
 	block(parent, Vector3.new(x2 - x1 + 1, 0.6, z2 - z1 + 1), CFrame.new((x1 + x2) / 2, top - 0.36, (z1 + z2) / 2), Color3.fromRGB(140, 130, 120), M.Concrete, true)
 end
 
--- Farola con luz de verdad
+-- Farola. Sin PointLight: en el juego siempre es de día, no se notaba y cada luz cuesta
 local function plazaLamp(parent, x: number, z: number)
 	local lamp = group(parent, "Farola")
 	local iron = Color3.fromRGB(38, 44, 50)
 	pillar(lamp, 0.8, 1.8, Vector3.new(x, 0.4, z), iron, M.Metal, true)
 	pillar(lamp, 10, 0.5, Vector3.new(x, 5.5, z), iron, M.Metal, true, true)
-	local globe = ball(lamp, 1.8, Vector3.new(x, 11, z), Color3.fromRGB(255, 222, 165), M.Neon)
+	ball(lamp, 1.8, Vector3.new(x, 11, z), Color3.fromRGB(255, 222, 165), M.Neon)
 	pillar(lamp, 0.4, 2, Vector3.new(x, 11.9, z), iron, M.Metal)
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 205, 140)
-	light.Range = 20
-	light.Brightness = 1.2
-	light.Parent = globe
 end
 
 -- Plaza redonda alrededor de un punto de aparición, con guirnaldas de bombillas
@@ -562,24 +566,15 @@ local function buildRing(distance: number, spacing: number, build: (CFrame) -> (
 	end
 end
 
--- Casas de la primera fila, con su escala
-local HOUSES = {
-	{ "Edificio1", 1.2 },
-	{ "Edificio3", 1.3 },
-	{ "Edificio2", 1.2 },
-	{ "Edificio4", 1.3 },
-	{ "Oficinas", 1.15 },
-}
-
 local function buildCity(world)
 	local city = group(world, "Ciudad")
 	-- Primera fila: casas de 4 a 6 plantas con tienda abajo
 	buildRing(43, 39, function(base)
-		toyBuilding(city, base, random:NextInteger(26, 32), 22, random:NextInteger(4, 6) * 6 + 10, true, true)
+		toyBuilding(city, base, random:NextInteger(26, 32), 22, random:NextInteger(4, 6) * 6 + 10, true, true, CITY_FADE.near)
 	end)
 	-- Detrás: edificios altos y rascacielos
 	buildRing(98, 54, function(base)
-		toyBuilding(city, base, random:NextInteger(32, 42), 30, random:NextInteger(7, 14) * 8, true, false)
+		toyBuilding(city, base, random:NextInteger(32, 42), 30, random:NextInteger(7, 14) * 8, true, false, CITY_FADE.middle)
 	end)
 	-- Horizonte: torres muy altas (solo con ventanas por delante, que es lo que se ve)
 	for i = 1, 26 do
@@ -590,7 +585,7 @@ local function buildCity(world)
 			continue -- hacia el mar no hay rascacielos
 		end
 		local facing = (Vector3.new(0, 0, CENTER_Z) - position) * Vector3.new(1, 0, 1)
-		toyBuilding(city, CFrame.lookAlong(position, facing.Unit), random:NextInteger(40, 60), 40, random:NextInteger(12, 22) * 8, false, false)
+		toyBuilding(city, CFrame.lookAlong(position, facing.Unit), random:NextInteger(40, 60), 40, random:NextInteger(12, 22) * 8, false, false, CITY_FADE.far)
 	end
 	-- Colinas verdes detrás de la ciudad: bolas enormes medio enterradas
 	for i = 1, 14 do
@@ -775,7 +770,7 @@ end
 
 -- Grúa (la parte de arriba gira y la mueve el cliente)
 local function buildConstruction(world)
-	local yellow = Color3.fromRGB(250, 190, 40)
+	local yellow = CRANE_COLOR
 	local crane = group(world, "Grua")
 	block(crane, Vector3.new(9, 2, 9), CFrame.new(CRANE + Vector3.new(0, 1, 0)), Color3.fromRGB(140, 140, 140), M.Concrete, true, true)
 	for _, x in ipairs({ -1.6, 1.6 }) do
@@ -809,6 +804,7 @@ function WorldService.Start()
 	world:SetAttribute("WalkZ", WALK_Z)
 	world:SetAttribute("WalkWest", WALK_WEST)
 	world:SetAttribute("WalkEast", WALK_EAST)
+	world:SetAttribute("CraneColor", CRANE_COLOR)
 	world:SetAttribute("CraneTop", CRANE + Vector3.new(0, CRANE_HEIGHT, 0))
 
 	setupLight()

@@ -206,6 +206,9 @@ function FriendService.Start(changed: (Player) -> ())
 		FriendService.LeaveCrew(player, true)
 		invites[player] = nil
 		lastInvite[player] = nil
+		for _, sent in pairs(invites) do
+			sent[player] = nil -- las que él mandó ya no valen
+		end
 		for _, helper in ipairs(Players:GetPlayers()) do
 			if BuildingService.HelpingWho(helper) == player then
 				FriendService.LeaveCrew(helper)

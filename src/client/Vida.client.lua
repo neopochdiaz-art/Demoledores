@@ -1,6 +1,9 @@
 --[[
 	Vida (cliente): los detalles que hacen que el mapa parezca vivo y reaccione a ti.
 	- Los árboles cercanos se mecen con el viento; si pasas rozando uno, se sacude y suelta hojas.
+	- Los arbustos también se sacuden si los rozas, y sueltan unas hojas.
+	- Mariposas alrededor de los arbustos con flores más cercanos (en móvil, menos).
+	- Al correr levantas un poco de polvo con los pies.
 	- Palomas en los caminos que salen volando cuando te acercas y vuelven cuando te vas.
 	- Partículas suaves en la montaña de huevos (luciérnagas abajo, magia arriba).
 	- Sonido de ambiente: pájaros, mar y fuente (Config.Ambience).
@@ -71,6 +74,9 @@ local TREE_DISTANCE = 75
 local MAX_TREES = Ui.isTouch and 4 or 10
 local TOUCH_DISTANCE = 6 -- a esta distancia del tronco se sacude
 
+local MAX_BUSHES = Ui.isTouch and 2 or 5
+local TOUCH_BUSH = 4 -- los arbustos son más pequeños
+
 local trees = {} -- [modelo] = { base, leaves = { { part, home } }, phase, shake, nextShake }
 local swaying = {} -- los más cercanos: los únicos que se mueven
 
@@ -86,8 +92,10 @@ leafEmitter.RotSpeed = NumberRange.new(-180, 180)
 leafEmitter.Size = NumberSequence.new(0.7, 0.3)
 leafEmitter.Parent = leafSpot
 
+-- Vale para árboles (copa de 3 bolas; el tronco es el apoyo) y arbustos (todo son bolas)
 local function readTree(model: Instance)
-	local info = { leaves = {}, phase = random:NextNumber(0, 6), shake = 0, nextShake = 0 }
+	local bush = model.Name == "Arbusto"
+	local info = { bush = bush, touch = bush and TOUCH_BUSH or TOUCH_DISTANCE, leaves = {}, phase = random:NextNumber(0, 6), shake = 0, nextShake = 0 }
 	for _, part in ipairs(model:GetChildren()) do
 		if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
 			table.insert(info.leaves, { part = part, home = part.CFrame })
@@ -95,7 +103,11 @@ local function readTree(model: Instance)
 			info.base = flat(part.Position)
 		end
 	end
-	return info.base and #info.leaves >= 3 and info or nil -- (si aún no ha cargado entero, otra vez será)
+	if bush and info.leaves[1] then
+		info.base = info.leaves[1].home.Position * Vector3.new(1, 0, 1) -- la bola grande
+		info.flowers = #info.leaves > 2
+	end
+	return info.base and #info.leaves >= (bush and 2 or 3) and info or nil -- (si aún no ha cargado entero, otra vez será)
 end
 
 local function restTree(info)
@@ -106,32 +118,70 @@ local function restTree(info)
 	end
 end
 
--- Cada segundo: qué árboles son los más cercanos
-local function pickTrees(position: Vector3)
-	local nature = world:FindFirstChild("Naturaleza")
-	if not nature then
-		return
+-- Los árboles y arbustos del mapa no cambian: se apuntan una vez (y los que lleguen después,
+-- al llegar), en vez de repasar toda la carpeta cada segundo
+local plants = {}
+local function watch(container: Instance)
+	local function add(model: Instance)
+		if model.Name == "Arbol" or model.Name == "Arbusto" then
+			table.insert(plants, model)
+		end
 	end
+	for _, model in ipairs(container:GetDescendants()) do
+		add(model)
+	end
+	container.DescendantAdded:Connect(add)
+	container.DescendantRemoving:Connect(function(model)
+		local at = table.find(plants, model)
+		if at then
+			table.remove(plants, at)
+			if trees[model] then
+				swaying[trees[model]] = nil
+				trees[model] = nil
+			end
+		end
+	end)
+end
+for _, name in ipairs({ "Naturaleza", "Plaza" }) do
+	task.spawn(function()
+		local container = world:WaitForChild(name, 60)
+		if container then
+			watch(container)
+		end
+	end)
+end
+
+local flowerSpot: Vector3? = nil -- el arbusto con flores más cercano: ahí van las mariposas
+
+-- Cada segundo: qué árboles y arbustos son los más cercanos
+local function pickTrees(position: Vector3)
 	local near = {}
-	for _, model in ipairs(nature:GetChildren()) do
-		if model.Name == "Arbol" then
-			local info = trees[model]
-			if not info then
-				info = readTree(model)
-				trees[model] = info
-			end
-			local distance = info and (info.base - flat(position)).Magnitude
-			if distance and distance < TREE_DISTANCE then
-				table.insert(near, { info = info, distance = distance })
-			end
+	for _, model in ipairs(plants) do
+		local info = trees[model]
+		if not info then
+			info = readTree(model)
+			trees[model] = info
+		end
+		local distance = info and (info.base - flat(position)).Magnitude
+		if distance and distance < TREE_DISTANCE then
+			table.insert(near, { info = info, distance = distance })
 		end
 	end
 	table.sort(near, function(a, b)
 		return a.distance < b.distance
 	end)
 	local chosen = {}
-	for i = 1, math.min(MAX_TREES, #near) do
-		chosen[near[i].info] = true
+	local left = { [true] = MAX_BUSHES, [false] = MAX_TREES } -- [¿arbusto?] = cuántos quedan
+	flowerSpot = nil
+	for _, item in ipairs(near) do
+		local info = item.info
+		if info.flowers and not flowerSpot and item.distance < 55 then
+			flowerSpot = info.leaves[1].home.Position
+		end
+		if left[info.bush] > 0 then
+			left[info.bush] -= 1
+			chosen[info] = true
+		end
 	end
 	for info in pairs(swaying) do
 		if not chosen[info] then
@@ -143,14 +193,23 @@ end
 
 local function updateTrees(now: number, dt: number, position: Vector3?, walking: boolean)
 	for info in pairs(swaying) do
-		if position and walking and now > info.nextShake and (info.base - flat(position)).Magnitude < TOUCH_DISTANCE then
+		if position and walking and now > info.nextShake and (info.base - flat(position)).Magnitude < info.touch then
 			info.nextShake = now + 4
 			info.shake = 1
 			leafSpot.Position = info.leaves[1].home.Position
 			leafEmitter.Color = ColorSequence.new(info.leaves[1].part.Color)
-			leafEmitter:Emit(Ui.isTouch and 6 or 12)
+			leafEmitter:Emit(math.ceil((Ui.isTouch and 6 or 12) * (info.bush and 0.5 or 1)))
 		end
 		info.shake = math.max(0, info.shake - dt * 1.4)
+		if info.bush and info.shake == 0 then
+			-- El viento apenas mueve un arbusto: quieto, no gasta. Al acabar la sacudida, a su sitio
+			if info.moving then
+				info.moving = false
+				restTree(info)
+			end
+			continue
+		end
+		info.moving = true
 		local wind = math.sin(now * 1.1 + info.phase) * 0.016 + math.sin(now * 2.3 + info.phase) * 0.006
 		local shake = math.sin(now * 24) * 0.07 * info.shake
 		local turn = CFrame.new(info.base) * CFrame.Angles(wind * 0.6 + shake, 0, wind + shake) * CFrame.new(-info.base)
@@ -243,6 +302,87 @@ local function updateFlocks(now: number, position: Vector3?)
 end
 
 ------------------------------------------------------------------
+-- Mariposas: revolotean sobre el arbusto con flores más cercano y se apartan de ti
+------------------------------------------------------------------
+
+local butterflies = {}
+-- (nada de dorado: es el color de la META)
+for i, color in ipairs({ Color3.fromRGB(255, 150, 200), Color3.fromRGB(150, 205, 255), Color3.fromRGB(245, 245, 255) }) do
+	if i == 1 or not Ui.isTouch then
+		table.insert(butterflies, {
+			wings = { newPart(Vector3.new(0.45, 0.05, 0.5), color, { Position = HIDDEN.Position }), newPart(Vector3.new(0.45, 0.05, 0.5), color, { Position = HIDDEN.Position }) },
+			position = nil :: Vector3?,
+			phase = i * 2.1,
+		})
+	end
+end
+
+local function updateButterflies(now: number, dt: number, position: Vector3?)
+	for _, fly in ipairs(butterflies) do
+		if not flowerSpot or not position then
+			if fly.position then
+				fly.position = nil
+				move(fly.wings[1], HIDDEN)
+				move(fly.wings[2], HIDDEN)
+			end
+			continue
+		end
+		local a = now * 0.9 + fly.phase
+		local goal = flowerSpot + Vector3.new(math.cos(a) * 2.6, 2.6 + math.sin(now * 1.7 + fly.phase) * 0.9, math.sin(a * 1.3) * 2.6)
+		if (position - goal).Magnitude < 6 then
+			goal += Vector3.new(0, 4, 0) -- si te acercas, suben
+		end
+		local at = fly.position
+		if not at or (at - goal).Magnitude > 40 then
+			at = goal -- otro arbusto lejos: aparece allí
+		end
+		local step = (goal - at) * math.min(1, dt * 2.2)
+		fly.position = at + step
+		local heading = flat(step)
+		if heading.Magnitude > 0.001 then
+			fly.heading = heading.Unit
+		end
+		local cf = CFrame.lookAlong(fly.position, fly.heading or Vector3.zAxis)
+		local flap = 0.35 + math.sin(now * 17 + fly.phase) * 0.8
+		for k, side in ipairs({ 1, -1 }) do
+			move(fly.wings[k], cf * CFrame.Angles(0, 0, flap * side) * CFrame.new(side * 0.24, 0, 0))
+		end
+	end
+end
+
+------------------------------------------------------------------
+-- Polvo en los pies al correr
+------------------------------------------------------------------
+
+local RUN_SPEED = 20 -- más rápido que andando (16)
+local feetSpot = newPart(Vector3.new(1.4, 0.2, 1.4), Color3.new(1, 1, 1), { Transparency = 1 })
+local feet = Instance.new("ParticleEmitter")
+feet.Texture = "rbxasset://textures/particles/smoke_main.dds"
+feet.Color = ColorSequence.new(Color3.fromRGB(214, 200, 180))
+feet.Rate = 0
+feet.Lifetime = NumberRange.new(0.35, 0.6)
+feet.Speed = NumberRange.new(1, 2.5)
+feet.SpreadAngle = Vector2.new(60, 60)
+feet.Size = NumberSequence.new(0.5, 1.6)
+feet.Transparency = NumberSequence.new(0.6, 1)
+feet.Rotation = NumberRange.new(0, 360)
+feet.Parent = feetSpot
+local nextPuff = 0
+
+local function updateFeet(now: number, root: BasePart?)
+	if not root or now < nextPuff then
+		return
+	end
+	local velocity = root.AssemblyLinearVelocity
+	-- Solo por el suelo: ni saltando ni cayendo
+	if flat(velocity).Magnitude > RUN_SPEED and math.abs(velocity.Y) < 3 and not player:GetAttribute("Ligero") then
+		nextPuff = now + 0.22
+		feetSpot.Position = root.Position - Vector3.new(0, 2.8, 0)
+		feet:Emit(2)
+	end
+end
+
+------------------------------------------------------------------
 -- Montaña de huevos: magia alrededor del nido y luciérnagas al pie
 ------------------------------------------------------------------
 
@@ -250,7 +390,7 @@ local emitters = {}
 local summit = Pets.Mountain.Base + Pets.Mountain.Height
 for _, air in ipairs({
 	{ at = egg + Vector3.new(0, summit + 2, 0), box = Vector3.new(16, 3, 16), color = Color3.fromRGB(200, 140, 255), rise = 1.4 },
-	{ at = egg + Vector3.new(0, summit + 6, 0), box = Vector3.new(9, 8, 9), color = Color3.fromRGB(255, 220, 110), rise = 0.6 },
+	{ at = egg + Vector3.new(0, summit + 6, 0), box = Vector3.new(9, 8, 9), color = Color3.fromRGB(170, 225, 255), rise = 0.6 },
 	{ at = Pets.MountainPath(0.25) + Vector3.new(0, 4, 0), box = Vector3.new(26, 5, 10), color = Color3.fromRGB(200, 255, 120), rise = 0.4 },
 	{ at = Pets.MountainPath(0.75) + Vector3.new(0, 4, 0), box = Vector3.new(26, 5, 10), color = Color3.fromRGB(200, 255, 120), rise = 0.4 },
 }) do
@@ -290,6 +430,8 @@ local column = newPart(Vector3.new(60, 5, 5), GOLD, { Shape = Enum.PartType.Cyli
 local ring = newPart(Vector3.new(0.25, 9, 9), GOLD, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Transparency = 1 })
 local shown = 0 -- 0 = apagada, 1 = encendida del todo
 
+local resting = true -- apagada del todo: no hay nada que escribir
+
 local function updateGoal(now: number, dt: number, position: Vector3?)
 	local place = PLACES[player:GetAttribute("Meta") or ""]
 	local wanted = 0
@@ -299,6 +441,14 @@ local function updateGoal(now: number, dt: number, position: Vector3?)
 		column.CFrame = CFrame.new(place + Vector3.new(0, 30, 0)) * UP
 		ring.CFrame = CFrame.new(place + Vector3.new(0, 0.4, 0)) * UP
 	end
+	if wanted == 0 and shown < 0.02 then
+		if not resting then
+			resting, shown = true, 0
+			column.Transparency, ring.Transparency = 1, 1
+		end
+		return
+	end
+	resting = false
 	shown += (wanted - shown) * math.min(1, dt * 4)
 	local pulse = 0.5 + 0.5 * math.sin(now * 2.6)
 	local visible = shown > 0.02
@@ -393,6 +543,8 @@ RunService.PreRender:Connect(function(dt)
 	table.clear(cframes)
 	updateTrees(clock, dt, position, root ~= nil and flat(root.AssemblyLinearVelocity).Magnitude > 4)
 	updateFlocks(clock, position)
+	updateButterflies(clock, dt, position)
+	updateFeet(clock, root)
 	updateGoal(clock, dt, position)
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)

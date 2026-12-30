@@ -192,6 +192,7 @@ local function buildHammerParts(cfg)
 		p.Material = material
 		p.CanCollide = false
 		p.CanQuery = false
+		p.CanTouch = false -- el golpe lo calcula el servidor: el mazo no tiene que avisar de lo que roza
 		p.Massless = true
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
@@ -404,6 +405,7 @@ local function createDynamiteTool(cfg)
 	handle.Size = Vector3.new(0.6, 1.6, 0.6)
 	handle.Transparency = 1
 	handle.CanCollide = false
+	handle.CanTouch = false
 	handle.Parent = tool
 	-- Tres cartuchos atados, con su mecha
 	local function extra(size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?)
@@ -413,6 +415,7 @@ local function createDynamiteTool(cfg)
 		p.Color = color
 		p.Material = Enum.Material.SmoothPlastic
 		p.CanCollide = false
+		p.CanTouch = false
 		p.Massless = true
 		p.CFrame = handle.CFrame * offset
 		local weld = Instance.new("WeldConstraint")
@@ -442,6 +445,7 @@ local function createBallTool(cfg)
 	handle.Material = Enum.Material.Metal
 	handle.Color = cfg.color
 	handle.CanCollide = false
+	handle.CanTouch = false
 	handle.Parent = tool
 	return tool
 end
@@ -465,6 +469,12 @@ function ToolService.BuildDisplay(cfg): Model
 		if child:IsA("BasePart") then
 			child.Anchored = true
 			child.CanCollide = false
+			-- Anclado no necesita soldaduras (en las paredes de la tienda eran cientos)
+			for _, joint in ipairs(child:GetChildren()) do
+				if joint:IsA("WeldConstraint") then
+					joint:Destroy()
+				end
+			end
 			child.Parent = model
 		end
 	end
