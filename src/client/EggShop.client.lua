@@ -6,7 +6,6 @@
 	Los huevos comprados van al inventario (Inventory.client.lua).
 ]]
 
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,41 +42,39 @@ local cards = {}
 local buttons = {}
 
 -- Abajo: poción de suerte y abrir los huevos que ya tienes
-local potion = Ui.button(window.body, "", Ui.Colors.green, { Size = UDim2.new(1, -600, 0, 54), Position = UDim2.new(0, 14, 1, -62) }, function()
+local potion = Ui.button(window.body, "", Ui.Role.action, { Size = UDim2.new(1, -600, 0, 54), Position = UDim2.new(0, 14, 1, -62) }, function()
 	Remotes:WaitForChild("BuyLuck"):InvokeServer()
 end)
 potion.label.Size = UDim2.new(1, -72, 0.6, 0)
 potion.label.Position = UDim2.new(0, 60, 0.22, 0)
 Ui.icon(potion.face, "suerte", { Size = UDim2.fromOffset(54, 54), Position = UDim2.fromOffset(4, -4), ZIndex = 3 }, true)
-local openButton = Ui.button(window.body, "", Ui.Colors.orange, { Size = UDim2.fromOffset(230, 54), Position = UDim2.new(1, -578, 1, -62) }, function()
+local openButton = Ui.button(window.body, "", Ui.Role.info, { Size = UDim2.fromOffset(230, 54), Position = UDim2.new(1, -578, 1, -62) }, function()
 	player:SetAttribute("AbrirInventario", selected and selected.id or "") -- lo mira Inventory
 end)
 
 local function refreshPotion()
 	local left = math.max(0, math.ceil((player:GetAttribute("SuerteHasta") or 0) - workspace:GetServerTimeNow()))
 	local price = Config.ItemPrice({ priceShare = Pets.Luck.PotionShare }, player:GetAttribute("Level") or 1, player:GetAttribute("Rebirths") or 0)
-	local clock = string.format("%d:%02d", math.floor(left / 60), left % 60)
-	potion.set((left > 0 and clock .. "  +" or "SUERTE x" .. Pets.Luck.Potion .. "  ") .. Pets.Luck.PotionSeconds / 60 .. " min  " .. Ui.short(price) .. " $")
+	potion.set((left > 0 and Ui.clock(left) .. "  +" or "SUERTE x" .. Pets.Luck.Potion .. "  ") .. Pets.Luck.PotionSeconds / 60 .. " min  " .. Ui.short(price) .. " $", Ui.buyColor((player:GetAttribute("Money") or 0) >= price))
 end
 
 local function refresh()
 	local cash = player:GetAttribute("Money") or 0
 	local rebirths = player:GetAttribute("Rebirths") or 0
-	local ok, owned = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Huevos") or "{}")
-	owned = ok and type(owned) == "table" and owned or {}
+	local owned = Ui.readJson("Huevos")
 	money.Text = Ui.short(cash) .. " $"
 	refreshPotion()
 	local total = 0
 	for _, count in pairs(owned) do
 		total += count
 	end
-	openButton.set("ABRIR (" .. total .. ")", total > 0 and Ui.Colors.orange or Ui.Colors.grey)
+	openButton.set("ABRIR (" .. total .. ")", total > 0 and Ui.Role.info or Ui.Role.off)
 	for egg, card in pairs(cards) do
 		local locked = egg.rebirths > rebirths
 		card.price.Text = locked and "🔒 " .. egg.rebirths .. " REBIRTHS" or Ui.short(egg.price) .. " $"
-		card.price.TextColor3 = locked and Color3.fromRGB(215, 190, 255) or cash >= egg.price and Color3.fromRGB(160, 255, 130) or Color3.fromRGB(255, 130, 130)
+		card.price.TextColor3 = not locked and cash >= egg.price and Ui.Ink.good or Ui.Ink.off
 		card.count.Text = owned[egg.id] and "x" .. owned[egg.id] or ""
-		card.edge.Color = egg == selected and Ui.Colors.yellow or Ui.OUTLINE
+		card.edge.Color = egg == selected and Ui.Role.selected or Ui.OUTLINE
 		card.edge.Thickness = egg == selected and 5 or 3
 	end
 	if not selected then
@@ -87,13 +84,13 @@ local function refresh()
 	panel.show(selected, locked and "🔒 Necesitas " .. selected.rebirths .. " rebirths" or "Precio: " .. Ui.short(selected.price) .. " $")
 	for count, item in pairs(buttons) do
 		local total = selected.price * count
-		item.set("x" .. count .. "  " .. Ui.short(total) .. " $", locked and Ui.Colors.grey or cash >= total and Ui.Colors.green or Ui.Colors.red)
+		item.set("x" .. count .. "  " .. Ui.short(total) .. " $", Ui.buyColor(not locked and cash >= total))
 	end
 end
 
 for i, count in ipairs(Pets.Bundles) do
 	local wide = (330 - 20 - 8 * (#Pets.Bundles - 1)) / #Pets.Bundles
-	buttons[count] = Ui.button(panel.frame, "", Ui.Colors.green, {
+	buttons[count] = Ui.button(panel.frame, "", Ui.Role.action, {
 		Size = UDim2.fromOffset(wide, 50),
 		Position = UDim2.new(0, 10 + (i - 1) * (wide + 8), 1, -58),
 	}, function()
@@ -113,7 +110,7 @@ local function build()
 	for i, egg in ipairs(Pets.Eggs) do
 		local card = Ui.new("TextButton", nil, { LayoutOrder = i, Text = "", AutoButtonColor = false, BackgroundTransparency = 1 })
 		local special = egg.rebirths > 0
-		local back = Ui.panel(card, special and Color3.fromRGB(140, 84, 220) or Color3.fromRGB(96, 150, 235), 14, { Size = UDim2.fromScale(1, 1) })
+		local back = Ui.panel(card, special and Ui.Card.special or Ui.Card.normal, 14, { Size = UDim2.fromScale(1, 1) })
 		local edge = Ui.outline(back, 3)
 		local view = Ui.new("ViewportFrame", back, { Size = UDim2.new(1, -10, 0, 86), Position = UDim2.fromOffset(5, 4), BackgroundTransparency = 1 })
 		Ui.text(back, egg.name, { Size = UDim2.new(1, -10, 0, 18), Position = UDim2.fromOffset(5, 91) })
@@ -153,17 +150,25 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		window.open()
 	end
 end)
-player.AttributeChanged:Connect(function(name)
-	if window.gui.Enabled and (name == "Money" or name == "Huevos" or name == "Rebirths" or name == "SuerteHasta") then
+local refreshSoon = Ui.throttle(0.15, function() -- el dinero puede cambiar muchas veces por segundo
+	if window.gui.Enabled then
 		refresh()
 	end
 end)
+for _, name in ipairs({ "Money", "Huevos", "Rebirths", "SuerteHasta", "MascotasVistas" }) do
+	player:GetAttributeChangedSignal(name):Connect(refreshSoon)
+end
 -- Cuenta atrás de la suerte (y las probabilidades, cuando empieza o acaba)
 task.spawn(function()
+	local luck = Pets.PlayerLuck(player)
 	while true do
 		task.wait(1)
 		if window.gui.Enabled then
-			refresh()
+			refreshPotion()
+			if Pets.PlayerLuck(player) ~= luck then
+				luck = Pets.PlayerLuck(player)
+				refresh()
+			end
 		end
 	end
 end)
@@ -240,7 +245,7 @@ local function eggStand(egg, at: CFrame, scale: number, star: boolean): (Model, 
 	display:PivotTo(at * CFrame.new(0, 2.3 + 2.2 * scale, 0))
 	display.Parent = holder
 	CollectionService:AddTag(display, "ShopSpin")
-	-- Cartel inclinado delante, mirando al centro: nombre y precio (verde si te llega)
+	-- Cartel inclinado delante, mirando al centro: nombre y precio (verde si te llega, dorado tu objetivo)
 	local plate = zonePart(holder, Vector3.new(4, 1.7, 0.2), at * CFrame.new(0, 2.6, -(radius / 2 + 0.2)) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(-35), 0, 0), Color3.fromRGB(46, 40, 72), { CanCollide = false })
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
@@ -293,7 +298,7 @@ local function layout()
 				task.wait() -- unos pocos por fotograma, para que no dé tirón
 			end
 		end
-		stand.price.TextColor3 = locked and Color3.fromRGB(215, 190, 255) or egg.price <= cash and Color3.fromRGB(160, 255, 130) or Color3.fromRGB(255, 215, 80)
+		stand.price.TextColor3 = locked and Ui.Ink.off or star and Ui.Role.goal or egg.price <= cash and Ui.Ink.good or Ui.Ink.off
 		if stand.beam then
 			-- Una sola columna de luz a la vez: si toca ir a la tienda, manda esa (Vida.client.lua)
 			local visible = Config.ButtonOpen(player, "huevo") and (player:GetAttribute("Meta") or "") == ""

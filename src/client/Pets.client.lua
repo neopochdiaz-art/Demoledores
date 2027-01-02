@@ -24,6 +24,20 @@ local SLOTS = {
 	Vector3.new(-5.4, 0, 6.2), Vector3.new(5.4, 0, 6.2), Vector3.new(-2.6, 0, 8), Vector3.new(2.6, 0, 8),
 }
 
+-- El atributo "Mascotas" puede ser un texto muy largo (cientos de mascotas): solo se lee cuando
+-- cambia, no en cada fotograma
+local changed = {} -- [player] = true si hay que volver a leerlo
+local function watch(owner: Player)
+	changed[owner] = true
+	owner:GetAttributeChangedSignal("Mascotas"):Connect(function()
+		changed[owner] = true
+	end)
+end
+Players.PlayerAdded:Connect(watch)
+for _, owner in ipairs(Players:GetPlayers()) do
+	watch(owner)
+end
+
 local followers = {} -- followers[player] = { key, pets = { { model, rig, position, look, speed } } }
 local folder = Instance.new("Folder")
 folder.Name = "MascotasVisibles"
@@ -38,8 +52,12 @@ local function clear(owner: Player)
 end
 
 local function refresh(owner: Player, root: BasePart)
-	local key = owner:GetAttribute("Mascotas") or ""
 	local entry = followers[owner]
+	if entry and not changed[owner] then
+		return
+	end
+	changed[owner] = nil
+	local key = owner:GetAttribute("Mascotas") or ""
 	if entry and entry.key == key then
 		return
 	end
@@ -101,12 +119,13 @@ local FLAT = Vector3.new(1, 0, 1)
 RunService.RenderStepped:Connect(function(dt: number)
 	local camera = workspace.CurrentCamera
 	local t = os.clock()
+	local light = player:GetAttribute("Ligero")
 	for _, owner in ipairs(Players:GetPlayers()) do
 		local root = owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
 		local humanoid = owner.Character and owner.Character:FindFirstChildOfClass("Humanoid")
 		local far = not root or not humanoid or not camera or (root.Position - camera.CFrame.Position).Magnitude > VIEW_DISTANCE
 		-- En modo ligero solo se ven las tuyas
-		if far or (owner ~= player and player:GetAttribute("Ligero")) then
+		if far or (owner ~= player and light) then
 			if followers[owner] then
 				clear(owner)
 			end
@@ -115,6 +134,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 		refresh(owner, root)
 		-- Las de otros jugadores, si están lejos, se mueven a la mitad de fotogramas
 		local crew = followers[owner]
+		if #crew.pets == 0 then
+			continue
+		end
 		crew.waited = (crew.waited or 0) + dt
 		if owner ~= player and (root.Position - camera.CFrame.Position).Magnitude > 60 and crew.waited < 1 / 28 then
 			continue
@@ -181,4 +203,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 end)
-Players.PlayerRemoving:Connect(clear)
+Players.PlayerRemoving:Connect(function(owner)
+	clear(owner)
+	changed[owner] = nil
+end)

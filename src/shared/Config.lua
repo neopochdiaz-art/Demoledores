@@ -275,7 +275,7 @@ end
 --   tnt = bloques de TNT escondidos en las paredes
 --   style = ladrillo, acero, cristal, piedra u oro
 -- 20 contratos (cada uno dura la mitad que los 10 de antes): el aspecto de cada uno está en
--- BuildingService (LOOKS, por nombre).
+-- Estilos (LOOKS, por nombre).
 Config.Contracts = {
 	{ name = "Cobertizo", floors = 1, width = 3, depth = 3, reward = 15, blockMoney = 2, toughness = 1.5, tnt = 0, style = "ladrillo" },
 	{ name = "Caseta", floors = 1, width = 4, depth = 4, reward = 30, blockMoney = 2, toughness = 2, tnt = 0, style = "ladrillo" },
@@ -558,7 +558,7 @@ function Config.ToolPrice(tool, rebirths: number?): number
 end
 
 -- Cada rebirth cambia el estilo de los edificios. Al acabar la lista, vuelve al principio.
--- Los materiales de cada estilo están en BuildingService (THEMES, con el mismo id).
+-- Los materiales de cada estilo están en Estilos (THEMES, con el mismo id).
 Config.RebirthThemes = {
 	{ id = "neon", name = "NEÓN", color = Color3.fromRGB(110, 235, 255) },
 	{ id = "hielo", name = "HIELO", color = Color3.fromRGB(190, 230, 255) },
@@ -580,7 +580,7 @@ Config.Referral = { Minutes = 5, Eggs = 2, EggPower = 3, MaxRewards = 25 }
 
 -- EDIFICIOS RAROS POR SORPRESA: a veces el contrato sale con otro aspecto, brillos,
 -- un cartel encima y más premio (reward = multiplica la paga del contrato y de cada bloque).
--- floors = plantas de más (el gigante). Lo pinta BuildingService (makeRare).
+-- floors = plantas de más (el gigante). Lo pinta Estilos (makeRare).
 Config.RareBuildings = {
 	Chance = 0.08, -- 8 % de los edificios (nunca el primero de un jugador nuevo)
 	List = {

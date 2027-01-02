@@ -123,14 +123,21 @@ local function watchPrompt(prompt: ProximityPrompt)
 	end)
 end
 
+-- (si algo se quita y se vuelve a poner, no se vigila dos veces)
+local watched = setmetatable({}, { __mode = "k" })
 local function watch(object: Instance)
+	if watched[object] then
+		return
+	end
 	if object:IsA("ProximityPrompt") then
+		watched[object] = true
 		watchPrompt(object)
 	elseif object:IsA("TextBox") then
 		-- Solo el texto gris de ayuda: lo que escribe el jugador no se toca
 		object.AutoLocalize = false
 		object.PlaceholderText = translate(object.PlaceholderText) or object.PlaceholderText
 	elseif object:IsA("TextLabel") or object:IsA("TextButton") then
+		watched[object] = true
 		object.AutoLocalize = false -- lo hacemos aquí, también con números
 		apply(object)
 		object:GetPropertyChangedSignal("Text"):Connect(function()

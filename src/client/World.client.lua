@@ -2,14 +2,18 @@
 	World (cliente): todo lo que se mueve en el paisaje. Coches, peatones, obreros,
 	barcos, globos, pájaros, dirigible y el brazo de la grúa.
 
-	Se crea en la pantalla de cada jugador (no pasa por la red) y todas las piezas
-	se mueven juntas con una sola llamada a BulkMoveTo: muy barato en móvil.
+	Se crea en la pantalla de cada jugador (no pasa por la red) y las piezas que toca
+	mover van juntas en una sola llamada a BulkMoveTo. Lo que está lejos se mueve menos
+	veces por segundo, y lo que queda detrás de la cámara, muy pocas (ver "due"): así el
+	móvil no gasta en lo que no se ve.
+	La gente reacciona: te saluda si te paras cerca y celebra cuando derribas tu edificio.
 	El decorado fijo está en src/server/WorldService.lua.
 
 	Los coches son modelos de ReplicatedStorage.Modelos (cuerpo + 4 ruedas) y la gente
 	son avatares R15 de ReplicatedStorage.Personas. Las dos carpetas están en el sitio.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -40,9 +44,38 @@ local folder = Instance.new("Folder")
 folder.Name = "MundoVivo"
 folder.Parent = workspace
 
--- Piezas que se mueven y su posición en este fotograma
-local parts = {}
-local cframes = {}
+local parts = {} -- todas las piezas móviles, por número
+-- Las que se mueven en ESTE fotograma
+local movedParts, movedCFrames = {}, {}
+local function move(id: number, cf: CFrame)
+	table.insert(movedParts, parts[id])
+	table.insert(movedCFrames, cf)
+end
+
+-- ¿Toca mover esto ahora? Cada grupo (un coche, una persona, un globo...) lleva la cuenta
+-- de su último fotograma. Cerca, siempre; lejos, uno de cada 2 o 3; detrás de la cámara, uno
+-- de cada 10 (su posición se sigue calculando, así que al girarte está en su sitio).
+local NEAR, MIDDLE = 90, 240
+local frame = 0
+local eye, looking = Vector3.zero, Vector3.zAxis -- la cámara en este fotograma
+-- reach = lo que sobresale del centro (el brazo de la grúa mide 52)
+local function due(group, position: Vector3, reach: number?): boolean
+	local offset = position - eye
+	local distance = offset.Magnitude
+	local every = distance < NEAR and 1 or distance < MIDDLE and 2 or 3
+	if smallScreen and distance > NEAR / 2 then
+		every += 1
+	end
+	-- (45 studs de margen: lo grande o pegado a ti puede asomar aunque su centro quede detrás)
+	if distance > 45 + (reach or 0) and offset:Dot(looking) < distance * 0.1 then
+		every = 10
+	end
+	if group.moved and frame - group.moved < every then
+		return false
+	end
+	group.moved = frame
+	return true
+end
 
 -- Crea una pieza móvil y devuelve su número en las listas
 local function moving(size: Vector3, color: Color3, material: Enum.Material?, shape: Enum.PartType?): number
@@ -62,7 +95,6 @@ local function moving(size: Vector3, color: Color3, material: Enum.Material?, sh
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = folder
 	table.insert(parts, p)
-	table.insert(cframes, CFrame.new(0, -100, 0))
 	return #parts
 end
 
@@ -198,13 +230,12 @@ end
 local function updateCars(dt: number, characterPosition: Vector3?)
 	for _, lane in ipairs(lanes) do
 		for i, car in ipairs(lane.cars) do
-			local here = lane.loop.at(car.s, lane.reverse)
 			-- Frena si tiene otro coche o al jugador delante
 			local ahead = lane.cars[i % #lane.cars + 1]
 			local gap = (ahead.s - car.s) % lane.loop.length - (ahead.length + car.length) / 2
 			local target = math.clamp((gap - 6) * 1.5, 0, car.maxSpeed)
-			if characterPosition then
-				local relative = here:PointToObjectSpace(characterPosition)
+			if characterPosition and car.base then
+				local relative = car.base:PointToObjectSpace(characterPosition)
 				local distance = -relative.Z - car.length / 2
 				if math.abs(relative.X) < 4.5 and distance > -2 and distance < 24 then
 					target = math.min(target, math.max(0, (distance - 6) * 1.5))
@@ -214,12 +245,16 @@ local function updateCars(dt: number, characterPosition: Vector3?)
 			car.speed += math.clamp(target - car.speed, -change, change)
 			car.s += car.speed * dt
 			local base = lane.loop.at(car.s, lane.reverse) + Vector3.new(0, 0.15, 0)
+			car.base = base
+			if not due(car, base.Position) then
+				continue
+			end
 			for _, piece in ipairs(car.pieces) do
 				local cf = base * piece.offset
 				if piece.radius then
 					cf *= CFrame.Angles(-car.s / piece.radius, 0, 0) -- la rueda gira lo que avanza
 				end
-				cframes[piece.id] = cf
+				move(piece.id, cf)
 			end
 		end
 	end
@@ -253,7 +288,12 @@ local WALK = Instance.new("Animation")
 WALK.AnimationId = "rbxassetid://913402848"
 local WORK = Instance.new("Animation")
 WORK.AnimationId = "rbxassetid://522635514"
-local ANIMATION_DISTANCE = 170 -- más lejos, la gente no gasta en animarse
+local ANIMATION_DISTANCE = smallScreen and 110 or 170 -- más lejos, la gente no gasta en animarse
+-- Reacciones a lo que haces (las de serie de Roblox)
+local WAVE = Instance.new("Animation")
+WAVE.AnimationId = "rbxassetid://507770239"
+local CHEER = Instance.new("Animation")
+CHEER.AnimationId = "rbxassetid://507770677"
 
 -- Los avatares se reparten por orden: primero salen todos antes de repetir
 local walkers, workers = {}, {}
@@ -279,9 +319,9 @@ local function addPerson(worker: boolean, info)
 	root.Anchored = true
 	character.Parent = folder
 	table.insert(parts, root)
-	table.insert(cframes, root.CFrame)
 	info.id = #parts
 	info.up = CFrame.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	info.humanoid = humanoid
 	info.speed = random:NextNumber(5, 7)
 	info.track = humanoid.Animator:LoadAnimation(info.loop and WALK or WORK)
 	info.track.Looped = true
@@ -354,19 +394,71 @@ end
 addPerson(true, { place = CFrame.lookAlong(Vector3.new(CRANE_X - 1, 0, CRANE_Z - 15.5), Vector3.new(0, 0, -1)) })
 addPerson(true, { place = CFrame.lookAlong(Vector3.new(CRANE_X + 9, 0, CRANE_Z + 13), Vector3.new(0, 0, 1)) })
 
-local TALK_DISTANCE = 45
-local function updatePeople(dt: number, characterPosition: Vector3?)
+-- Se para, te mira y hace un gesto; luego sigue su camino
+local function gesture(person, animation: Animation, target: Vector3, seconds: number)
+	if not folder.Parent then
+		return -- modo ligero: la gente está guardada
+	end
 	local now = os.clock()
-	local eye = workspace.CurrentCamera.CFrame.Position
+	if person.gestureUntil and now < person.gestureUntil then
+		return
+	end
+	person.gestureUntil, person.gestureAt = now + seconds, target
+	person.gestures = person.gestures or {}
+	local track = person.gestures[animation]
+	if not track then
+		track = person.humanoid.Animator:LoadAnimation(animation)
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = false
+		person.gestures[animation] = track
+	end
+	if person.loop then
+		person.track:AdjustWeight(0.01, 0.2) -- quieto: sin mover las piernas
+	end
+	track:Play(0.2)
+	task.delay(seconds, function()
+		track:Stop(0.25)
+		person.track:AdjustWeight(1, 0.25)
+	end)
+end
+
+local GREET_DISTANCE = 14
+local CHEER_DISTANCE = 130
+local TALK_DISTANCE = 45
+local nextGreet = 0
+local function updatePeople(dt: number, characterPosition: Vector3?, standing: boolean)
+	local now = os.clock()
 	for _, person in ipairs(people) do
 		local base
+		local gesturing = person.gestureUntil ~= nil and now < person.gestureUntil
 		if person.loop then
-			person.s += person.speed * dt
+			if not gesturing then
+				person.s += person.speed * dt
+			end
 			base = person.loop.at(person.s, person.reverse) + Vector3.new(0, person.height, 0)
 		else
 			base = person.place
 		end
-		cframes[person.id] = base * person.up
+		local facing = base.LookVector
+		if gesturing then
+			local toward = (person.gestureAt - base.Position) * Vector3.new(1, 0, 1)
+			if toward.Magnitude > 0.5 then
+				facing = toward.Unit
+			end
+		elseif standing and characterPosition and now > nextGreet and now > (person.nextWave or 0)
+			and (characterPosition - base.Position).Magnitude < GREET_DISTANCE then
+			-- Uno cada vez, y cada persona como mucho una vez por minuto: que sea un detalle
+			nextGreet, person.nextWave = now + 6, now + 60
+			gesture(person, WAVE, characterPosition, 2.2)
+		end
+		-- Se gira poco a poco, no de golpe
+		local look = (person.look or facing):Lerp(facing, 1 - math.exp(-9 * dt))
+		person.look = look.Magnitude > 0.05 and look.Unit or facing
+		base = CFrame.lookAlong(base.Position, person.look)
+		person.position = base.Position
+		if due(person, base.Position) then
+			move(person.id, base * person.up)
+		end
 		local animated = (eye - base.Position).Magnitude < ANIMATION_DISTANCE
 		if animated ~= person.animated then
 			person.animated = animated
@@ -387,6 +479,25 @@ local function updatePeople(dt: number, characterPosition: Vector3?)
 		end
 	end
 end
+
+-- Edificio derribado (tuyo): los que están cerca se giran y lo celebran, no todos a la vez.
+-- (El atributo lo pone Effects.client.lua: así no hay otro script escuchando el mismo remoto)
+player:GetAttributeChangedSignal("Derribado"):Connect(function()
+	local center = player:GetAttribute("Derribado")
+	if typeof(center) ~= "Vector3" then
+		return
+	end
+	local count = 0
+	for _, person in ipairs(people) do
+		if person.position and (person.position - center).Magnitude < CHEER_DISTANCE then
+			count += 1
+			task.delay(random:NextNumber(0.2, 1.2), gesture, person, CHEER, center, 3)
+			if count >= (smallScreen and 5 or 12) then
+				break
+			end
+		end
+	end
+end)
 
 ---------------------------------------------------------------------------
 -- Cielo: pájaros y dirigible
@@ -413,12 +524,15 @@ local function updateBirds(now: number)
 		local angle = bird.angle + now * bird.speed
 		local position = bird.center
 			+ Vector3.new(math.cos(angle) * bird.radius, math.sin(now * 0.7 + bird.phase) * 3, math.sin(angle) * bird.radius)
+		if not due(bird, position) then
+			continue
+		end
 		local forward = Vector3.new(-math.sin(angle), 0, math.cos(angle)) * math.sign(bird.speed)
 		local cf = CFrame.lookAlong(position, forward)
 		local flap = math.sin(now * 9 + bird.phase) * 0.7
-		cframes[bird.body] = cf
+		move(bird.body, cf)
 		for k, direction in ipairs({ 1, -1 }) do
-			cframes[bird.wings[k]] = cf * CFrame.Angles(0, 0, flap * direction) * CFrame.new(direction * 1.3, 0, 0)
+			move(bird.wings[k], cf * CFrame.Angles(0, 0, flap * direction) * CFrame.new(direction * 1.3, 0, 0))
 		end
 	end
 end
@@ -431,7 +545,8 @@ do
 		table.insert(blimp, { id = id, offset = CFrame.new(offset) })
 		return parts[id]
 	end
-	local balloon = add(Vector3.new(17, 17, 46), Vector3.zero, Color3.fromRGB(250, 190, 40))
+	-- Ni el dirigible ni los globos son dorados: el dorado en movimiento es solo de la META
+	local balloon = add(Vector3.new(17, 17, 46), Vector3.zero, Color3.fromRGB(236, 240, 246))
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = balloon
@@ -459,9 +574,12 @@ end
 local function updateBlimp(now: number)
 	local angle = now * 0.035 - 1.9
 	local position = Vector3.new(math.cos(angle) * 230, 135 + math.sin(now * 0.4) * 2, math.sin(angle) * 230)
+	if not due(blimp, position) then
+		return
+	end
 	local cf = CFrame.lookAlong(position, Vector3.new(-math.sin(angle), 0, math.cos(angle)))
 	for _, piece in ipairs(blimp) do
-		cframes[piece.id] = cf * piece.offset
+		move(piece.id, cf * piece.offset)
 	end
 end
 
@@ -469,16 +587,16 @@ end
 -- Parte de arriba de la grúa: gira despacio por encima de la obra
 ---------------------------------------------------------------------------
 
-local YELLOW = Color3.fromRGB(250, 190, 40)
+local ARM = world:GetAttribute("CraneColor") or Color3.fromRGB(226, 142, 74) -- igual que la torre (WorldService)
 local crane = {}
 for _, piece in ipairs({
 	{ Vector3.new(4.5, 1, 4.5), CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 65) },
 	{ Vector3.new(2.6, 3.6, 3), CFrame.new(2.4, 2.4, -1.5), GLASS }, -- cabina
-	{ Vector3.new(1, 12, 1), CFrame.new(0, 7, 0), YELLOW }, -- torreta
-	{ Vector3.new(0.6, 0.6, 52), CFrame.new(-1, 2, -26), YELLOW }, -- brazo
-	{ Vector3.new(0.6, 0.6, 52), CFrame.new(1, 2, -26), YELLOW },
-	{ Vector3.new(0.5, 0.5, 50), CFrame.new(0, 4, -25), YELLOW },
-	{ Vector3.new(2.4, 0.7, 18), CFrame.new(0, 2, 9), YELLOW }, -- contrabrazo
+	{ Vector3.new(1, 12, 1), CFrame.new(0, 7, 0), ARM }, -- torreta
+	{ Vector3.new(0.6, 0.6, 52), CFrame.new(-1, 2, -26), ARM }, -- brazo
+	{ Vector3.new(0.6, 0.6, 52), CFrame.new(1, 2, -26), ARM },
+	{ Vector3.new(0.5, 0.5, 50), CFrame.new(0, 4, -25), ARM },
+	{ Vector3.new(2.4, 0.7, 18), CFrame.new(0, 2, 9), ARM }, -- contrabrazo
 	{ Vector3.new(5, 5, 4), CFrame.new(0, 0, 16), Color3.fromRGB(130, 130, 130), M.Concrete }, -- contrapeso
 	{ Vector3.new(0.2, 0.2, 41), CFrame.lookAt(Vector3.new(0, 13, 0), Vector3.new(0, 4, -40)) * CFrame.new(0, 0, -20.5), BLACK },
 	{ Vector3.new(0.2, 0.2, 18.6), CFrame.lookAt(Vector3.new(0, 13, 0), Vector3.new(0, 2.5, 15)) * CFrame.new(0, 0, -9.2), BLACK },
@@ -491,13 +609,45 @@ local load = moving(Vector3.new(1.4, 1.4, 10), Color3.fromRGB(190, 70, 50), M.Me
 local function updateCrane(now: number)
 	-- Va y viene por encima de la obra
 	local top = CFrame.new(CRANE_TOP) * CFrame.Angles(0, math.rad(90) + math.sin(now * 0.12) * 1.2, 0)
+	if not due(crane, CRANE_TOP, 55) then
+		return
+	end
 	for _, piece in ipairs(crane) do
-		cframes[piece.id] = top * piece.offset
+		move(piece.id, top * piece.offset)
 	end
 	local trolley = top * CFrame.new(0, 1.7, -30 + math.sin(now * 0.2) * 12)
 	local hang = trolley * CFrame.Angles(math.sin(now * 1.1) * 0.06, 0, math.cos(now * 0.9) * 0.06)
-	cframes[cable] = hang * CFrame.new(0, -6, 0)
-	cframes[load] = hang * CFrame.new(0, -12.5, 0) * CFrame.Angles(0, now * 0.3, 0)
+	move(cable, hang * CFrame.new(0, -6, 0))
+	move(load, hang * CFrame.new(0, -12.5, 0) * CFrame.Angles(0, now * 0.3, 0))
+end
+
+-- La pesa gigante del gimnasio (GymService le pone la etiqueta) se balancea de su cable
+local hanging = {}
+local function hang(pivot: Instance)
+	if pivot:IsA("BasePart") then
+		table.insert(parts, pivot)
+		table.insert(hanging, { id = #parts, part = pivot, home = pivot:GetAttribute("Reposo") or pivot.CFrame })
+	end
+end
+for _, pivot in ipairs(CollectionService:GetTagged("Balanceo")) do
+	hang(pivot)
+end
+CollectionService:GetInstanceAddedSignal("Balanceo"):Connect(hang)
+CollectionService:GetInstanceRemovedSignal("Balanceo"):Connect(function(pivot)
+	for i = #hanging, 1, -1 do
+		if hanging[i].part == pivot then
+			table.remove(hanging, i)
+		end
+	end
+end)
+
+local function updateHanging(now: number)
+	for _, item in ipairs(hanging) do
+		if due(item, item.home.Position) then
+			local t = 0.5 - 0.5 * math.cos(now * math.pi / 4) -- 4 s de ida y 4 de vuelta
+			move(item.id, item.home * CFrame.Angles(math.rad(6) * t, math.rad(40) * t, 0))
+		end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -515,7 +665,7 @@ local function addFloater(pieces, place)
 end
 
 local WHITE = Color3.fromRGB(245, 243, 238)
-for i, color in ipairs({ Color3.fromRGB(205, 60, 50), Color3.fromRGB(45, 110, 180), Color3.fromRGB(240, 170, 50), Color3.fromRGB(60, 150, 110) }) do
+for i, color in ipairs({ Color3.fromRGB(205, 60, 50), Color3.fromRGB(45, 110, 180), Color3.fromRGB(230, 135, 85), Color3.fromRGB(60, 150, 110) }) do
 	addFloater({
 		{ Vector3.new(6, 2.6, 18), CFrame.new(0, 0.6, 0), color },
 		{ Vector3.new(4, 2.2, 5), CFrame.new(0, 0.8, -10) * CFrame.Angles(0, math.rad(45), 0), color },
@@ -531,7 +681,7 @@ for i, color in ipairs({ Color3.fromRGB(205, 60, 50), Color3.fromRGB(45, 110, 18
 		return CFrame.lookAlong(Vector3.new(x, SEA_LEVEL + math.sin(now + i) * 0.4, SEA_Z + 100 + i * 45), Vector3.new(direction, 0, 0)) * rock
 	end)
 end
-for i, color in ipairs({ Color3.fromRGB(235, 70, 60), Color3.fromRGB(70, 150, 230), Color3.fromRGB(250, 190, 50), Color3.fromRGB(150, 90, 200) }) do
+for i, color in ipairs({ Color3.fromRGB(235, 70, 60), Color3.fromRGB(70, 150, 230), Color3.fromRGB(240, 130, 90), Color3.fromRGB(150, 90, 200) }) do
 	addFloater({
 		{ Vector3.new(26, 26, 26), CFrame.new(0, 0, 0), color, M.Fabric, Enum.PartType.Ball },
 		{ Vector3.new(5, 26.4, 26.4), CFrame.Angles(0, 0, math.rad(90)), WHITE, M.Fabric, Enum.PartType.Cylinder },
@@ -548,8 +698,10 @@ end
 local function updateFloaters(now: number)
 	for _, floater in ipairs(floaters) do
 		local cf = floater.place(now)
-		for k, id in ipairs(floater.ids) do
-			cframes[id] = cf * floater.offsets[k]
+		if due(floater, cf.Position) then
+			for k, id in ipairs(floater.ids) do
+				move(id, cf * floater.offsets[k])
+			end
 		end
 	end
 end
@@ -560,14 +712,25 @@ local clock = 0
 RunService.PreRender:Connect(function(dt)
 	dt = math.min(dt, 0.1) -- si el juego da un tirón, nadie pega un salto
 	clock += dt
+	frame += 1
+	local view = workspace.CurrentCamera.CFrame
+	eye, looking = view.Position, view.LookVector
+	table.clear(movedParts)
+	table.clear(movedCFrames)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local characterPosition = root and root.Position
-	updateCars(dt, characterPosition)
-	updatePeople(dt, characterPosition)
-	updateBirds(clock)
-	updateBlimp(clock)
-	updateCrane(clock)
-	updateFloaters(clock)
-	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	updateHanging(clock)
+	-- En modo ligero (Progress.client.lua) MundoVivo está fuera del juego: no hay nada que mover
+	if folder.Parent then
+		updateCars(dt, characterPosition)
+		updatePeople(dt, characterPosition, root ~= nil and root.AssemblyLinearVelocity.Magnitude < 3)
+		updateBirds(clock)
+		updateBlimp(clock)
+		updateCrane(clock)
+		updateFloaters(clock)
+	end
+	if #movedParts > 0 then
+		workspace:BulkMoveTo(movedParts, movedCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end)

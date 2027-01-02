@@ -277,8 +277,9 @@ local function crane(x: number, z: number)
 	local big = barbell(pivot.CFrame * CFrame.new(0, -cableLength - 2.2, 0), 9, 4.2, RGB(220, 40, 50), 2)
 	big.Name = "PesaGigante"
 	weld(pivot, big)
-	-- Que se balancee
-	TweenService:Create(pivot, TweenInfo.new(4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { CFrame = pivot.CFrame * CFrame.Angles(math.rad(6), math.rad(40), 0) }):Play()
+	-- La balancea cada jugador en su pantalla (World.client.lua): desde aquí iría por la red sin parar
+	pivot:SetAttribute("Reposo", pivot.CFrame)
+	CollectionService:AddTag(pivot, "Balanceo")
 end
 
 -- Estantería con mancuernas de colores

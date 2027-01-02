@@ -36,7 +36,7 @@ gui.Parent = player:WaitForChild("PlayerGui")
 Ui.fit(gui)
 
 -- Invitación: una ventanita en el centro, arriba
-local card = Ui.panel(gui, Ui.Colors.blue, 18, {
+local card = Ui.panel(gui, Ui.calm(Ui.Role.info), 18, {
 	AnchorPoint = Vector2.new(0.5, 0),
 	Size = UDim2.fromOffset(420, 150),
 	Position = UDim2.new(0.5, 0, 0, Ui.isTouch and 120 or 150),
@@ -49,13 +49,13 @@ local function closeCard()
 	card.Visible = false
 	inviter = nil
 end
-Ui.button(card, "¡VAMOS!", Ui.Colors.green, { Size = UDim2.fromOffset(186, 62), Position = UDim2.fromOffset(16, 78) }, function()
+Ui.button(card, "¡VAMOS!", Ui.Role.action, { Size = UDim2.fromOffset(186, 62), Position = UDim2.fromOffset(16, 78) }, function()
 	if inviter then
 		crewRemote:FireServer("accept", inviter)
 	end
 	closeCard()
 end)
-Ui.button(card, "NO", Ui.Colors.red, { Size = UDim2.fromOffset(186, 62), Position = UDim2.fromOffset(218, 78) }, closeCard)
+Ui.button(card, "NO", Ui.Role.danger, { Size = UDim2.fromOffset(186, 62), Position = UDim2.fromOffset(218, 78) }, closeCard)
 
 crewRemote.OnClientEvent:Connect(function(action, from)
 	if action == "invite" and typeof(from) == "Instance" then
@@ -75,7 +75,7 @@ crewRemote.OnClientEvent:Connect(function(action, from)
 end)
 
 -- Mientras ayudas: abajo, encima de la barra de estamina
-local helping = Ui.panel(gui, Ui.Colors.blue, 14, {
+local helping = Ui.panel(gui, Ui.calm(Ui.Role.info), 14, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Size = UDim2.fromOffset(340, 46),
 	Position = UDim2.new(0.5, 12, 1, -142),
@@ -83,7 +83,7 @@ local helping = Ui.panel(gui, Ui.Colors.blue, 14, {
 })
 Ui.outline(helping, 3)
 local helpingText = Ui.text(helping, "", { Size = UDim2.new(1, -130, 1, -8), Position = UDim2.fromOffset(10, 4) })
-Ui.button(helping, "VOLVER", Ui.Colors.orange, { Size = UDim2.fromOffset(110, 40), Position = UDim2.new(1, -116, 0, 2) }, function()
+Ui.button(helping, "VOLVER", Ui.Role.action, { Size = UDim2.fromOffset(110, 40), Position = UDim2.new(1, -116, 0, 2) }, function()
 	crewRemote:FireServer("leave")
 	Remotes.Teleport:FireServer("plot")
 end)

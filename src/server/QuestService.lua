@@ -202,6 +202,22 @@ local function sync(player: Player)
 	player:SetAttribute("QuestsReset", (quests.day + 1) * 86400)
 end
 
+-- El progreso normal se enseña como mucho una vez por segundo: cada golpe suma en dos o
+-- tres misiones, y volver a escribir toda la lista cada vez la mandaba por la red sin parar
+local queued = {} -- queued[player] = true: ya hay un sync en camino
+local function syncSoon(player: Player)
+	if queued[player] then
+		return
+	end
+	queued[player] = true
+	task.delay(1, function()
+		queued[player] = nil
+		if player.Parent == Players then
+			sync(player)
+		end
+	end)
+end
+
 local function onEvent(player: Player, kind: string, amount: number)
 	if player.Parent ~= Players then
 		return
@@ -210,7 +226,7 @@ local function onEvent(player: Player, kind: string, amount: number)
 	if not quests then
 		return
 	end
-	local changed = false
+	local changed, finished = false, false
 	for _, q in ipairs(quests.list) do
 		local quest = byId[q.id]
 		if not q.done and quest.event == kind then
@@ -218,6 +234,7 @@ local function onEvent(player: Player, kind: string, amount: number)
 			changed = true
 			if q.progress >= q.goal then
 				q.done = true
+				finished = true
 				q.doneAt = os.time()
 				-- Premio: dinero (con el multiplicador de rebirths) y explosivos
 				local paid = DataService.AddMoney(player, q.reward)
@@ -237,8 +254,10 @@ local function onEvent(player: Player, kind: string, amount: number)
 			end
 		end
 	end
-	if changed then
-		sync(player)
+	if finished then
+		sync(player) -- cumplida: que se vea ya
+	elseif changed then
+		syncSoon(player)
 	end
 end
 

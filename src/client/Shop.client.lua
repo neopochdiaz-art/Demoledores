@@ -41,42 +41,35 @@ local list = Ui.grid(window.body, Vector2.new(194, 232), 10, { Size = UDim2.new(
 ------------------------------------------------------------------
 
 local cards = {} -- [hammerId] = { cfg, button, edge }
-local previews = ReplicatedStorage:WaitForChild("MazosVista", 60)
+ReplicatedStorage:WaitForChild("MazosVista", 60)
 
--- Foto 3D del mazo dentro de la tarjeta
-local function preview(parent, cfg)
-	local viewport = Ui.new("ViewportFrame", parent, {
-		Size = UDim2.new(1, -12, 0, 112),
-		Position = UDim2.fromOffset(6, 6),
-		BackgroundTransparency = 1,
-		Ambient = Color3.fromRGB(170, 170, 180),
-		LightColor = Color3.fromRGB(255, 245, 230),
-		LightDirection = Vector3.new(-1, -1, -0.6),
-	})
-	local source = previews and previews:FindFirstChild(cfg.id)
-	if not source then
+-- Las fotos 3D de los mazos son muchas piezas: se hacen la primera vez que se abre el catálogo,
+-- unas pocas por fotograma, y no al entrar al juego
+local taking = false
+local function takePhotos()
+	if taking then
 		return
 	end
-	local model = source:Clone()
-	-- Tumbado en diagonal, como en las tiendas de los simuladores
-	model:PivotTo(CFrame.Angles(0, 0, math.rad(-38)) * CFrame.Angles(0, math.rad(58), 0))
-	model.Parent = viewport
-	local center, size = model:GetBoundingBox()
-	local distance = math.max(size.X, size.Y, size.Z) * 1.42
-	local middle = center.Position + Vector3.new(0, 0.25, 0)
-	viewport.CurrentCamera = Ui.new("Camera", viewport, { FieldOfView = 40, CFrame = CFrame.lookAt(middle + Vector3.new(0, 0.3, distance), middle) })
-end
-
-local function ownedSet()
-	local owned = {}
-	for id in string.gmatch(player:GetAttribute("OwnedTools") or "", "[^,]+") do
-		owned[id] = true
-	end
-	return owned
+	taking = true
+	task.spawn(function()
+		local made = 0
+		for _, cfg in ipairs(Config.HammersByPower) do
+			local card = cards[cfg.id]
+			if card and not card.done then
+				card.done = Ui.hammerPhoto(card.photo, cfg.id)
+				made += 1
+				if made % 4 == 0 then
+					task.wait()
+				end
+			end
+		end
+		taking = false
+	end)
 end
 
 local function refresh()
-	local owned = ownedSet()
+	local owned = Ui.readSet("OwnedTools")
+	local goal = Config.NextHammer(player:GetAttribute("OwnedTools")) -- el mismo que dice el objetivo del Hud
 	local carried = player:GetAttribute("MazoPuesto")
 	local money = player:GetAttribute("Money") or 0
 	local rebirths = player:GetAttribute("Rebirths") or 0
@@ -84,21 +77,23 @@ local function refresh()
 	for id, card in pairs(cards) do
 		local cfg = card.cfg
 		if carried == id then
-			card.button.set("LO LLEVAS", Ui.Colors.dark)
+			card.button.set("LO LLEVAS", Ui.Role.quiet)
 		elseif owned[id] then
-			card.button.set("LLEVAR", Ui.Colors.blue)
+			card.button.set("LLEVAR", Ui.Role.info)
 		elseif cfg.vip then
 			card.button.set("⭐ PASE VIP", Ui.Colors.orange)
 		elseif cfg.gift then
-			card.button.set("🎁 10 MIN", Ui.Colors.pink)
+			card.button.set("🎁 10 MIN", Ui.Role.off)
 		elseif cfg.rebirths > rebirths then
-			card.button.set("🔒 " .. cfg.rebirths .. " REBIRTH" .. (cfg.rebirths == 1 and "" or "S"), Ui.Colors.grey)
+			card.button.set("🔒 " .. cfg.rebirths .. " REBIRTH" .. (cfg.rebirths == 1 and "" or "S"), Ui.Role.off)
 		else
 			local price = Config.ToolPrice(cfg, rebirths)
-			card.button.set(Ui.short(price) .. " $", money >= price and Ui.Colors.green or Ui.Colors.red)
+			card.button.set(Ui.short(price) .. " $", Ui.buyColor(money >= price))
 		end
-		card.edge.Color = carried == id and Ui.Colors.green or Ui.OUTLINE
-		card.edge.Thickness = carried == id and 5 or 3
+		-- Verde, el que llevas; dorado, el siguiente que te conviene (solo uno)
+		local special = carried == id and Ui.Colors.green or cfg == goal and Ui.Role.goal
+		card.edge.Color = special or Ui.OUTLINE
+		card.edge.Thickness = special and 5 or 3
 	end
 end
 
@@ -109,7 +104,7 @@ local function buy(cfg)
 	end
 	buying = true
 	pcall(function()
-		if ownedSet()[cfg.id] then
+		if Ui.readSet("OwnedTools")[cfg.id] then
 			Remotes:WaitForChild("EquipTool"):InvokeServer(cfg.id)
 		elseif cfg.vip then
 			for _, pass in ipairs(Config.GamePasses) do
@@ -133,14 +128,14 @@ for order, cfg in ipairs(Config.HammersByPower) do
 	if cfg.vip and not vipOn then
 		continue
 	end
-	local card = Ui.panel(list, cfg.vip and Color3.fromRGB(230, 170, 40) or cfg.rebirths > 0 and Color3.fromRGB(140, 84, 220) or Color3.fromRGB(96, 150, 235), 14, { LayoutOrder = order })
+	local card = Ui.panel(list, cfg.vip and Ui.calm(Color3.fromRGB(230, 170, 40)) or cfg.rebirths > 0 and Ui.Card.special or Ui.Card.normal, 14, { LayoutOrder = order })
 	local edge = Ui.outline(card, 3)
-	preview(card, cfg)
 	Ui.text(card, cfg.name, { Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 118), Font = Ui.TITLE })
 	Ui.text(card, "💥 " .. cfg.damage .. "   ⭕ " .. cfg.radius, { Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 146), TextColor3 = Color3.fromRGB(255, 240, 150) })
 	cards[cfg.id] = {
 		cfg = cfg,
 		edge = edge,
+		photo = Ui.new("ViewportFrame", card, { Size = UDim2.new(1, -12, 0, 112), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1 }),
 		button = Ui.button(card, "", Ui.Colors.green, { Size = UDim2.new(1, -16, 0, 46), Position = UDim2.new(0, 8, 1, -54) }, function()
 			buy(cfg)
 		end),
@@ -235,8 +230,8 @@ if #activePasses + #activeProducts > 0 then
 	end
 	-- Tarjeta de un pase o de un producto. bought() = si ya lo tiene
 	local function robuxCard(parent, entry, order: number, color: Color3, infoType: Enum.InfoType, bought: () -> boolean, onBuy: () -> ())
-		local card = Ui.panel(parent, color, 16, { LayoutOrder = order })
-		Ui.outline(card, 4, Ui.Colors.yellow)
+		local card = Ui.panel(parent, Ui.calm(color), 16, { LayoutOrder = order })
+		Ui.outline(card, 4)
 		local icon = Ui.text(card, entry.icon, { Size = UDim2.new(1, 0, 0, 58), Position = UDim2.fromOffset(0, 6) })
 		Ui.text(card, entry.name, { Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 66), Font = Ui.TITLE })
 		Ui.text(card, entry.text, { Size = UDim2.new(1, -24, 0, 50), Position = UDim2.fromOffset(12, 96), TextWrapped = true })
@@ -244,7 +239,7 @@ if #activePasses + #activeProducts > 0 then
 		local button
 		button = Ui.button(card, price, Ui.Colors.green, { Size = UDim2.new(1, -20, 0, 48), Position = UDim2.new(0, 10, 1, -56) }, function()
 			if entry.id == 0 then
-				button.set("VISTA PREVIA", Ui.Colors.grey) -- en Studio, sin id: no se compra
+				button.set("VISTA PREVIA", Ui.Role.off) -- en Studio, sin id: no se compra
 				task.delay(1.2, function()
 					button.set(price, Ui.Colors.green)
 				end)
@@ -254,7 +249,7 @@ if #activePasses + #activeProducts > 0 then
 		end)
 		local function show()
 			local has = bought()
-			button.set(has and "TUYO" or price, has and Ui.Colors.dark or Ui.Colors.green)
+			button.set(has and "TUYO" or price, has and Ui.Role.quiet or Ui.Role.action)
 		end
 		show()
 		if entry.id ~= 0 then
@@ -306,7 +301,7 @@ if #activePasses + #activeProducts > 0 then
 			end
 			table.insert(shows, hide)
 			if product.eggs then
-				Ui.button(card, "PREMIOS", Ui.Colors.purple, { Size = UDim2.fromOffset(92, 34), Position = UDim2.new(1, -100, 0, 8) }, function()
+				Ui.button(card, "PREMIOS", Ui.Role.info, { Size = UDim2.fromOffset(92, 34), Position = UDim2.new(1, -100, 0, 8) }, function()
 					showPrizes(product)
 				end)
 			end
@@ -344,10 +339,11 @@ end
 
 function window.onOpen()
 	refresh()
-	-- Baja hasta el siguiente mazo que puedes comprar
-	local owned = ownedSet()
+	-- Baja hasta el siguiente mazo que te conviene (el del borde dorado)
+	takePhotos()
+	local goal = Config.NextHammer(player:GetAttribute("OwnedTools"))
 	for order, cfg in ipairs(Config.HammersByPower) do
-		if not owned[cfg.id] and cfg.rebirths == 0 and not cfg.vip and not cfg.gift then
+		if cfg == goal then
 			list.CanvasPosition = Vector2.new(0, math.max(0, math.floor((order - 1) / 4) - 1) * 242)
 			break
 		end
@@ -358,11 +354,15 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		window.open()
 	end
 end)
-player.AttributeChanged:Connect(function(name)
-	if window.gui.Enabled and (name == "Money" or name == "OwnedTools" or name == "MazoPuesto" or name == "Rebirths") then
+-- Con el AUTO o los obreros el dinero cambia muchas veces por segundo: se juntan los cambios
+local refreshSoon = Ui.throttle(0.15, function()
+	if window.gui.Enabled then
 		refresh()
 	end
 end)
+for _, name in ipairs({ "Money", "OwnedTools", "MazoPuesto", "Rebirths" }) do
+	player:GetAttributeChangedSignal(name):Connect(refreshSoon)
+end
 -- OFERTA DE BIENVENIDA (pack de inicio), para principiantes: sale sola a los
 -- Config.StarterOfferMinutes de entrar, una vez al día, hasta comprarla o hacer un rebirth.
 -- Nunca en una cinemática ni con una ventana abierta. Se cierra con la X y sigue en los
@@ -404,7 +404,7 @@ local function showStarterOffer(product)
 		gui:Destroy()
 	end
 	Ui.button(card, "X", Ui.Colors.red, { Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -54, 0, 8) }, close)
-	Ui.button(card, "PREMIOS", Ui.Colors.purple, { Size = UDim2.fromOffset(104, 34), Position = UDim2.new(1, -166, 0, 12) }, function()
+	Ui.button(card, "PREMIOS", Ui.Role.info, { Size = UDim2.fromOffset(104, 34), Position = UDim2.new(1, -166, 0, 12) }, function()
 		showPrizes(product)
 	end)
 	local buy = Ui.button(card, "\u{E002} " .. product.price, Ui.Colors.green, { Size = UDim2.new(1, -150, 0, 50), Position = UDim2.new(0, 16, 1, -62) }, function()

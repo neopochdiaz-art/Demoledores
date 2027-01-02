@@ -7,7 +7,6 @@
 ]]
 
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 
 local Pets = require(script.Parent.Pets)
 local PetModels = require(script.Parent.PetModels)
@@ -16,13 +15,9 @@ local Ui = require(script.Parent.Ui)
 local EggPanel = {}
 local player = Players.LocalPlayer
 
-local function found(id: string): boolean
-	return string.find("," .. (player:GetAttribute("MascotasVistas") or "") .. ",", "," .. id .. ",", 1, true) ~= nil
-end
-
 -- Crea la ficha. Devuelve { frame, show(egg, subtítulo), egg }. Debajo quedan 58 px para botones
 function EggPanel.new(parent: Instance, props)
-	local frame = Ui.panel(parent, Color3.fromRGB(88, 98, 184), 14, props)
+	local frame = Ui.panel(parent, Ui.Card.row, 14, props)
 	Ui.outline(frame, 3)
 	local name = Ui.text(frame, "", { Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 8), Font = Ui.TITLE })
 	local subtitle = Ui.text(frame, "", { Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 38), TextColor3 = Ui.Colors.yellow })
@@ -63,10 +58,11 @@ function EggPanel.new(parent: Instance, props)
 		end
 		local luck = Pets.PlayerLuck(player)
 		local chances = Pets.Chances(egg, luck)
+		local found = Ui.readSet("MascotasVistas")
 		for i, entry in ipairs(egg.pets) do
 			local row, cfg = rows[i], Pets.Get(entry[1])
 			local rarity = Pets.Rarities[cfg.rarity]
-			local known = found(cfg.id)
+			local known = found[cfg.id] == true
 			local key = cfg.id .. tostring(known)
 			if row.key ~= key then
 				row.key = key
@@ -77,12 +73,11 @@ function EggPanel.new(parent: Instance, props)
 			row.rarity.TextColor3 = rarity.color
 			row.edge.Color = rarity.color
 			row.chance.Text = Ui.percent(chances[i])
-			row.chance.TextColor3 = chances[i] > entry[2] and Color3.fromRGB(130, 255, 120) or Color3.new(1, 1, 1)
+			row.chance.TextColor3 = chances[i] > entry[2] and Ui.Ink.good or Color3.new(1, 1, 1)
 		end
 	end
-	RunService.RenderStepped:Connect(function()
-		local gui = frame:FindFirstAncestorOfClass("ScreenGui")
-		if model and frame.Visible and gui and gui.Enabled then
+	Ui.whileShown(frame, function()
+		if model then
 			model:PivotTo(CFrame.Angles(0, os.clock() * 0.9, math.sin(os.clock() * 2) * 0.06))
 		end
 	end)

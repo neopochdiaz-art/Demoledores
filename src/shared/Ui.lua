@@ -4,7 +4,9 @@
 	Las ventanas se cierran unas a otras con el atributo "Ventana" del jugador.
 ]]
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
@@ -33,6 +35,39 @@ Ui.Colors = {
 	grey = C(128, 134, 160),
 	dark = C(50, 52, 96),
 }
+-- PAPELES DE COLOR: el color dice qué es cada cosa, y es siempre el mismo en todo el juego.
+-- Así el ojo va solo a lo importante (idea de los guiones de color de Pixar: si todo brilla,
+-- no destaca nada). Lo nuevo se pinta con estos, no con Ui.Colors a mano.
+Ui.Role = {
+	action = Ui.Colors.green, -- lo puedes pulsar y es lo que has venido a hacer: comprar, coger, abrir
+	goal = Ui.Colors.yellow, -- tu siguiente paso, y el dinero. EN MOVIMIENTO, solo uno a la vez (Ui.focus)
+	danger = Ui.Colors.red, -- cerrar, borrar, despedir
+	info = Ui.Colors.blue, -- información, y botones que ayudan pero no son lo principal
+	off = C(104, 108, 138), -- ahora no se puede: no te llega el dinero o está cerrado
+	quiet = Ui.Colors.dark, -- secundario, o ya hecho
+	done = C(70, 150, 90), -- conseguido
+	selected = WHITE, -- borde de la tarjeta que estás mirando
+}
+-- Letras sobre fondo oscuro
+Ui.Ink = {
+	good = C(150, 255, 130), -- lo que ganas, o un precio que puedes pagar
+	soft = C(214, 220, 255), -- explicaciones
+	off = C(168, 174, 206), -- un precio al que aún no llegas, o cerrado
+}
+-- Fondos de fila y de tarjeta: tranquilos, para que destaquen la foto y el botón
+Ui.Card = {
+	row = C(88, 98, 184),
+	normal = C(82, 114, 180),
+	special = C(114, 84, 172), -- lo que pide rebirths
+}
+-- El mismo color, más apagado: para lo que está siempre a la vista y no debe llamar
+function Ui.calm(color: Color3): Color3
+	return color:Lerp(Ui.Colors.dark, 0.3)
+end
+-- Botón de comprar: verde si te llega, apagado si no
+function Ui.buyColor(can: boolean): Color3
+	return can and Ui.Role.action or Ui.Role.off
+end
 Ui.isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 function Ui.new(class: string, parent: Instance?, props)
@@ -44,12 +79,109 @@ function Ui.new(class: string, parent: Instance?, props)
 	return item
 end
 
+------------------------------------------------------------------
+-- Trabajar solo cuando hace falta
+------------------------------------------------------------------
+
+-- Junta muchos avisos seguidos en una sola llamada a fn: como mucho una cada "seconds". El
+-- último aviso SIEMPRE acaba en una llamada, así que nada se queda con el dato viejo
+function Ui.throttle(seconds: number, fn: () -> ()): () -> ()
+	local waiting, last = false, -math.huge
+	local function run()
+		waiting = false
+		last = os.clock()
+		fn()
+	end
+	return function()
+		if waiting then
+			return
+		end
+		waiting = true
+		local left = last + seconds - os.clock()
+		if left > 0 then
+			task.delay(left, run)
+		else
+			task.defer(run)
+		end
+	end
+end
+
+-- Llama a step en cada fotograma, pero solo mientras "object" se ve (él, todo lo que lo contiene
+-- y su ScreenGui). Con la ventana cerrada no queda nada corriendo.
+-- El objeto ya tiene que estar dentro de su ScreenGui
+function Ui.whileShown(object: GuiObject, step: (number) -> ())
+	local connection: RBXScriptConnection? = nil
+	local chain = {} -- { objeto, propiedad que lo esconde }
+	local function check()
+		local shown = true
+		for _, link in ipairs(chain) do
+			shown = shown and link[1][link[2]]
+		end
+		if shown and not connection then
+			connection = RunService.RenderStepped:Connect(step)
+		elseif not shown and connection then
+			connection:Disconnect()
+			connection = nil
+		end
+	end
+	local item: Instance? = object
+	while item do
+		local property = item:IsA("LayerCollector") and "Enabled" or item:IsA("GuiObject") and "Visible"
+		if property then
+			table.insert(chain, { item, property })
+			item:GetPropertyChangedSignal(property):Connect(check)
+		end
+		if property == "Enabled" then
+			break
+		end
+		item = item.Parent
+	end
+	check()
+end
+
+-- Atributos del jugador que llegan como texto. Se guarda lo leído: mientras el texto no cambie
+-- se devuelve la misma tabla, así que quien la recibe NO debe modificarla
+local jsonRead, setRead = {}, {} -- [atributo] = { texto, tabla }
+function Ui.readJson(name: string)
+	local text = player:GetAttribute(name) or "{}"
+	local saved = jsonRead[name]
+	if not saved or saved[1] ~= text then
+		local ok, data = pcall(HttpService.JSONDecode, HttpService, text)
+		saved = { text, ok and type(data) == "table" and data or {} }
+		jsonRead[name] = saved
+	end
+	return saved[2]
+end
+-- "a,b,c" → { a = true, b = true, c = true }
+function Ui.readSet(name: string): { [string]: boolean }
+	local text = player:GetAttribute(name) or ""
+	local saved = setRead[name]
+	if not saved or saved[1] ~= text then
+		local set = {}
+		for id in string.gmatch(text, "[^,]+") do
+			set[id] = true
+		end
+		saved = { text, set }
+		setRead[name] = saved
+	end
+	return saved[2]
+end
+
+------------------------------------------------------------------
+-- Piezas
+------------------------------------------------------------------
+
 function Ui.round(frame: GuiObject, radius: number)
 	return Ui.new("UICorner", frame, { CornerRadius = UDim.new(0, radius) })
 end
 
 function Ui.outline(frame: GuiObject, thickness: number?, color: Color3?)
 	return Ui.new("UIStroke", frame, { Thickness = thickness or 3, Color = color or Ui.OUTLINE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+-- Degradado de panel o de botón: claro arriba y oscuro abajo
+function Ui.paint(gradient: UIGradient, color: Color3)
+	gradient.Color = ColorSequence.new(color:Lerp(WHITE, 0.12), color:Lerp(BLACK, 0.18))
 end
 
 -- Panel con degradado: claro arriba y oscuro abajo
@@ -59,7 +191,8 @@ function Ui.panel(parent: Instance?, color: Color3, radius: number, props): (Fra
 		frame[k] = v
 	end
 	Ui.round(frame, radius)
-	local gradient = Ui.new("UIGradient", frame, { Rotation = 90, Color = ColorSequence.new(color:Lerp(WHITE, 0.12), color:Lerp(BLACK, 0.18)) })
+	local gradient = Ui.new("UIGradient", frame, { Rotation = 90 })
+	Ui.paint(gradient, color)
 	frame.Parent = parent
 	return frame, gradient
 end
@@ -94,13 +227,17 @@ function Ui.button(parent: Instance?, text: string, color: Color3, props, onClic
 	Ui.round(shine, 9)
 	local label = Ui.text(face, text, { Size = UDim2.new(1, -14, 0.64, 0), Position = UDim2.new(0, 7, 0.2, 0), Font = Ui.TITLE })
 	local item = { button = button, label = label, face = face }
+	-- Solo toca lo que cambia: las ventanas repasan todos sus botones cada vez que ganas dinero
+	local shownText, shownColor = nil, nil
 	function item.set(newText: string?, newColor: Color3?)
-		if newText then
+		if newText and newText ~= shownText then
+			shownText = newText
 			label.Text = newText
 		end
-		if newColor then
+		if newColor and newColor ~= shownColor then
+			shownColor = newColor
 			button.BackgroundColor3 = newColor:Lerp(BLACK, 0.45)
-			gradient.Color = ColorSequence.new(newColor:Lerp(WHITE, 0.12), newColor:Lerp(BLACK, 0.18))
+			Ui.paint(gradient, newColor)
 		end
 	end
 	item.set(nil, color)
@@ -137,7 +274,17 @@ function Ui.tile(parent: Instance?, icon: string, caption: string, color: Color3
 	tile.label.Position = UDim2.new(0.5, 0, 1, 7)
 	tile.label.Size = UDim2.new(1, 8, 0.32, 0)
 	tile.label.ZIndex = 4
-	tile.label.Text = caption
+	-- Apagada: son muchas y siempre a la vista. La que te conviene se enciende (Ui.focus)
+	local paint, full, lit = tile.set, color, false
+	function tile.set(newText: string?, newColor: Color3?)
+		full = newColor or full
+		paint(newText, lit and full or Ui.calm(full))
+	end
+	function tile.light(on: boolean)
+		lit = on
+		tile.set()
+	end
+	tile.set(caption)
 	tile.label:FindFirstChildOfClass("UIStroke").Thickness = 2.5
 	-- Crece un poco al pasar el ratón
 	local scale = Ui.new("UIScale", tile.button)
@@ -151,9 +298,45 @@ function Ui.tile(parent: Instance?, icon: string, caption: string, color: Color3
 	return tile
 end
 
+-- EL FOCO: el botón que late en dorado, el que te conviene pulsar AHORA. Varios lo pueden pedir
+-- a la vez, pero solo lo tiene el primero de esta lista (mismo orden que el objetivo del Hud)
+local FOCUS = { "rebirth", "mochila", "tienda", "regalo" }
+local wanting = {} -- [clave] = botón que lo pide
+local focused = nil
+local function shine(tile, on: boolean)
+	local stroke = tile.button:FindFirstChildOfClass("UIStroke")
+	stroke.Color = on and Ui.Role.goal or Ui.OUTLINE
+	stroke.Thickness = on and 5 + math.sin(os.clock() * 6) * 2 or 3
+	tile.icon.Rotation = on and math.sin(os.clock() * 7) * 9 or 0
+end
+function Ui.focus(key: string, tile, wants: boolean)
+	wanting[key] = wants and tile or nil
+	local winner = nil
+	for _, name in ipairs(FOCUS) do
+		winner = winner or wanting[name]
+	end
+	if winner == focused then
+		return
+	end
+	if focused then
+		focused.light(false)
+		shine(focused, false)
+	end
+	focused = winner
+	if winner then
+		winner.light(true)
+		task.spawn(function()
+			while focused == winner do
+				shine(winner, true)
+				task.wait(0.05)
+			end
+		end)
+	end
+end
+
 -- Bolita roja de aviso en la esquina de un botón. set(nil) la esconde
 function Ui.badge(button: GuiObject)
-	local dot = Ui.panel(button, Ui.Colors.red, 12, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), ZIndex = 6, Visible = false })
+	local dot = Ui.panel(button, Ui.Role.danger, 12, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), ZIndex = 6, Visible = false })
 	Ui.outline(dot, 2)
 	local label = Ui.text(dot, "", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), ZIndex = 7 })
 	return {
@@ -177,14 +360,21 @@ function Ui.bar(parent: Instance?, color: Color3, props)
 	Ui.round(shine, 100)
 	local label = Ui.text(back, "", { Size = UDim2.new(1, -8, 0.84, 0), Position = UDim2.new(0, 4, 0.08, 0), ZIndex = 3 })
 	local item = { frame = back, label = label }
+	-- (como en los botones: si no ha cambiado, ni animación ni nada)
+	local shownRatio, shownText, shownColor = nil, nil, color
 	function item.set(ratio: number, text: string?, newColor: Color3?)
-		fill.Visible = ratio > 0.005
-		TweenService:Create(fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(ratio, 0.05, 1), 1) }):Play()
-		if text then
+		if ratio ~= shownRatio then
+			shownRatio = ratio
+			fill.Visible = ratio > 0.005
+			TweenService:Create(fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(ratio, 0.05, 1), 1) }):Play()
+		end
+		if text and text ~= shownText then
+			shownText = text
 			label.Text = text
 		end
-		if newColor then
-			gradient.Color = ColorSequence.new(newColor:Lerp(WHITE, 0.12), newColor:Lerp(BLACK, 0.18))
+		if newColor and newColor ~= shownColor then
+			shownColor = newColor
+			Ui.paint(gradient, newColor)
 		end
 	end
 	back.Parent = parent
@@ -295,7 +485,7 @@ function Ui.grid(parent: Instance?, cell: Vector2, gap: number, props): Scrollin
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 10,
-		ScrollBarImageColor3 = Ui.Colors.yellow,
+		ScrollBarImageColor3 = Ui.Ink.off,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -324,6 +514,33 @@ function Ui.sound(id: string?, volume: number, pitch: number?)
 	s.PlaybackSpeed = pitch or 1
 	SoundService:PlayLocalSound(s)
 	task.delay(4, s.Destroy, s)
+end
+
+-- Foto de un mazo tumbado en diagonal, como en las tiendas de los simuladores. Devuelve si ha
+-- podido (los modelos, MazosVista, los hace el servidor y pueden tardar en llegar)
+function Ui.hammerPhoto(viewport: ViewportFrame, id: string): boolean
+	local previews = ReplicatedStorage:FindFirstChild("MazosVista")
+	local source = previews and previews:FindFirstChild(id)
+	if not source then
+		return false
+	end
+	viewport.Ambient = C(170, 170, 180)
+	viewport.LightColor = C(255, 245, 230)
+	viewport.LightDirection = Vector3.new(-1, -1, -0.6)
+	local model = source:Clone()
+	model:PivotTo(CFrame.Angles(0, 0, math.rad(-38)) * CFrame.Angles(0, math.rad(58), 0))
+	model.Parent = viewport
+	local center, size = model:GetBoundingBox()
+	local distance = math.max(size.X, size.Y, size.Z) * 1.42
+	local middle = center.Position + Vector3.new(0, 0.25, 0)
+	viewport.CurrentCamera = Ui.new("Camera", viewport, { FieldOfView = 40, CFrame = CFrame.lookAt(middle + Vector3.new(0, 0.3, distance), middle) })
+	return true
+end
+
+-- Cuenta atrás: 75 → "1:15"
+function Ui.clock(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
 end
 
 -- Números cortos: 15000 → 15K, 2400000 → 2.4M
@@ -358,6 +575,7 @@ end
 -- Devuelve { gui, frame, body, title, open(), close(), onOpen }
 function Ui.window(options)
 	local size: Vector2 = options.size
+	local color = Ui.calm(options.color) -- la cabecera no compite con lo de dentro
 	local gui = Ui.new("ScreenGui", nil, {
 		Name = options.gui,
 		ResetOnSpawn = false,
@@ -384,14 +602,14 @@ function Ui.window(options)
 		Size = UDim2.fromOffset(size.X, size.Y),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 8),
-		BackgroundColor3 = options.color:Lerp(BLACK, 0.5),
+		BackgroundColor3 = color:Lerp(BLACK, 0.5),
 		BorderSizePixel = 0,
 	})
 	Ui.round(frame, 22)
 	Ui.outline(frame, 5)
 	local pop = Ui.new("UIScale", frame)
 	-- Cabecera de color y cuerpo azul oscuro
-	local inside = Ui.panel(frame, options.color, 20, { Size = UDim2.new(1, 0, 1, -7) })
+	local inside = Ui.panel(frame, color, 20, { Size = UDim2.new(1, 0, 1, -7) })
 	local body = Ui.panel(inside, C(62, 70, 138), 16, { Size = UDim2.new(1, -16, 1, -66), Position = UDim2.fromOffset(8, 58) })
 	Ui.outline(body, 3)
 	local title = Ui.text(inside, options.title, {
@@ -428,7 +646,7 @@ function Ui.window(options)
 			window.open()
 		end
 	end
-	local x = Ui.button(frame, "X", Ui.Colors.red, { Size = UDim2.fromOffset(50, 50), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -18, 0, 16) }, window.close)
+	local x = Ui.button(frame, "X", Ui.Role.danger, { Size = UDim2.fromOffset(50, 50), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -18, 0, 16) }, window.close)
 	x.button.ZIndex = 5
 	player:GetAttributeChangedSignal("Ventana"):Connect(function()
 		if player:GetAttribute("Ventana") ~= options.id then
@@ -437,12 +655,10 @@ function Ui.window(options)
 	end)
 	-- Las ventanas de una tienda se cierran si te alejas
 	if options.near then
-		RunService.Heartbeat:Connect(function()
-			if gui.Enabled then
-				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if not root or (root.Position - options.near[1]).Magnitude > options.near[2] then
-					window.close()
-				end
+		Ui.whileShown(frame, function()
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not root or (root.Position - options.near[1]).Magnitude > options.near[2] then
+				window.close()
 			end
 		end)
 	end

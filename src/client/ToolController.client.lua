@@ -116,6 +116,8 @@ end
 
 -- Punto de tu obra al alcance del mazo: donde apuntas o, si no, delante de ti
 local lastNearest = 0
+local nearParams = OverlapParams.new()
+nearParams.FilterType = Enum.RaycastFilterType.Include
 local ownParams = RaycastParams.new()
 ownParams.FilterType = Enum.RaycastFilterType.Include
 local function autoTarget(character: Model, range: number): Vector3?
@@ -145,8 +147,10 @@ local function autoTarget(character: Model, range: number): Vector3?
 	end
 	lastNearest = os.clock()
 	local best, bestDistance = nil, range
-	for _, part in ipairs(buildings:GetDescendants()) do
-		if part:IsA("BasePart") and not part.Anchored then
+	-- (solo lo que hay alrededor: en Obras están los edificios de todos, miles de piezas)
+	nearParams.FilterDescendantsInstances = { buildings }
+	for _, part in ipairs(workspace:GetPartBoundsInRadius(head.Position, range, nearParams)) do
+		if not part.Anchored then
 			local away = part.Position - center
 			if math.max(math.abs(away.X), math.abs(away.Z)) <= Config.Building.PlotHalfSize then
 				local distance = (part.Position - head.Position).Magnitude
@@ -162,13 +166,15 @@ end
 task.spawn(function()
 	while true do
 		task.wait(0.05)
+		if not player:GetAttribute("Auto") then
+			continue
+		end
 		local character = player.Character
 		local tool = character and character:FindFirstChildOfClass("Tool")
 		local cfg = tool and Config.GetTool(tool:GetAttribute("ToolId"))
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if
-			player:GetAttribute("Auto")
-			and cfg
+			cfg
 			and cfg.kind == "hammer"
 			and humanoid
 			and humanoid.Health > 0

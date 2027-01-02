@@ -19,7 +19,7 @@ local player = Players.LocalPlayer
 
 local gui = Ui.new("ScreenGui", player.PlayerGui, { Name = "DemoledoresGimnasio", ResetOnSpawn = false, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 Ui.fit(gui)
-local panel = Ui.panel(gui, Ui.Colors.red, 18, { Size = UDim2.fromOffset(420, 150), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24) })
+local panel = Ui.panel(gui, Ui.calm(Ui.Role.info), 18, { Size = UDim2.fromOffset(420, 150), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24) })
 Ui.outline(panel, 4)
 Ui.icon(panel, "pesa", { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(-20, -30), Rotation = -10, ZIndex = 4 }, true)
 local title = Ui.text(panel, "", { Size = UDim2.new(1, -90, 0, 30), Position = UDim2.fromOffset(70, 8), Font = Ui.TITLE })
@@ -42,13 +42,13 @@ local function leave()
 	end
 end
 
-local liftButton = Ui.button(panel, "¡LEVANTAR!", Ui.Colors.green, { Size = UDim2.new(0.62, -16, 0, 52), Position = UDim2.new(0, 12, 0, 68) }, lift)
+local liftButton = Ui.button(panel, "¡LEVANTAR!", Ui.Role.action, { Size = UDim2.new(0.62, -16, 0, 52), Position = UDim2.new(0, 12, 0, 68) }, lift)
 local pop = Ui.new("UIScale", liftButton.button)
 liftButton.button.Activated:Connect(function()
 	pop.Scale = 0.88
 	TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 end)
-Ui.button(panel, "SALIR", Ui.Colors.dark, { Size = UDim2.new(0.38, -12, 0, 52), Position = UDim2.new(0.62, 0, 0, 68) }, leave)
+Ui.button(panel, "SALIR", Ui.Role.quiet, { Size = UDim2.new(0.38, -12, 0, 52), Position = UDim2.new(0.62, 0, 0, 68) }, leave)
 
 local function refresh()
 	local name = player:GetAttribute("Puesto")
