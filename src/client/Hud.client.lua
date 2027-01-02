@@ -270,18 +270,19 @@ local TRAVEL = {
 	{ "huevo", "HUEVOS", Ui.Colors.pink, "pets" },
 	{ "pesa", "GIMNASIO", Ui.Colors.red, "gym" },
 }
-local travelSize = isTouch and 62 or 84
-for i, travel in ipairs(TRAVEL) do
+local travelSize = isTouch and 54 or 84
+local travelGap = isTouch and 9 or 14
+local travelTiles = {}
+for _, travel in ipairs(TRAVEL) do
 	local tile = Ui.tile(gui, travel[1], travel[2], travel[3], {
 		Size = UDim2.fromOffset(travelSize, travelSize),
 		AnchorPoint = Vector2.new(1, 0.5),
-		-- A media altura: arriba a la derecha está la lista de jugadores y, en el móvil, abajo el botón de saltar
-		Position = UDim2.new(1, -16, 0.5, (i - 2.5) * (travelSize + 14) - (isTouch and 40 or 20)),
 	}, function()
 		player:SetAttribute("Ventana", "") -- cierra la ventana que haya abierta
 		Remotes.Teleport:FireServer(travel[4])
 	end)
 	table.insert(rightSide, tile.button)
+	table.insert(travelTiles, tile.button)
 	rightKey[tile.button] = travel[1]
 	Ui.reveal(travel[1], tile, refreshRight)
 	if travel[1] == "tienda" then
@@ -289,6 +290,23 @@ for i, travel in ipairs(TRAVEL) do
 		refreshShopTile()
 	end
 end
+-- A media altura: arriba a la derecha está la lista de jugadores. En el móvil, además, la columna
+-- acaba siempre por encima del botón de saltar (Roblox lo hace de 70 px en pantallas pequeñas y de
+-- 120 en las grandes)
+local function placeTravel()
+	local screen = (gui :: ScreenGui).AbsoluteSize
+	local column = #travelTiles * (travelSize + travelGap) - travelGap
+	local bottom = screen.Y / 2 + column / 2 - (isTouch and 40 or 20)
+	if isTouch then
+		local jumpTop = screen.Y - (math.min(screen.X, screen.Y) <= 500 and 90 or 210)
+		bottom = math.min(bottom, jumpTop - 10) -- (10: el rótulo sobresale un poco por abajo)
+	end
+	for i, button in ipairs(travelTiles) do
+		button.Position = UDim2.new(1, -16, 0, bottom - column + (i - 0.5) * travelSize + (i - 1) * travelGap)
+	end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeTravel)
+placeTravel()
 
 ------------------------------------------------------------------
 -- Eventos: hora dorada y hora de la suerte, con su cuenta atrás (EventService)
