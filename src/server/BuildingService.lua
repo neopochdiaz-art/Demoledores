@@ -663,7 +663,9 @@ function BuildingService.Damage(player: Player, position: Vector3, tool, directi
 		lastDamaged = building
 		touchedOwn = true
 		if tool.power then
-			damage = tool.power * (building.contract.toughness or 1)
+			-- Se redondea hacia arriba igual que la vida (hpOf en Construccion): si no, con una
+			-- resistencia con decimales al bloque le quedaría una pizca de vida y no se rompería
+			damage = math.ceil(tool.power * (building.contract.toughness or 1))
 		end
 		local push
 		if tool.explosive then
