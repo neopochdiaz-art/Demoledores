@@ -293,8 +293,9 @@ end
 -- A media altura: arriba a la derecha está la lista de jugadores. En el móvil, además, la columna
 -- acaba siempre por encima del botón de saltar (Roblox lo hace de 70 px en pantallas pequeñas y de
 -- 120 en las grandes)
+local screenGui = gui :: ScreenGui
 local function placeTravel()
-	local screen = (gui :: ScreenGui).AbsoluteSize
+	local screen = screenGui.AbsoluteSize
 	local column = #travelTiles * (travelSize + travelGap) - travelGap
 	local bottom = screen.Y / 2 + column / 2 - (isTouch and 40 or 20)
 	if isTouch then
@@ -305,7 +306,7 @@ local function placeTravel()
 		button.Position = UDim2.new(1, -16, 0, bottom - column + (i - 0.5) * travelSize + (i - 1) * travelGap)
 	end
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeTravel)
+screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeTravel)
 placeTravel()
 
 ------------------------------------------------------------------
