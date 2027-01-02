@@ -270,7 +270,7 @@ local TRAVEL = {
 	{ "huevo", "HUEVOS", Ui.Colors.pink, "pets" },
 	{ "pesa", "GIMNASIO", Ui.Colors.red, "gym" },
 }
-local travelSize = isTouch and 54 or 84
+local travelSize = isTouch and 62 or 84
 local travelGap = isTouch and 9 or 14
 local travelTiles = {}
 for _, travel in ipairs(TRAVEL) do
@@ -294,19 +294,33 @@ end
 -- acaba siempre por encima del botón de saltar (Roblox lo hace de 70 px en pantallas pequeñas y de
 -- 120 en las grandes)
 local screenGui = gui :: ScreenGui
+local hudScale = gui:FindFirstChildOfClass("UIScale") -- la de Ui.fit
 local function placeTravel()
+	-- La pantalla viene en píxeles de verdad, pero lo que se coloca pasa luego por la escala
+	local scale = hudScale and hudScale.Scale or 1
 	local screen = screenGui.AbsoluteSize
-	local column = #travelTiles * (travelSize + travelGap) - travelGap
-	local bottom = screen.Y / 2 + column / 2 - (isTouch and 40 or 20)
+	if screen.Y <= 0 or scale <= 0 then
+		return
+	end
+	local count = #travelTiles
+	local size, gaps = travelSize, (count - 1) * travelGap
+	local bottom = screen.Y / scale / 2 + (count * size + gaps) / 2 - (isTouch and 40 or 20)
 	if isTouch then
 		local jumpTop = screen.Y - (math.min(screen.X, screen.Y) <= 500 and 90 or 210)
-		bottom = math.min(bottom, jumpTop - 10) -- (10: el rótulo sobresale un poco por abajo)
+		bottom = math.min(bottom, jumpTop / scale - 10) -- (10: el rótulo sobresale un poco por abajo)
+		-- En pantallas muy bajitas encogen lo justo para no meterse en la barra de Roblox
+		size = math.clamp(math.floor((bottom - gaps - 2) / count), 44, travelSize)
 	end
+	local top = bottom - count * size - gaps
 	for i, button in ipairs(travelTiles) do
-		button.Position = UDim2.new(1, -16, 0, bottom - column + (i - 0.5) * travelSize + (i - 1) * travelGap)
+		button.Size = UDim2.fromOffset(size, size)
+		button.Position = UDim2.new(1, -16, 0, top + (i - 0.5) * size + (i - 1) * travelGap)
 	end
 end
 screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeTravel)
+if hudScale then
+	hudScale:GetPropertyChangedSignal("Scale"):Connect(placeTravel)
+end
 placeTravel()
 
 ------------------------------------------------------------------
